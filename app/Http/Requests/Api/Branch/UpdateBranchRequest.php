@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Http\Requests\Api\Branch;
+
+use App\Trait\ApiResponse;
+use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
+
+class UpdateBranchRequest extends FormRequest
+{
+    use ApiResponse;
+
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'name_en'   => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_er'   => ['sometimes', 'string', 'max:255'],
+
+            'latitude'  => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+
+            'country_id' => ['sometimes', 'integer', 'exists:countries,id'],
+            'state_id'   => ['nullable', 'integer', 'exists:states,id'],
+            'city_id'    => ['nullable', 'integer', 'exists:cities,id'],
+        ];
+    }
+
+    public function prepareForValidation(): void
+    {
+        $this->merge([
+            'name_en'   => $this->filled('name_en') ? trim($this->name_en) : $this->name_en,
+            'name_er'   => $this->filled('name_er') ? trim($this->name_er) : $this->name_er,
+            'latitude'  => $this->filled('latitude') ? (float) $this->latitude : $this->latitude,
+            'longitude' => $this->filled('longitude') ? (float) $this->longitude : $this->longitude,
+        ]);
+    }
+
+    protected function failedValidation(Validator $validator)
+    {
+        return $this->validationApiResponse('validation fail', $validator->errors());
+    }
+
+    public function messages(): array
+    {
+        return trans('branches.validation');
+    }
+
+    public function attributes(): array
+    {
+        return trans('branches.attributes');
+    }
+}

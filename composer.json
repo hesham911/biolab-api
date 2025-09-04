@@ -17,12 +17,14 @@
         "laravel/tinker": "^2.10.1",
         "maatwebsite/excel": "^3.1",
         "misterspelik/laravel-pdf": "^2.2",
+        "nnjeim/world": "^1.1",
         "pusher/pusher-php-server": "^7.2",
         "sentry/sentry-laravel": "^4.15",
         "spatie/laravel-permission": "^6.21"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
+        "laravel-lang/lang": "^15.24",
         "laravel/pail": "^1.2.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.41",

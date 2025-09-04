@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Dashboard\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -15,27 +16,24 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
+            'email'    => ['required','email'],
+            'password' => ['required'],
         ]);
 
-        if (! Auth::attempt($credentials)) {
+        $user = User::where('email', $credentials['email'])->first();
+
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
-                'message' => 'Invalid credentials',
+                'message' => __('auth.failed'),
             ], 422);
         }
 
-        /** @var \App\Models\User $user */
-        $user = $request->user();
-
-        // Optionally revoke old tokens
-        // $user->tokens()->delete();
-
+        // اصنع توكن Sanctum
         $token = $user->createToken('dashboard')->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user' => $user,
+            'user'  => $user,
         ]);
     }
 
