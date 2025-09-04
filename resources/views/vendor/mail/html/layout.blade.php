@@ -25,7 +25,8 @@ width: 100% !important;
 </style>
 {!! $head ?? '' !!}
 </head>
-<body>
+<body dir="rtl" style="margin:0; padding:0; width:100% !important; background-color:#f2f4f6; text-align:right;">
+
 
 <table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation">
 <tr>

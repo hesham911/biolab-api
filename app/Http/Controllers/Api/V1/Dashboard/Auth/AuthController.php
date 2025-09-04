@@ -1,12 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard\Auth;
+namespace App\Http\Controllers\Api\V1\Dashboard\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -16,11 +15,11 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email'    => ['required','email'],
+            'emails'    => ['required','emails'],
             'password' => ['required'],
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $user = User::where('emails', $credentials['emails'])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
@@ -40,11 +39,11 @@ class AuthController extends Controller
     public function forgetPassword(Request $request)
     {
         $request->validate([
-            'email' => ['required', 'email'],
+            'emails' => ['required', 'emails'],
         ]);
 
         $status = Password::sendResetLink(
-            $request->only('email')
+            $request->only('emails')
         );
 
         if ($status === Password::RESET_LINK_SENT) {
@@ -62,12 +61,12 @@ class AuthController extends Controller
     {
         $request->validate([
             'token' => ['required'],
-            'email' => ['required', 'email'],
+            'emails' => ['required', 'emails'],
             'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
         $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
+            $request->only('emails', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),

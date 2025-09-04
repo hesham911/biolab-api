@@ -22,7 +22,7 @@ class AdminSeeder extends Seeder
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
        User::query()->create([
-           'email' => 'admin@admin.com',
+           'emails' => 'admin@admin.com',
            'password' => bcrypt('password'),
            'name' => 'Super Admin'
        ]);

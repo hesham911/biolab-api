@@ -1,14 +1,15 @@
 <?php
 
-use App\Http\Controllers\Api\Dashboard\Branches\BranchController;
-use App\Http\Controllers\Api\Dashboard\Geo\GeoController;
+use App\Http\Controllers\Api\V1\Dashboard\Admins\AdminsController;
+use App\Http\Controllers\Api\V1\Dashboard\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
+use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
+use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\Dashboard\Auth\AuthController;
-use App\Http\Controllers\Api\Dashboard\Permissions\RoleController;
 
 Route::prefix('dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
-    Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.email');
+    Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.emails');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
     Route::middleware(['auth:sanctum'])->group(function (){
@@ -20,6 +21,14 @@ Route::prefix('dashboard')->group(function () {
             Route::post('/', 'storeRole')->name('roles.store');
             Route::put('{role}', 'update')->name('roles.update');
             Route::patch('{role}', 'update'); // لو محتاج دعم patch
+        });
+
+        Route::prefix('admins')->controller(AdminsController::class)->group(function (){
+            Route::get('/','index')->name('admins.index');
+            Route::get('/{admin}','show')->name('admin.show');
+            Route::post('/','store')->name('admin.store');
+            Route::post('/{admin}','update')->name('admin.update');
+            Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
         });
 
         //Start Branches routes

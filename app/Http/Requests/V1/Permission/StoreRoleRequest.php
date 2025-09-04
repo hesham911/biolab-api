@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Requests\Api\Permission;
+namespace App\Http\Requests\V1\Permission;
 
 use App\Enum\PermissionTypesEnum;
 use App\Trait\ApiResponse;

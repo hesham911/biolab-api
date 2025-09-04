@@ -1,12 +1,13 @@
 <?php
 
-namespace App\Http\Requests\Api\Branch;
+namespace App\Http\Requests\V1\Branch;
 
+use App\Rules\StrictImage;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
-class UpdateBranchRequest extends FormRequest
+class StoreBranchRequest extends FormRequest
 {
     use ApiResponse;
 
@@ -18,25 +19,31 @@ class UpdateBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'   => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
-            'name_ar'   => ['sometimes', 'string', 'max:255'],
+            'name_en'   => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_ar'   => ['required', 'string', 'max:255'],
 
             'latitude'  => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
 
-            'country_id' => ['sometimes', 'integer', 'exists:countries,id'],
-            'state_id'   => ['nullable', 'integer', 'exists:states,id'],
             'city_id'    => ['nullable', 'integer', 'exists:cities,id'],
+            'image'      => ['required', new StrictImage()],
         ];
     }
 
     public function prepareForValidation(): void
     {
+        $nameEn = is_string($this->name_en ?? null) ? trim($this->name_en) : $this->name_en;
+        $nameEr = is_string($this->name_ar ?? null) ? trim($this->name_ar) : $this->name_ar;
+
+        $lat = $this->latitude !== null && $this->latitude !== '' ? (float) $this->latitude : null;
+        $lng = $this->longitude !== null && $this->longitude !== '' ? (float) $this->longitude : null;
+
         $this->merge([
-            'name_en'   => $this->filled('name_en') ? trim($this->name_en) : $this->name_en,
-            'name_er'   => $this->filled('name_er') ? trim($this->name_er) : $this->name_er,
-            'latitude'  => $this->filled('latitude') ? (float) $this->latitude : $this->latitude,
-            'longitude' => $this->filled('longitude') ? (float) $this->longitude : $this->longitude,
+            'name_en'    => $nameEn,
+            'name_ar'    => $nameEr,
+            'latitude'   => $lat,
+            'longitude'  => $lng,
+            'city_id'    => $this->city_id,
         ]);
     }
 

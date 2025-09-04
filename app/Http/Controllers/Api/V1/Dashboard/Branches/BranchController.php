@@ -1,14 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard\Branches;
+namespace App\Http\Controllers\Api\V1\Dashboard\Branches;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\Branch\StoreBranchRequest;
-use App\Http\Requests\Api\Branch\UpdateBranchRequest;
+use App\Http\Requests\V1\Branch\StoreBranchRequest;
+use App\Http\Requests\V1\Branch\UpdateBranchRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Models\Branch;
-use App\Services\Media\UploadImageService;
 use App\Services\Media\UpdateImageService;
+use App\Services\Media\UploadImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Nnjeim\World\Models\City;
@@ -39,10 +39,10 @@ class BranchController extends Controller
     public function show(Request $request,Branch $branch): JsonResponse
     {
         $data = $branch->load('media');
-        
+
         return $this->apiResponse(
             'success Data return',
-            __('roles.responses.show'),
+            __('branches.responses.show'),
             null,
             new BranchResource($data),
             200

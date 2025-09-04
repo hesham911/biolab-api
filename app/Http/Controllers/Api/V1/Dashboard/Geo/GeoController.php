@@ -1,11 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard\Geo;
+namespace App\Http\Controllers\Api\V1\Dashboard\Geo;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Nnjeim\World\Models\City;
-
 
 
 class GeoController extends Controller
