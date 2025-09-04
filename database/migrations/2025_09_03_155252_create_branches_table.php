@@ -14,10 +14,10 @@ return new class extends Migration
         Schema::create('branches', function (Blueprint $table) {
             $table->id();
             $table->string('name_en');
-            $table->string('name_er');
+            $table->string('name_ar');
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
-            $table->unsignedBigInteger('country_id')->default(248)->index();
+            $table->unsignedBigInteger('country_id')->nullable()->index();
             $table->unsignedBigInteger('state_id')->nullable()->index();
             $table->unsignedBigInteger('city_id')->nullable()->index();
             $table->softDeletes();

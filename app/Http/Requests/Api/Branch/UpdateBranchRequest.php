@@ -19,7 +19,7 @@ class UpdateBranchRequest extends FormRequest
     {
         return [
             'name_en'   => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
-            'name_er'   => ['sometimes', 'string', 'max:255'],
+            'name_ar'   => ['sometimes', 'string', 'max:255'],
 
             'latitude'  => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],

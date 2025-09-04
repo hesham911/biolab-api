@@ -2,7 +2,7 @@
 return [
     'attributes' => [
         'name_en'   => 'English Name',
-        'name_er'   => 'Arabic Name',
+        'name_ar'   => 'Arabic Name',
         'latitude'  => 'Latitude',
         'longitude' => 'Longitude',
         'country_id'=> 'Country',
@@ -24,9 +24,9 @@ return [
         'name_en.regex'      => 'The English name may only contain letters and spaces.',
         'name_en.max'        => 'The English name must not exceed :max characters.',
 
-        'name_er.required'   => 'The Arabic name is required.',
-        'name_er.string'     => 'The Arabic name must be a string.',
-        'name_er.max'        => 'The Arabic name must not exceed :max characters.',
+        'name_ar.required'   => 'The Arabic name is required.',
+        'name_ar.string'     => 'The Arabic name must be a string.',
+        'name_ar.max'        => 'The Arabic name must not exceed :max characters.',
 
         'latitude.numeric'   => 'Latitude must be a valid number.',
         'latitude.between'   => 'Latitude must be between -90 and 90.',

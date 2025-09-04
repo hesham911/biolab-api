@@ -14,6 +14,10 @@ class BranchResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return parent::toArray($request);
+        $data = parent::toArray($request);
+        $data['city_name'] = $this->city->name;
+        $data['state_name'] = $this->state->name;
+
+        return  $data;
     }
 }
