@@ -11,8 +11,10 @@
     "require": {
         "php": "^8.2",
         "egulias/email-validator": "^4",
+        "giggsey/libphonenumber-for-php": "^9.0",
         "intervention/image": "^3.0",
         "intervention/image-laravel": "^1.5",
+        "knuckleswtf/scribe": "^5.3",
         "kreait/laravel-firebase": "^6.1",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
@@ -20,6 +22,7 @@
         "maatwebsite/excel": "^3.1",
         "misterspelik/laravel-pdf": "^2.2",
         "nnjeim/world": "^1.1",
+        "propaganistas/laravel-phone": "^6.0",
         "pusher/pusher-php-server": "^7.2",
         "sentry/sentry-laravel": "^4.15",
         "spatie/laravel-image-optimizer": "^1.8",

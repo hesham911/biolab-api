@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Trait\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Nnjeim\World\Models\City;
@@ -11,11 +12,12 @@ use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\Image\Enums\Fit;
 use Spatie\Image\Enums\CropPosition;
+use App\Trait\HasPhones;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Branch extends Model implements HasMedia
 {
-    use InteractsWithMedia;
+    use InteractsWithMedia,HasPhones, HasActiveFlag;
 
     protected $fillable=['name_en','name_ar','latitude','longitude','state_id','city_id','country_id'];
     public function country(): BelongsTo
