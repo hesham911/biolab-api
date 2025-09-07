@@ -20,6 +20,7 @@ return new class extends Migration
             $table->unsignedBigInteger('country_id')->nullable()->index();
             $table->unsignedBigInteger('state_id')->nullable()->index();
             $table->unsignedBigInteger('city_id')->nullable()->index();
+            $table->boolean('is_active')->default(true);
             $table->softDeletes();
             $table->timestamps();
 
