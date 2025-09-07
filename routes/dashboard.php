@@ -38,6 +38,7 @@ Route::prefix('dashboard')->group(function () {
             Route::post('/','store')->name('branches.store');
             Route::post('/{branch}','update')->name('branches.update');
             Route::patch('{branch}', 'update');
+            Route::patch('/status/{branch}', 'updateStatus')->name('admin.update.status');
         });
 
         //Start Geo routes

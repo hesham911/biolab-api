@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Branches;
 
+use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Branch\StoreBranchRequest;
 use App\Http\Requests\V1\Branch\UpdateBranchRequest;
@@ -160,5 +161,20 @@ class BranchController extends Controller
         }
 
         return [];
+    }
+
+    public function updateStatus(Branch $branch, ToggleActive $toggle): JsonResponse
+    {
+        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+
+        $toggle->toggle($branch, $value);
+
+        return $this->apiResponse(
+            'success Data return',
+            __('admins.responses.update_status'),
+            null,
+            new BranchResource($branch->fresh()),
+            200
+        );
     }
 }
