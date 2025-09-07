@@ -15,11 +15,11 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'emails'    => ['required','emails'],
+            'email'    => ['required','email'],
             'password' => ['required'],
         ]);
 
-        $user = User::where('emails', $credentials['emails'])->first();
+        $user = User::where('email', $credentials['email'])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
@@ -39,11 +39,11 @@ class AuthController extends Controller
     public function forgetPassword(Request $request)
     {
         $request->validate([
-            'emails' => ['required', 'emails'],
+            'email' => ['required', 'email'],
         ]);
 
         $status = Password::sendResetLink(
-            $request->only('emails')
+            $request->only('email')
         );
 
         if ($status === Password::RESET_LINK_SENT) {
@@ -61,12 +61,12 @@ class AuthController extends Controller
     {
         $request->validate([
             'token' => ['required'],
-            'emails' => ['required', 'emails'],
+            'email' => ['required', 'email'],
             'password' => ['required', 'confirmed', 'min:8'],
         ]);
 
         $status = Password::reset(
-            $request->only('emails', 'password', 'password_confirmation', 'token'),
+            $request->only('email', 'password', 'password_confirmation', 'token'),
             function ($user, $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),
