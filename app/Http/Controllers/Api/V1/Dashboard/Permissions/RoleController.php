@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Permissions;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\Api\Permission\StoreRoleRequest;
-use App\Http\Requests\Api\Permission\UpdateRoleRequest;
+use App\Http\Requests\V1\Permission\StoreRoleRequest;
+use App\Http\Requests\V1\Permission\UpdateRoleRequest;
 use App\Http\Resources\V1\Permissions\PermissionResource;
 use App\Http\Resources\V1\Permissions\RoleCollection;
 use App\Http\Resources\V1\Permissions\RoleResource;
