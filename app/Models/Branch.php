@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Trait\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Nnjeim\World\Models\City;
@@ -17,9 +16,9 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Branch extends Model implements HasMedia
 {
-    use InteractsWithMedia,HasPhones, HasActiveFlag;
+    use InteractsWithMedia,HasPhones;
 
-    protected $fillable=['name_en','name_ar','latitude','longitude','state_id','city_id','country_id'];
+    protected $fillable=['name_en','name_ar','latitude','longitude','is_active','state_id','city_id','country_id'];
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
