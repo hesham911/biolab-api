@@ -110,17 +110,19 @@ class AdminsController extends Controller
         );
     }
 
-    public function updateStatus(User $user, ToggleActive $toggle): JsonResponse
+    public function updateStatus(User $admin, ToggleActive $toggle): JsonResponse
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        $toggle->toggle($admin, $value);
 
-        $toggle->toggle($user, $value);
+        $data =$admin->refresh();
+        $current = (bool) $admin->is_active;
 
         return $this->apiResponse(
             'success Data return',
-            __('admins.responses.update_status'),
+            $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new AdminResource($user->fresh()),
+            new AdminResource($data),
             200
         );
     }
