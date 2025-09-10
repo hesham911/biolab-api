@@ -168,10 +168,11 @@ class BranchController extends Controller
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
         $toggle->toggle($branch, $value);
+        $current = (bool) $branch->is_active;
 
         return $this->apiResponse(
             'success Data return',
-            __('admins.responses.update_status'),
+            $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
             new BranchResource($branch->fresh()),
             200
