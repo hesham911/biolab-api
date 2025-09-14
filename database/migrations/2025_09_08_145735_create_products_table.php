@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('name_ar');
             $table->text('description_en');
             $table->text('description_ar');
-            $table->integer('price');
+            $table->decimal('price',10,3);
             $table->boolean('is_active');
             $table->softDeletes();
             $table->timestamps();

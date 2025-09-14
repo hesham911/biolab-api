@@ -38,7 +38,7 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product): JsonResponse
     {
-        $data = $product->load(['media']);
+        $data = $product->load(['media','serials']);
 
         return $this->apiResponse(
             'success Data return',

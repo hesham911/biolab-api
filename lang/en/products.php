@@ -1,21 +1,20 @@
 <?php
 return [
     'attributes' => [
-        'name_en'   => 'English Name',
-        'name_ar'   => 'Arabic Name',
-        'latitude'  => 'Latitude',
-        'longitude' => 'Longitude',
-        'country_id'=> 'Country',
-        'state_id'  => 'State',
-        'city_id'   => 'City',
+        'name_en'          => 'English Name',
+        'name_ar'          => 'Arabic Name',
+        'description_ar'   => 'English Name',
+        'description_en'   => 'Arabic Name',
+        'price'            => 'Price',
+        'image'            => 'Image',
     ],
 
     'responses' => [
-        'create' => 'Branch created successfully.',
-        'update' => 'Branch updated successfully.',
-        'delete' => 'Branch deleted successfully.',
-        'index'  => 'Branches list retrieved successfully.',
-        'show'   => 'Branch details retrieved successfully.',
+        'create' => 'equipment created successfully.',
+        'update' => 'equipment updated successfully.',
+        'delete' => 'equipment deleted successfully.',
+        'index'  => 'equipments list retrieved successfully.',
+        'show'   => 'equipment details retrieved successfully.',
     ],
 
     'validation' => [
