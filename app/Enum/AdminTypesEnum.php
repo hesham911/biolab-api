@@ -2,7 +2,6 @@
 
 namespace App\Enum;
 
-enum AdminTypesEnum
+enum AdminTypesEnum: string
 {
-    //
 }

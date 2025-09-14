@@ -233,7 +233,7 @@ class PermissionsSeeder extends Seeder
         ]);
 
         $superAdminRole->givePermissionTo(Permission::all());
-        $Admin =  User::query()->where('emails','admin@admin.com')->first();
+        $Admin =  User::query()->where('email','admin@admin.com')->first();
         $Admin->assignRole($superAdminRole->name);
     }
 }

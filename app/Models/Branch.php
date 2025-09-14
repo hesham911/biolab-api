@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Trait\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Nnjeim\World\Models\City;
 use Nnjeim\World\Models\State;
 use Nnjeim\World\Models\Country;
@@ -16,9 +19,9 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Branch extends Model implements HasMedia
 {
-    use InteractsWithMedia,HasPhones;
+    use InteractsWithMedia,HasPhones, HasActiveFlag;
 
-    protected $fillable=['name_en','name_ar','latitude','longitude','is_active','state_id','city_id','country_id'];
+    protected $fillable=['name_en','name_ar','organization_id','address_ar','address_en','latitude','longitude','is_active','state_id','city_id','country_id'];
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
@@ -33,6 +36,16 @@ class Branch extends Model implements HasMedia
         return $this->belongsTo(City::class);
     }
 
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class,'organization_id');
+    }
+
+    public function customers(): BelongsToMany
+    {
+        return $this->belongsToMany(Customer::class,'branch_customer');
+    }
+
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('thumb')
@@ -42,5 +55,12 @@ class Branch extends Model implements HasMedia
 
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
+    }
+
+    public function scopeVendor($q){
+        return $q->whereHas('organization', fn($qq)=>$qq->vendors());
+    }
+    public function scopeClient($q){
+        return $q->whereHas('organization', fn($qq)=>$qq->clients());
     }
 }

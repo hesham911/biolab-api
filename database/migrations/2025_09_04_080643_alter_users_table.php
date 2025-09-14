@@ -14,15 +14,15 @@ return new class extends Migration
         if (Schema::hasTable('users')){
             Schema::table('users',function (Blueprint $table){
                 if (!Schema::hasColumn('users','type') &&
-                    Schema::hasColumn('users','emails')
+                    Schema::hasColumn('users','email')
                 ){
-                    $table->string('type')->nullable()->after('emails');
+                    $table->string('type')->nullable()->after('email');
                 }
 
                 if (!Schema::hasColumn('users','is_active') &&
-                    Schema::hasColumn('users','emails')
+                    Schema::hasColumn('users','email')
                 ){
-                    $table->boolean('is_active')->default(true)->after('emails');
+                    $table->boolean('is_active')->default(true)->after('email');
                 }
             });
 

@@ -53,6 +53,7 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+    'customer_mobile' => env('CUSTOMER_MOBILE', 'http://localhost'),
 
     /*
     |--------------------------------------------------------------------------

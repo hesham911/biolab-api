@@ -1,11 +1,13 @@
 <?php
 
+use App\Http\Middleware\EnsureCustomer;
+use App\Http\Middleware\EnsureOtpableUser;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Nnjeim\World\Http\Middleware\Localization;
 use Sentry\Laravel\Integration;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Middleware\HandleCors;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -14,13 +16,23 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        then: function () {
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/customer.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/otp.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->use([
             HandleCors::class,
             SetLocale::class
         ]);
+
+        $middleware->alias([
+            'customer' => EnsureCustomer::class,
+            'otpable' => EnsureOtpableUser::class,
+        ]);
     })
+
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
     })->create();

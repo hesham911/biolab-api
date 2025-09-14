@@ -18,15 +18,19 @@ class UpdateBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'   => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
-            'name_ar'   => ['sometimes', 'string', 'max:255'],
+            'name_en'           => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_ar'           => ['sometimes', 'string', 'max:255'],
 
-            'latitude'  => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
-            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'address_en'        => ['sometimes', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'address_ar'        => ['sometimes', 'string'],
 
-            'country_id' => ['sometimes', 'integer', 'exists:countries,id'],
-            'state_id'   => ['nullable', 'integer', 'exists:states,id'],
-            'city_id'    => ['nullable', 'integer', 'exists:cities,id'],
+            'latitude'          => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude'         => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+
+            'country_id'        => ['sometimes', 'integer', 'exists:countries,id'],
+            'state_id'          => ['nullable', 'integer', 'exists:states,id'],
+            'organization_id'   => ['sometimes', 'integer', 'exists:organizations,id'],
+            'city_id'           => ['nullable', 'integer', 'exists:cities,id'],
         ];
     }
 

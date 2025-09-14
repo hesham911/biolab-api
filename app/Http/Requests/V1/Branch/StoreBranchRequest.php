@@ -19,14 +19,17 @@ class StoreBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'   => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
-            'name_ar'   => ['required', 'string', 'max:255'],
+            'name_en'           => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_ar'           => ['required', 'string', 'max:255'],
 
-            'latitude'  => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
-            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'address_en'        => ['required', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'address_ar'        => ['required', 'string'],
 
-            'city_id'    => ['nullable', 'integer', 'exists:cities,id'],
-            'image'      => ['required', new StrictImage()],
+            'latitude'          => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude'         => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+
+            'city_id'           => ['nullable', 'integer', 'exists:cities,id'],
+            'image'             => ['nullable', new StrictImage()],
         ];
     }
 
@@ -39,11 +42,14 @@ class StoreBranchRequest extends FormRequest
         $lng = $this->longitude !== null && $this->longitude !== '' ? (float) $this->longitude : null;
 
         $this->merge([
-            'name_en'    => $nameEn,
-            'name_ar'    => $nameEr,
-            'latitude'   => $lat,
-            'longitude'  => $lng,
-            'city_id'    => $this->city_id,
+            'name_en'           => $nameEn,
+            'name_ar'           => $nameEr,
+            'latitude'          => $lat,
+            'longitude'         => $lng,
+            'city_id'           => $this->city_id,
+            'organization_id'   => $this->organization_id,
+            'address_ar'        => $this->address_ar,
+            'address_en'        => $this->address_en,
         ]);
     }
 

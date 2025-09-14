@@ -3,12 +3,16 @@
 use App\Http\Controllers\Api\V1\Dashboard\Admins\AdminsController;
 use App\Http\Controllers\Api\V1\Dashboard\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
+use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
+use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationBranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductController;
+use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationController;
+use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationTypeController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('dashboard')->group(function () {
+Route::prefix('v1/dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
     Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.emails');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
@@ -47,7 +51,6 @@ Route::prefix('dashboard')->group(function () {
             Route::get('/{product}','show')->name('products.show');
             Route::post('/','store')->name('products.store');
             Route::post('/{product}','update')->name('products.update');
-            Route::patch('{product}', 'update');
             Route::patch('/status/{product}', 'updateStatus')->name('products.update.status');
         });
 
@@ -55,6 +58,37 @@ Route::prefix('dashboard')->group(function () {
         Route::prefix('geo')->controller(GeoController::class)->group(function (){
             Route::get('cities','cities');
         });
+
+        // Start Organizations routes
+        Route::prefix('organizations')->controller(OrganizationController::class)->group(function (){
+            Route::get('/','index')->name('organizations.index');
+            Route::get('/{organization}','show')->name('organizations.show');
+            Route::post('/','store')->name('organizations.store');
+            Route::post('/{organization}','update')->name('organizations.update');
+            Route::patch('/status/{organization}', 'updateStatus')->name('organizations.update.status');
+
+            Route::prefix('branches')->controller(OrganizationBranchController::class)->group(function (){
+                Route::get('/{organization}','index')->name('organization.branches.index');
+                Route::get('/{branch}/show','show')->name('organization.branches.show');
+                Route::post('/{organization}','store')->name('organization.branches.store');
+                Route::post('/{branch}/update','update')->name('organization.branches.update');
+                Route::patch('/status/{branch}', 'updateStatus')->name('organizations.branches.update.status');
+                Route::prefix('customers')->controller(CustomerController::class)->group(function (){
+                    Route::post('/{branch}','storeBarBranch')->name('organizations.branches.customer.store');
+                    Route::get('/{customer}','show')->name('organizations.branches.customer.show');
+                    Route::post('/{customer}/update','updateBarBranch')->name('organizations.branches.customer.update');
+                });
+            });
+        });
+
+        // Start Organization Types routes
+        Route::prefix('organization-types')->controller(OrganizationTypeController::class)->group(function (){
+            Route::get('/','index')->name('organization-types.index');
+            Route::post('/','store')->name('organization-types.store');
+            Route::post('/{organizationType}','update')->name('organization-types.update');
+            Route::patch('/status/{organizationType}', 'updateStatus')->name('organization-types.update.status');
+        });
+
     });
 });
 

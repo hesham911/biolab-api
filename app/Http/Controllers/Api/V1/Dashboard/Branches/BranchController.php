@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Branch\UpdateBranchRequest;
 use App\Http\Requests\V1\Phone\StorePhoneRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Models\Branch;
+use App\Models\Organization;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,8 @@ class BranchController extends Controller
     public function index(): JsonResponse
     {
         $branches = Branch::query()
-            ->with(['media','phones']) // حمّل الهواتف لتجنّب N+1
+            ->vendor()
+            ->with(['media','phones'])
             ->paginate(10);
 
         return $this->apiResponse(
@@ -58,11 +60,14 @@ class BranchController extends Controller
         $city = City::query()->findOrFail($request->city_id);
 
         $branch = DB::transaction(function () use ($request, $city, $phones) {
-
+            $organization =   Organization::query()->where('role','vendor')->whereHas('type',function ($q){
+                $q->where('code','service_provider');
+            })->first();
             // إنشاء الفرع
             $data = $request->safe()->except(['image','phone','phones','is_array','number','country_code','type','is_primary','e164']);
             $data['state_id']   = $city->state_id;
             $data['country_id'] = $city->country_id;
+            $data['organization_id'] = $organization->id;
 
             /** @var Branch $branch */
             $branch = Branch::query()->create($data);

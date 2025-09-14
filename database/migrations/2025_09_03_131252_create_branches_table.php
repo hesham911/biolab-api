@@ -15,18 +15,22 @@ return new class extends Migration
             $table->id();
             $table->string('name_en');
             $table->string('name_ar');
+            $table->foreignId('organization_id')
+                ->constrained('organizations')
+                ->references('id');
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();
-            $table->unsignedBigInteger('country_id')->nullable()->index();
-            $table->unsignedBigInteger('state_id')->nullable()->index();
-            $table->unsignedBigInteger('city_id')->nullable()->index();
+            $table->foreignId('country_id')->constrained('countries')->references('id');
+            $table->foreignId('state_id')->constrained('states')->references('id');
+            $table->foreignId('city_id')->constrained('cities')->references('id');
             $table->boolean('is_active')->default(true);
+            $table->text('address_ar');
+            $table->text('address_en');
+
+            $table->index('organization_id');
+            $table->index(['city_id', 'is_active','state_id']);
             $table->softDeletes();
             $table->timestamps();
-
-            $table->foreign('country_id')->references('id')->on('countries')->nullOnDelete();
-            $table->foreign('state_id')->references('id')->on('states')->nullOnDelete();
-            $table->foreign('city_id')->references('id')->on('cities')->nullOnDelete();
         });
     }
 
