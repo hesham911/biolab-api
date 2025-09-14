@@ -5,6 +5,7 @@ return [
     'allowed_methods' => ['*'],
     'allowed_origins' => [
         'https://dashboard.biolab.test',
+        'https://dashboard.biolab-ye.net',
         'http://dashboard.biolab.test',
         'http://localhost:5173',
         'http://127.0.0.1:5173',
