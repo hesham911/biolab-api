@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Customer;
 
 use App\Actions\ToggleActive;
+use App\Events\Api\Customer\CustomerCreate;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Customers\StoreCustomerRequest;
 use App\Http\Requests\V1\Customers\UpdateCustomerRequest;
@@ -12,6 +13,8 @@ use App\Models\Customer;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CustomerController extends Controller
@@ -117,6 +120,47 @@ class CustomerController extends Controller
             new CustomerResource($customer->fresh()),
             200
         );
+    }
+
+    public function sendPassword(Customer $customer): JsonResponse
+    {
+        $rand = Str::random(8);
+        $password = Hash::make($rand);
+
+       $updated = $customer->update(['password' => $password]);
+        if ($updated){
+            try {
+                event(new CustomerCreate($customer,$rand));
+
+            }catch (\Throwable $e){
+                report($e);
+                Log::error('can\'t fire event CustomerCreate',['error' => $e]);
+                return $this->apiResponse(
+                    'fail Data return',
+                    __('customers.responses.un-send-password'),
+                    null,
+                    new CustomerResource($customer),
+                    200
+                );
+            }
+
+            return $this->apiResponse(
+                'success Data return',
+                __('customers.responses.update'),
+                null,
+                new CustomerResource($customer->refresh()),
+                200
+            );
+        }else{
+            return $this->apiResponse(
+                'fail Data return',
+                __('customers.responses.un-send-password'),
+                null,
+                new CustomerResource($customer),
+                200
+            );
+        }
+
     }
 
 }

@@ -2,8 +2,8 @@
 
 namespace App\Listeners\V1;
 
-use App\Events\Api\Admin\AdminCreated;
-use App\Mail\V1\AdminCreatedPasswordMail;
+use App\Events\Api\Customer\CustomerCreate;
+use App\Mail\V1\CustomerCreatedPasswordMail;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
@@ -13,12 +13,11 @@ class SendPasswordToCustomerCreated implements ShouldQueue
 {
     use InteractsWithQueue;
 
-
-    public function handle(AdminCreated $event): void
+    public function handle(CustomerCreate $event): void
     {
         try {
-            Mail::to($event->admin->email)
-                ->queue(new AdminCreatedPasswordMail($event->admin, $event->password));
+            Mail::to($event->customer->email)
+                ->queue(new CustomerCreatedPasswordMail($event->customer, $event->password));
         }catch (\Throwable $e){
             report($e);
             Log::error('Email not sent form SendPasswordToCustomerCreated',['error'=> $e]);

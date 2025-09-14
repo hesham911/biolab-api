@@ -77,6 +77,7 @@ Route::prefix('v1/dashboard')->group(function () {
                     Route::post('/{branch}','storeBarBranch')->name('organizations.branches.customer.store');
                     Route::get('/{customer}','show')->name('organizations.branches.customer.show');
                     Route::post('/{customer}/update','updateBarBranch')->name('organizations.branches.customer.update');
+                    Route::post('/{customer}/send-password','sendPassword')->name('organizations.branches.customer.sendPassword');
                 });
             });
         });

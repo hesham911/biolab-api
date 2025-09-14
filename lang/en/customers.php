@@ -25,11 +25,16 @@ return [
     ],
 
     'responses' => [
-        'create' => 'Customer created successfully.',
-        'update' => 'Customer updated successfully.',
-        'delete' => 'Customer deleted successfully.',
-        'index'  => 'Customers fetched successfully.',
-        'show'   => 'Customer fetched successfully.',
+        'create'             => 'Customer created successfully.',
+        'update'             => 'Customer updated successfully.',
+        'delete'             => 'Customer deleted successfully.',
+        'index'              => 'Customers fetched successfully.',
+        'show'               => 'Customer fetched successfully.',
+        'un-send-password'   => 'Fail sent password to Customer',
+    ],
+
+    'mail'       => [
+        'subject'       => 'Temp Password'
     ],
 
     'validation' => [

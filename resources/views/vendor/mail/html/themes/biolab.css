@@ -1,0 +1,31 @@
+@import 'default.css';
+
+/* RTL للحاويات الأساسية فقط */
+.wrapper, .content, .content-cell {
+    direction: rtl !important;
+    text-align: right !important;
+    font-family: 'Cairo', Tahoma, Arial, sans-serif !important;
+}
+
+/* البانل والزر */
+.panel {
+    background: #f7f9fc !important;
+    border: 1px solid #e6edf5 !important;
+    border-radius: 10px !important;
+}
+.panel-content {
+    padding: 14px 18px !important;
+    line-height: 1.9 !important;
+    font-size: 14px !important;
+}
+
+.button { text-align: center !important; }
+.button a {
+    display: inline-block !important;
+    padding: 12px 22px !important;
+    border-radius: 10px !important;
+    font-weight: 600 !important;
+}
+
+/* إجبار اتجاه LTR للحقول الإنجليزية */
+.ltr { direction: ltr !important; unicode-bidi: bidi-override !important; }
