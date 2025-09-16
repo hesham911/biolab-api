@@ -63,7 +63,7 @@ Route::prefix('v1/dashboard')->group(function () {
 
         Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
             Route::get('/','index')->name('products.serials.index');
-            Route::get('/{product}','indexBerProduct')->name('products.product.serials.index');
+            Route::get('product/{product}','indexBerProduct')->name('products.product.serials.index');
             Route::get('/{productSerial}','show')->name('products.serials.show');
             Route::post('/','store')->name('products.serials.store');
             Route::post('/{productSerial}','update')->name('products.serials.update');
