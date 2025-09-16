@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationTypeController;
+use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
@@ -52,6 +53,14 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('products.store');
             Route::post('/{product}','update')->name('products.update');
             Route::patch('/status/{product}', 'updateStatus')->name('products.update.status');
+            Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
+                Route::get('/','index')->name('products.serials.index');
+                Route::get('/product/{product}','indexBerProduct')->name('products.serials.product.index');
+                Route::get('/{productSerial}','show')->name('products.serials.show');
+                Route::post('/','store')->name('products.serials.store');
+                Route::post('/{productSerial}','update')->name('products.serials.update');
+                Route::post('/block/{productSerial}','block')->name('products.serials.block');
+            });
         });
 
         //Start Geo routes

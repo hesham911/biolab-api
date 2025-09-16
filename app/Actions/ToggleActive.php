@@ -7,13 +7,29 @@ use Illuminate\Database\Eloquent\Model;
 class ToggleActive
 {
 
-    public function toggle(Model $model, ?bool $value = null): bool
+    public function toggle(Model $model, ?bool $value = null, ?string $column = null): bool
     {
-        if (! method_exists($model, 'toggleActive')) {
-            throw new \InvalidArgumentException(class_basename($model).' does not use HasActiveFlag.');
+        if (is_null($column)) {
+            if (! method_exists($model, 'toggleActive')) {
+                throw new \InvalidArgumentException(class_basename($model).' does not use HasActiveFlag.');
+            }
+            return $model->toggleActive($value);
         }
 
-        return $model->toggleActive($value);
+        // السماح فقط بالأعلام المّعتمدة
+        $allowed = [];
+        if (method_exists($model, 'getActiveFlagColumn'))  $allowed[] = $model->getActiveFlagColumn();
+        if (method_exists($model, 'getBlockedFlagColumn')) $allowed[] = $model->getBlockedFlagColumn();
+
+        if (! in_array($column, $allowed, true)) {
+            throw new \InvalidArgumentException("Column [$column] is not allowed to be toggled.");
+        }
+
+        if (! method_exists($model, 'toggleFlag')) {
+            throw new \InvalidArgumentException(class_basename($model).' missing toggleFlag.');
+        }
+
+        return $model->toggleFlag($column, $value);
     }
 
     /**
