@@ -40,7 +40,7 @@ class ProductSerialController extends Controller
 
        return $this->apiResponse(
            'success Data return',
-           __('product_serials.responses.index'),
+           __('product_serials.responses.show'),
            null,
            ProductSerialResource::collection($data),
            200
