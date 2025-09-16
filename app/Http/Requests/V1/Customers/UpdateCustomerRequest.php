@@ -70,9 +70,7 @@ class UpdateCustomerRequest extends FormRequest
 
     protected function failedValidation(Validator $validator)
     {
-        throw new HttpResponseException(
-            $this->validationApiResponse('validation fail', $validator->errors())
-        );
+        return $this->validationApiResponse('validation fail', $validator->errors());
     }
 
     public function messages(): array

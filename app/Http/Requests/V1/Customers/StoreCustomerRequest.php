@@ -26,9 +26,8 @@ class StoreCustomerRequest extends FormRequest
                 'required',
                 'string',
                 'max:255',
-                Rule::unique('customers','email')->whereNull('deleted_at'),
                 ],
-            'email'                  => ['required', 'email:rfc,dns','unique:users'],
+            'email'                  => ['required', 'email:rfc,dns',Rule::unique('customers','email')->whereNull('deleted_at'),],
             'phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
             'phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
             'phones.*.country_code'  => ['nullable','string','max:5'],
@@ -54,11 +53,11 @@ class StoreCustomerRequest extends FormRequest
 
     public function messages(): array
     {
-        return trans('admins.validation');
+        return trans('customers.validation');
     }
 
     public function attributes(): array
     {
-        return trans('admins.attributes');
+        return trans('customers.attributes');
     }
 }

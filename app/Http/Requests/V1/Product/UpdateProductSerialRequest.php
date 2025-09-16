@@ -34,9 +34,9 @@ class UpdateProductSerialRequest extends FormRequest
 
         // نبني القواعد
         $rules = [
-            'product_id' => [
-                'sometimes', 'integer', 'exists:products,id',
-            ],
+//            'product_id' => [
+//                'sometimes', 'integer', 'exists:products,id',
+//            ],
             'serial_number' => [
                 'sometimes', 'string', 'max:255',
                 $uniqueSerial,
