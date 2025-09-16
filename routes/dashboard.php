@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Admins\AdminsController;
 use App\Http\Controllers\Api\V1\Dashboard\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
+use App\Http\Controllers\Api\V1\Dashboard\Engineers\EngineerController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationBranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
@@ -36,7 +37,12 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{admin}','update')->name('admin.update');
             Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
         });
-
+        Route::prefix('engineers')->controller(EngineerController::class)->group(function (){
+            Route::get('/','index')->name('engineers.index');
+            Route::post('/','store')->name('engineers.store');
+            Route::post('/{engineer}','update')->name('engineers.update');
+            Route::post('status/{engineer}','update')->name('engineers.update');
+        });
         //Start Branches routes
         Route::prefix('branches')->controller(BranchController::class)->group(function (){
             Route::get('/','index')->name('branches.index');
@@ -53,14 +59,15 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('products.store');
             Route::post('/{product}','update')->name('products.update');
             Route::patch('/status/{product}', 'updateStatus')->name('products.update.status');
-            Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
-                Route::get('/','index')->name('products.serials.index');
-                Route::get('/product/{product}','indexBerProduct')->name('products.serials.product.index');
-                Route::get('/{productSerial}','show')->name('products.serials.show');
-                Route::post('/','store')->name('products.serials.store');
-                Route::post('/{productSerial}','update')->name('products.serials.update');
-                Route::post('/block/{productSerial}','block')->name('products.serials.block');
-            });
+        });
+
+        Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
+            Route::get('/','index')->name('products.serials.index');
+            Route::get('/{product}','indexBerProduct')->name('products.product.serials.index');
+            Route::get('/{productSerial}','show')->name('products.serials.show');
+            Route::post('/','store')->name('products.serials.store');
+            Route::post('/{productSerial}','update')->name('products.serials.update');
+            Route::post('/block/{productSerial}','block')->name('products.serials.block');
         });
 
         //Start Geo routes
