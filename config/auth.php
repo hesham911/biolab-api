@@ -72,6 +72,10 @@ return [
             'driver' => 'eloquent',
             'model'  => App\Models\Customer::class,
         ],
+        'engineers' => [
+            'driver' => 'eloquent',
+            'model'  => App\Models\Engineer::class,
+        ],
         // 'users' => [
         //     'driver' => 'database',
         //     'table' => 'users',
@@ -106,6 +110,12 @@ return [
         ],
         'customers' => [
             'provider' => 'customers',
+            'table'    => 'password_reset_tokens',
+            'expire'   => 60,
+            'throttle' => 60,
+        ],
+        'engineers' => [
+            'provider' => 'engineers',
             'table'    => 'password_reset_tokens',
             'expire'   => 60,
             'throttle' => 60,

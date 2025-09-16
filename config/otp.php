@@ -6,7 +6,7 @@ return [
         // alias => FQCN
         'customer' => App\Models\Customer::class,
 //        'driver'   => App\Models\Driver::class,
-//        'engineer' => App\Models\Engineer::class,
+        'engineer' => App\Models\Engineer::class,
 //        'sales'    => App\Models\Sales::class,
         // 'admin' => App\Models\Admin::class, ... إلخ
     ],

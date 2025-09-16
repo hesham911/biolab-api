@@ -1,6 +1,8 @@
 <?php
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Engineer;
+
 return [
 
     /*
@@ -17,6 +19,7 @@ return [
     'owners' => [
         'branches'   => Branch::class,
         'customers'  => Customer::class,
+        'engineers'  => Engineer::class,
     ],
 
 
