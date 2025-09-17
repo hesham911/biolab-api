@@ -29,7 +29,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::put('{role}', 'update')->name('roles.update');
             Route::patch('{role}', 'update'); // لو محتاج دعم patch
         });
-
+        //Start Admins routes
         Route::prefix('admins')->controller(AdminsController::class)->group(function (){
             Route::get('/','index')->name('admins.index');
             Route::get('/{admin}','show')->name('admin.show');
@@ -37,6 +37,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{admin}','update')->name('admin.update');
             Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
         });
+        //Start Engineers routes
         Route::prefix('engineers')->controller(EngineerController::class)->group(function (){
             Route::get('/','index')->name('engineers.index');
             Route::post('/','store')->name('engineers.store');
@@ -52,7 +53,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::patch('{branch}', 'update');
             Route::patch('/status/{branch}', 'updateStatus')->name('branch.update.status');
         });
-
+        //Start Products routes
         Route::prefix('products')->controller(ProductController::class)->group(function (){
             Route::get('/','index')->name('products.index');
             Route::get('/{product}','show')->name('products.show');
@@ -60,7 +61,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{product}','update')->name('products.update');
             Route::patch('/status/{product}', 'updateStatus')->name('products.update.status');
         });
-
+        //Start Product Serials routes
         Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
             Route::get('/','index')->name('products.serials.index');
             Route::get('product/{product}','indexBerProduct')->name('products.product.serials.index');
@@ -82,13 +83,14 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('organizations.store');
             Route::post('/{organization}','update')->name('organizations.update');
             Route::patch('/status/{organization}', 'updateStatus')->name('organizations.update.status');
-
+            //Start Organizations Branches routes
             Route::prefix('branches')->controller(OrganizationBranchController::class)->group(function (){
                 Route::get('/{organization}','index')->name('organization.branches.index');
                 Route::get('/{branch}/show','show')->name('organization.branches.show');
                 Route::post('/{organization}','store')->name('organization.branches.store');
                 Route::post('/{branch}/update','update')->name('organization.branches.update');
                 Route::patch('/status/{branch}', 'updateStatus')->name('organizations.branches.update.status');
+                //Start organizations Customers routes
                 Route::prefix('customers')->controller(CustomerController::class)->group(function (){
                     Route::post('/{branch}','storeBarBranch')->name('organizations.branches.customer.store');
                     Route::get('/{customer}','show')->name('organizations.branches.customer.show');
