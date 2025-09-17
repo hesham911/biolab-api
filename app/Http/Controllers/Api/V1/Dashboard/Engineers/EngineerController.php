@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Engineers;
 
+use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
+use App\Events\Api\Engineer\EngineerCreate;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Engineers\StoreEngineerRequest;
 use App\Http\Requests\V1\Engineers\UpdateEngineerRequest;
@@ -119,45 +121,36 @@ class EngineerController extends Controller
         );
     }
 
-    public function sendPassword(Engineer $engineer): JsonResponse
+    public function sendPassword(Engineer $engineer, IssueTempPassword $issue): JsonResponse
     {
-        $rand = Str::random(8);
-        $password = Hash::make($rand);
-
-        $updated = $engineer->update(['password' => $password]);
-        if ($updated){
-            try {
-                event(new CustomerCreate($engineer,$rand));
-
-            }catch (\Throwable $e){
-                report($e);
-                Log::error('can\'t fire event CustomerCreate',['error' => $e]);
-                return $this->apiResponse(
-                    'fail Data return',
-                    __('customers.responses.un-send-password'),
-                    null,
-                    new EngineerResource($engineer),
-                    200
-                );
-            }
+        try {
+            $issue(
+                userLike:  $engineer,
+                subject:   __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                bladeView: 'emails.auth.temp-password',
+                extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                length:    10
+            );
 
             return $this->apiResponse(
                 'success Data return',
-                __('customers.responses.update'),
+                __('engineers.responses.update'),
                 null,
-                new CustomerResource($customer->refresh()),
+                new EngineerResource($engineer->fresh()),
                 200
             );
-        }else{
+        } catch (\Throwable $e) {
+            report($e);
+            Log::error('IssueTempPassword failed', ['error' => $e]);
+
             return $this->apiResponse(
                 'fail Data return',
-                __('customers.responses.un-send-password'),
+                __('engineers.responses.un-send-password'),
                 null,
-                new CustomerResource($customer),
+                new EngineerResource($engineer),
                 200
             );
         }
-
     }
 
 }

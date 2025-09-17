@@ -31,10 +31,11 @@ return [
         'index'              => 'Customers fetched successfully.',
         'show'               => 'Customer fetched successfully.',
         'un-send-password'   => 'Fail sent password to Customer',
+        'send-password'      => 'success sent password to Customer',
     ],
 
     'mail'       => [
-        'subject'       => 'Temp Password'
+        'subject'       => 'Your customer account details'
     ],
 
     'validation' => [

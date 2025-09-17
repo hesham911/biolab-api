@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Customer;
 
+use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
 use App\Events\Api\Customer\CustomerCreate;
 use App\Http\Controllers\Controller;
@@ -122,36 +123,28 @@ class CustomerController extends Controller
         );
     }
 
-    public function sendPassword(Customer $customer): JsonResponse
+    public function sendPassword(Customer $customer, IssueTempPassword $issue): JsonResponse
     {
-        $rand = Str::random(8);
-        $password = Hash::make($rand);
-
-       $updated = $customer->update(['password' => $password]);
-        if ($updated){
-            try {
-                event(new CustomerCreate($customer,$rand));
-
-            }catch (\Throwable $e){
-                report($e);
-                Log::error('can\'t fire event CustomerCreate',['error' => $e]);
-                return $this->apiResponse(
-                    'fail Data return',
-                    __('customers.responses.un-send-password'),
-                    null,
-                    new CustomerResource($customer),
-                    200
-                );
-            }
+        try {
+            $issue(
+                userLike:  $customer,
+                subject:   __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
+                bladeView: 'emails.auth.temp-password',
+                extra:     ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل'],
+                length:    10
+            );
 
             return $this->apiResponse(
                 'success Data return',
-                __('customers.responses.update'),
+                __('customers.responses.send-password'),
                 null,
-                new CustomerResource($customer->refresh()),
+                new CustomerResource($customer->fresh()),
                 200
             );
-        }else{
+        } catch (\Throwable $e) {
+            report($e);
+            Log::error('IssueTempPassword failed', ['error' => $e]);
+
             return $this->apiResponse(
                 'fail Data return',
                 __('customers.responses.un-send-password'),
@@ -160,7 +153,6 @@ class CustomerController extends Controller
                 200
             );
         }
-
     }
 
 }

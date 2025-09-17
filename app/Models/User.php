@@ -4,6 +4,7 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Trait\HasActiveFlag;
+use App\Trait\HasLoginMeta;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -18,7 +19,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, HasActiveFlag;
+    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, HasActiveFlag,HasLoginMeta;
 
     protected string $guard_name = 'api';
     /**
@@ -67,5 +68,10 @@ class User extends Authenticatable implements HasMedia
 
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
+    }
+
+    public function loginUrl(): string
+    {
+        return config('app.dashboard_url');
     }
 }

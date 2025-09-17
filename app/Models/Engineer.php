@@ -13,11 +13,12 @@ use Spatie\Image\Enums\CropPosition;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
+use App\Trait\HasLoginMeta;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Engineer extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia;
+    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta;
 
     protected $fillable=[
         'name',

@@ -55,6 +55,7 @@ return [
     'url' => env('APP_URL', 'http://localhost'),
     'customer_mobile' => env('CUSTOMER_MOBILE', 'http://localhost'),
     'engineer_mobile' => env('ENGINEER_MOBILE', 'http://localhost'),
+    'dashboard_url' => env('DASHBOARD', 'http://localhost:5173/'),
 
     /*
     |--------------------------------------------------------------------------

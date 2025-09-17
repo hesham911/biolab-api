@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Admins;
 
+use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
 use App\Events\Api\Admin\AdminCreated;
 use App\Http\Controllers\Controller;
@@ -50,36 +51,43 @@ class AdminsController extends Controller
             200
         );
     }
-    public function store(StoreAdminRequest $request): JsonResponse
+    public function store(StoreAdminRequest $request,IssueTempPassword $issue): JsonResponse
     {
         $data = $request->safe()->except(['image','role']);
         $password = Str::random(8);
         $data['password'] = bcrypt($password);
 
-        $Admin = User::query()->create($data);
+        $admin = User::query()->create($data);
 
         try {
-            event(new AdminCreated($Admin,$password));
+            $issue(
+                userLike:  $admin,
+                subject:   __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
+                bladeView: 'emails.auth.temp-password',
+                extra:     ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
+                length:    10
+            );
         }catch (\Throwable $e){
             report($e);
-            Log::error('can\'t fire event AdminCreated',['error' => $e]);
+            Log::error('IssueTempPassword failed', ['error' => $e]);
         }
+
 
         if ($request->hasFile('image')) {
             $this->uploader->handle(
-                model: $Admin,
+                model: $admin,
                 file: $request->file('image')
             );
         }
         if ($request->has('role')){
-            $Admin->assignRole($request->role);
+            $admin->assignRole($request->role);
         }
 
         return $this->apiResponse(
             'success Data return',
             __('admins.responses.create'),
             null,
-            new AdminResource($Admin->load('media')),
+            new AdminResource($admin->load('media')),
             201
         );
     }

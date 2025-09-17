@@ -13,8 +13,13 @@ return [
         'delete' => 'Admin user deleted successfully.',
         'index'  => 'Admin users list fetched successfully.',
         'show'   => 'Admin user details fetched successfully.',
+        'un-send-password'   => 'Fail sent password to Admin',
+        'send-password'      => 'success sent password to Admin',
     ],
 
+    'mail'       => [
+        'subject'       => 'Your Admin account details'
+    ],
     'validation' => [
         'name.required'     => 'The name field is required.',
         'name.string'       => 'The name must be a string.',
