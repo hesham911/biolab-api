@@ -76,6 +76,22 @@ return [
             'driver' => 'eloquent',
             'model'  => App\Models\Engineer::class,
         ],
+        'deliveries' => [
+            'driver' => 'eloquent',
+            'model'  => App\Models\Delivery::class,
+        ],
+        'exhibitions' => [
+            'driver' => 'eloquent',
+            'model'  => App\Models\Exhibition::class,
+        ],
+        'sellers' => [
+            'driver' => 'eloquent',
+            'model'  => App\Models\Seller::class,
+        ],
+        'stockers' => [
+            'driver' => 'eloquent',
+            'model'  => App\Models\Stocker::class,
+        ],
         // 'users' => [
         //     'driver' => 'database',
         //     'table' => 'users',
@@ -116,6 +132,30 @@ return [
         ],
         'engineers' => [
             'provider' => 'engineers',
+            'table'    => 'password_reset_tokens',
+            'expire'   => 60,
+            'throttle' => 60,
+        ],
+        'deliveries' => [
+            'provider' => 'deliveries',
+            'table'    => 'password_reset_tokens',
+            'expire'   => 60,
+            'throttle' => 60,
+        ],
+        'exhibitions' => [
+            'provider' => 'exhibitions',
+            'table'    => 'password_reset_tokens',
+            'expire'   => 60,
+            'throttle' => 60,
+        ],
+        'sellers' => [
+            'provider' => 'sellers',
+            'table'    => 'password_reset_tokens',
+            'expire'   => 60,
+            'throttle' => 60,
+        ],
+        'stockers' => [
+            'provider' => 'stockers',
             'table'    => 'password_reset_tokens',
             'expire'   => 60,
             'throttle' => 60,

@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     /**
-     * POST /api/v1/customers/login
+     * POST /api/v1/engineers/login
      */
     public function login(Request $request): JsonResponse
     {
@@ -40,8 +40,7 @@ class AuthController extends Controller
             ]);
         }
 
-        // أنشئ توكن Sanctum بقدرة customer (اختياري تستخدم abilities)
-        $token = $engineer->createToken($data['device'] ?? 'customer-app', ['customer'])->plainTextToken;
+        $token = $engineer->createToken($data['device'] ?? 'engineer-app', ['engineer'])->plainTextToken;
 
         return $this->apiResponse(
             'success',
@@ -61,9 +60,9 @@ class AuthController extends Controller
     }
 
     /**
-     * GET /api/v1/customers/me  (auth:sanctum, customer)
+     * GET /api/v1/engineers/me  (auth:sanctum, engineer)
      */
-    public function me(Request $request)
+    public function me(Request $request): JsonResponse
     {
         /** @var Customer $customer */
         $customer = $request->user();
@@ -76,8 +75,6 @@ class AuthController extends Controller
                 'id'              => $customer->id,
                 'name'            => $customer->name,
                 'email'           => $customer->email,
-                'organization_id' => $customer->organization_id,
-                'type'            => $customer->type,
                 'is_active'       => (bool) $customer->is_active,
             ],
             200
@@ -85,9 +82,9 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/v1/customers/logout  (auth:sanctum, customer)
+     * POST /api/v1/engineers/logout  (auth:sanctum, engineer)
      */
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         $request->user()->currentAccessToken()->delete();
 
@@ -101,9 +98,9 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/v1/customers/password/update  (auth:sanctum, customer)
+     * POST /api/v1/engineers/password/update  (auth:sanctum, engineer)
      */
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): JsonResponse
     {
         $data = $request->validate([
             'current_password'      => ['required','string'],
@@ -111,20 +108,20 @@ class AuthController extends Controller
             // new_password_confirmation مطلوب تلقائيًا بسبب confirmed
         ]);
 
-        /** @var Customer $customer */
-        $customer = $request->user();
+        /** @var Engineer $Engineer */
+        $Engineer = $request->user();
 
-        if (!Hash::check($data['current_password'], $customer->password)) {
+        if (!Hash::check($data['current_password'], $Engineer->password)) {
             throw ValidationException::withMessages([
                 'current_password' => [__('passwords.current_mismatch')],
             ]);
         }
 
-        $customer->password = $data['new_password']; // cast: hashed
-        $customer->save();
+        $Engineer->password = $data['new_password']; // cast: hashed
+        $Engineer->save();
 
         // (اختياري) احذف كل التوكنات القديمة ما عدا الحالي
-        // $customer->tokens()->where('id','!=',$request->user()->currentAccessToken()->id)->delete();
+        $Engineer->tokens()->where('id','!=',$request->user()->currentAccessToken()->id)->delete();
 
         return $this->apiResponse(
             'success',
@@ -136,16 +133,16 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/v1/customers/password/forgot
+     * POST /api/v1/engineers/password/forgot
      * يرسل لينك إعادة التعيين على البريد
      */
-    public function forgotPassword(Request $request)
+    public function forgotPassword(Request $request): JsonResponse
     {
         $data = $request->validate([
             'email' => ['required','email:rfc,dns','max:255'],
         ]);
 
-        $status = Password::broker('customers')->sendResetLink([
+        $status = Password::broker('engineers')->sendResetLink([
             'email' => $data['email'],
         ]);
 
@@ -157,10 +154,10 @@ class AuthController extends Controller
     }
 
     /**
-     * POST /api/v1/customers/password/reset
+     * POST /api/v1/engineers/password/reset
      * يستقبل: token, email, password, password_confirmation
      */
-    public function resetPassword(Request $request)
+    public function resetPassword(Request $request): JsonResponse
     {
         $data = $request->validate([
             'token'                 => ['required','string'],
@@ -168,19 +165,18 @@ class AuthController extends Controller
             'password'              => ['required','string','min:6','confirmed'],
         ]);
 
-        $status = Password::broker('customers')->reset(
+        $status = Password::broker('engineers')->reset(
             [
                 'email'                 => $data['email'],
                 'password'              => $data['password'],
                 'password_confirmation' => $request->input('password_confirmation'),
                 'token'                 => $data['token'],
             ],
-            function ($customer, $password) {
-                /** @var Customer $customer */
-                $customer->password = $password; // cast: hashed
-                $customer->save();
-                // أمان: احذف كل التوكنات بعد إعادة التعيين
-                $customer->tokens()->delete();
+            function ($Engineer, $password) {
+                /** @var Engineer $Engineer */
+                $Engineer->password = $password;
+                $Engineer->save();
+                $Engineer->tokens()->delete();
             }
         );
 

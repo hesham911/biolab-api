@@ -1,7 +1,12 @@
 <?php
 
 use App\Http\Middleware\EnsureCustomer;
+use App\Http\Middleware\EnsureDelivery;
+use App\Http\Middleware\EnsureEngineer;
+use App\Http\Middleware\EnsureExhibition;
 use App\Http\Middleware\EnsureOtpableUser;
+use App\Http\Middleware\EnsureSale;
+use App\Http\Middleware\EnsureStock;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -19,6 +24,10 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function () {
             Route::middleware('api')->prefix('api/v1')->group(base_path('routes/customer.php'));
             Route::middleware('api')->prefix('api/v1')->group(base_path('routes/engineer.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/delivery.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/exhibition.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/sale.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/stock.php'));
             Route::middleware('api')->prefix('api/v1')->group(base_path('routes/otp.php'));
         },
     )
@@ -29,8 +38,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'customer' => EnsureCustomer::class,
-            'otpable' => EnsureOtpableUser::class,
+            'customer'      => EnsureCustomer::class,
+            'engineer'      => EnsureEngineer::class,
+            'exhibition'    => EnsureExhibition::class,
+            'sales'         => EnsureSale::class,
+            'delivery'      => EnsureDelivery::class,
+            'stock'         => EnsureStock::class,
+            'otpable'       => EnsureOtpableUser::class,
         ]);
     })
 

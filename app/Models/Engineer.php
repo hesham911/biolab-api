@@ -24,7 +24,6 @@ class Engineer extends Authenticatable implements HasMedia
         'name',
         'email',
         'password',
-        'type',
         'email_verified_at',
         'is_active',
     ];
@@ -36,11 +35,6 @@ class Engineer extends Authenticatable implements HasMedia
         'is_active' => 'boolean',
         'password' => 'hashed',
     ];
-
-    public function branches(): BelongsToMany
-    {
-        return $this->belongsToMany(Branch::class,'branch_customer');
-    }
 
     public function registerMediaConversions(?Media $media = null): void
     {

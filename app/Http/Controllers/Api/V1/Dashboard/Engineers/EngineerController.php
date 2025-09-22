@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Engineers;
 
 use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
-use App\Events\Api\Engineer\EngineerCreate;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Engineers\StoreEngineerRequest;
 use App\Http\Requests\V1\Engineers\UpdateEngineerRequest;
@@ -13,7 +12,6 @@ use App\Models\Engineer;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -54,7 +52,6 @@ class EngineerController extends Controller
             [
                 'name' => $request->string('name'),
                 'password' => bcrypt(Str::password(8)),
-                'type' => 'employee',
                 'is_active' => true,
             ]
         );

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Admins\AdminsController;
 use App\Http\Controllers\Api\V1\Dashboard\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
+use App\Http\Controllers\Api\V1\Dashboard\Deliveries\DeliveryController;
 use App\Http\Controllers\Api\V1\Dashboard\Engineers\EngineerController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationBranchController;
@@ -12,6 +13,8 @@ use App\Http\Controllers\Api\V1\Dashboard\Products\ProductController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationTypeController;
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
+use App\Http\Controllers\Api\V1\Dashboard\Sellers\SellerController;
+use App\Http\Controllers\Api\V1\Dashboard\Stockers\StockerController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
@@ -40,9 +43,36 @@ Route::prefix('v1/dashboard')->group(function () {
         //Start Engineers routes
         Route::prefix('engineers')->controller(EngineerController::class)->group(function (){
             Route::get('/','index')->name('engineers.index');
+            Route::get('/{engineer}','show')->name('engineers.index');
             Route::post('/','store')->name('engineers.store');
             Route::post('/{engineer}','update')->name('engineers.update');
             Route::post('status/{engineer}','update')->name('engineers.update');
+        });
+
+        //Start Engineers routes
+        Route::prefix('deliveries')->controller(DeliveryController::class)->group(function (){
+            Route::get('/','index')->name('deliveries.index');
+            Route::get('/{delivery}','show')->name('deliveries.index');
+            Route::post('/','store')->name('deliveries.store');
+            Route::post('/{delivery}','update')->name('deliveries.update');
+            Route::post('status/{delivery}','update')->name('deliveries.update');
+        });
+
+        //Start Engineers routes
+        Route::prefix('sellers')->controller(SellerController::class)->group(function (){
+            Route::get('/','index')->name('sellers.index');
+            Route::get('/{seller}','show')->name('sellers.index');
+            Route::post('/','store')->name('sellers.store');
+            Route::post('/{seller}','update')->name('sellers.update');
+            Route::post('status/{seller}','update')->name('sellers.update');
+        });
+
+        Route::prefix('stockers')->controller(StockerController::class)->group(function (){
+            Route::get('/','index')->name('stockers.index');
+            Route::get('/{stocker}','show')->name('stockers.index');
+            Route::post('/','store')->name('stockers.store');
+            Route::post('/{stocker}','update')->name('stockers.update');
+            Route::post('status/{stocker}','update')->name('stockers.update');
         });
         //Start Branches routes
         Route::prefix('branches')->controller(BranchController::class)->group(function (){

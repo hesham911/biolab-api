@@ -8,7 +8,7 @@ Route::prefix('engineers')->group(function () {
     Route::post('password/forgot', [AuthController::class, 'forgotPassword']);
     Route::post('password/reset',  [AuthController::class, 'resetPassword']);
 
-    Route::middleware(['auth:sanctum','engineers'])->group(function () {
+    Route::middleware(['auth:sanctum','engineer'])->group(function () {
         Route::get('me',               [AuthController::class, 'me']);
         Route::post('logout',          [AuthController::class, 'logout']);
         Route::post('password/update', [AuthController::class, 'updatePassword']);

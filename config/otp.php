@@ -7,7 +7,7 @@ return [
         'customer' => App\Models\Customer::class,
 //        'driver'   => App\Models\Driver::class,
         'engineer' => App\Models\Engineer::class,
-//        'sales'    => App\Models\Sales::class,
+//        'sales'    => App\Models\Seller::class,
         // 'admin' => App\Models\Admin::class, ... إلخ
     ],
 
