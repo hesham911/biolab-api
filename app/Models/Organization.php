@@ -7,10 +7,15 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Spatie\Image\Enums\CropPosition;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Organization extends Model
+class Organization extends Model implements HasMedia
 {
-    use  HasActiveFlag;
+    use  HasActiveFlag,InteractsWithMedia;
     protected $fillable=['name_en','name_ar','type_id','role','is_active'];
 
     protected $casts=[
@@ -37,7 +42,22 @@ class Organization extends Model
         return $this->morphMany(Social::class, 'socialable')->orderByDesc('is_primary')->orderBy('id');
     }
 
+    public function productSerials(): HasMany
+    {
+        return $this->hasMany(ProductSerial::class,'organization_id');
+    }
+
     public function scopeVendors($q){ return $q->whereIn('role', ['vendor','both']); }
     public function scopeClients($q){ return $q->whereIn('role', ['client','both']); }
 
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->fit(Fit::Crop, 300, 300)
+            ->format('webp');
+
+
+        $this->addMediaConversion('square-center')
+            ->crop(400, 400, CropPosition::Center);
+    }
 }

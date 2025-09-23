@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasLoginMeta;
 use App\Trait\HasPhones;
@@ -18,10 +19,11 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Exhibition extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta;
+    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta,BelongsToBranches;
 
     protected $fillable=[
         'name',
+        'username',
         'email',
         'password',
         'email_verified_at',

@@ -30,6 +30,9 @@ class StoreProductSerialRequest extends FormRequest
             'warranty_start_at' => [
                 'bail', 'required', 'date', 'date_format:Y-m-d',
             ],
+            'operating_date' => [
+                'bail', 'required', 'date', 'date_format:Y-m-d',
+            ],
             'warranty_end_at' => [
                 'bail', 'required', 'date', 'date_format:Y-m-d', 'after_or_equal:warranty_start_at',
             ],
@@ -45,6 +48,7 @@ class StoreProductSerialRequest extends FormRequest
             'serial_number'     => is_string($serial) ? mb_strtoupper(trim($serial)) : $serial,
             'warranty_start_at' => $this->input('warranty_start_at'),
             'warranty_end_at'   => $this->input('warranty_end_at'),
+            'operating_date'    => $this->input('operating_date'),
         ]);
     }
 

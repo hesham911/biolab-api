@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Engineers;
 
 use App\Actions\Auth\IssueTempPassword;
+use App\Actions\Branches\ReplaceBranchesAssignments;
 use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Engineers\StoreEngineerRequest;
@@ -58,6 +59,15 @@ class EngineerController extends Controller
 
         $phones->addMany($engineer, $request->phones ?? []);
 
+        if ($request->filled('branch_ids') && method_exists($engineer, 'branches')) {
+            $attachPayload = collect($request->input('branch_ids', []))
+                ->mapWithKeys(fn ($id) => [$id => [
+                    'assigned_by' => auth()->id(),
+                    'assigned_at' => now(),
+                ]])->all();
+            $engineer->branches()->syncWithoutDetaching($attachPayload);
+        }
+
         $data = $engineer->load(['phones']);
         return $this->apiResponse(
             'success Data return',
@@ -68,9 +78,9 @@ class EngineerController extends Controller
         );
     }
 
-    public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones): JsonResponse
+    public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $engineer = DB::transaction(function () use ($engineer, $request, $phones) {
+        $engineer = DB::transaction(function () use ($engineer, $request, $phones,$replaceBranchesAssignments) {
 
             $payload = $request->safe()->only(['name', 'email']);
 
@@ -88,6 +98,10 @@ class EngineerController extends Controller
                         $engineer->phones()->whereKey($firstId)->update(['is_primary' => true]);
                     }
                 }
+            }
+
+            if ($request->has('branch_ids')){
+                $replaceBranchesAssignments($engineer, $request->input('branch_ids', []));
             }
 
             return $engineer->load(['phones']);

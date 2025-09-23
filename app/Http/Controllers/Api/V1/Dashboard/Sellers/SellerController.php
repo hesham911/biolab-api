@@ -58,6 +58,15 @@ class SellerController extends Controller
 
         $phones->addMany($seller, $request->phones ?? []);
 
+        if ($request->filled('branch_ids') && method_exists($seller, 'branches')) {
+            $attachPayload = collect($request->input('branch_ids', []))
+                ->mapWithKeys(fn ($id) => [$id => [
+                    'is_primary'  => false,
+                    'assigned_by' => auth()->id(),
+                    'assigned_at' => now(),
+                ]])->all();
+            $seller->branches()->syncWithoutDetaching($attachPayload);
+        }
         $data = $seller->load(['phones']);
         return $this->apiResponse(
             'success Data return',

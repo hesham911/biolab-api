@@ -31,6 +31,13 @@ class UpdateBranchRequest extends FormRequest
             'state_id'          => ['nullable', 'integer', 'exists:states,id'],
             'organization_id'   => ['sometimes', 'integer', 'exists:organizations,id'],
             'city_id'           => ['nullable', 'integer', 'exists:cities,id'],
+
+            // (اختياري) لو هتبعت الهواتف ضمن نفس الطلب
+            'phones'                => ['sometimes', 'array'],
+            'phones.*.number'       => ['required_with:phones', 'string', 'max:32'],
+            'phones.*.country_code' => ['nullable', 'string', 'max:5'],
+            'phones.*.type'         => ['nullable', 'in:' . implode(',', config('phones.types', []))],
+            'phones.*.is_primary'   => ['nullable', 'boolean'],
         ];
     }
 
@@ -42,6 +49,10 @@ class UpdateBranchRequest extends FormRequest
             'latitude'  => $this->filled('latitude') ? (float) $this->latitude : $this->latitude,
             'longitude' => $this->filled('longitude') ? (float) $this->longitude : $this->longitude,
         ]);
+
+        if ($this->has('phone') && is_array($this->phone) && !$this->has('phones')) {
+            $this->merge(['phones' => [$this->phone]]);
+        }
     }
 
     protected function failedValidation(Validator $validator)

@@ -2,6 +2,14 @@
 
 namespace App\Providers;
 
+use App\Models\Branch;
+use App\Models\Customer;
+use App\Models\Delivery;
+use App\Models\Engineer;
+use App\Models\Exhibition;
+use App\Models\Seller;
+use App\Models\Stocker;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\ServiceProvider;
 use App\Services\V1\Phone\PhoneService;
 use App\Services\V1\Contracts\PhoneServiceInterface;

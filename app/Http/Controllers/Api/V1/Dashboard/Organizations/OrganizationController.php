@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Organizations;
 
 use App\Actions\ToggleActive;
-use App\Enum\SocialTypesEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Organizations\StoreOrganizationRequest;
 use App\Http\Requests\V1\Organizations\UpdateOrganizationRequest;
@@ -11,7 +10,8 @@ use App\Http\Resources\V1\organizations\OrganizationResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Organization;
-use App\Models\Phone;
+use App\Services\V1\Media\UpdateImageService;
+use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,9 +20,14 @@ use App\Support\Geo\TerritoryResolver;
 
 class OrganizationController extends Controller
 {
+    public function __construct(
+        private readonly UploadImageService $uploader,
+        private readonly UpdateImageService $updater,
+    ) {}
     public function index(): JsonResponse
     {
         $organizations = Organization::query()
+            ->with('media')
             ->Clients()
             ->latest('id')
             ->paginate(10);
@@ -39,6 +44,7 @@ class OrganizationController extends Controller
     public function show(Organization $organization): JsonResponse
     {
         $data = $organization->load([
+            'media',
             'branches',
             'type',
             'customers' => fn($q) => $q->where('type','owner')->with('phones'),
@@ -58,7 +64,7 @@ class OrganizationController extends Controller
     {
         $data = $request->validated();
 
-        $org = DB::transaction(function () use ($data, $phones) {
+        $org = DB::transaction(function () use ($data, $phones,$request) {
             // 1) إنشاء المنظمة
             $org = Organization::query()->create([
                 'name_en'   => $data['name_en'],
@@ -67,6 +73,13 @@ class OrganizationController extends Controller
                 'role'      =>  'client',
                 'is_active' => $data['is_active'] ?? true,
             ]);
+
+            if ($request->hasFile('image')) {
+                $this->uploader->handle(
+                    model: $org,
+                    file: $request->file('image')
+                );
+            }
 
             // 2) إنشاء الفروع (هنستعمل الهيلبر لاحقًا)
             foreach ($data['branches'] as $b) {
@@ -121,13 +134,11 @@ class OrganizationController extends Controller
     {
         $data = $request->validated();
 
-        $org = DB::transaction(function () use ($data, $organization, $phones) {
-            // 1) تحديث بيانات المنظمة
+        $org = DB::transaction(function () use ($data, $organization, $phones,$request) {
             $organization->update(collect($data)->only([
                 'name_en', 'name_ar', 'type_id', 'is_active', 'website',
             ])->filter(fn($v) => !is_null($v))->all());
 
-            // 2) Upsert للمالك (owner) واستبدال أرقامه بالكامل عند الإرسال
             if (array_key_exists('manager', $data) && is_array($data['manager'])) {
                 $mgr = $data['manager'];
 
@@ -168,8 +179,16 @@ class OrganizationController extends Controller
                 }
             }
 
-            // تقدر تسيب load زي ما هو أو تعدّله حسب الـ Resource عندك
-            return $organization->load(['branches','type']);
+            if ($request->hasFile('image')) {
+                $this->updater->handle(
+                    model: $organization,
+                    file: $request->file('image'),
+                    collection: config('media.defaults.collection', 'images'),
+                    replaceMediaId: $request->integer('media_id') ?: null
+                );
+            }
+
+            return $organization->load(['branches','media','type']);
         });
 
         return $this->apiResponse(

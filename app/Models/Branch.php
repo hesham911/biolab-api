@@ -46,6 +46,11 @@ class Branch extends Model implements HasMedia
         return $this->belongsToMany(Customer::class,'branch_customer');
     }
 
+    public function productSerials(): HasMany
+    {
+        return $this->hasMany(ProductSerial::class,'organization_id');
+    }
+
     public function registerMediaConversions(?Media $media = null): void
     {
         $this->addMediaConversion('thumb')
@@ -56,6 +61,37 @@ class Branch extends Model implements HasMedia
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
     }
+
+    public function engineers()
+    {
+        return $this->morphedByMany(Engineer::class, 'branchable', 'branchables')
+            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+    }
+
+    public function deliveries()
+    {
+        return $this->morphedByMany(Delivery::class, 'branchable', 'branchables')
+            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+    }
+
+    public function exhibitions()
+    {
+        return $this->morphedByMany(Exhibition::class, 'branchable', 'branchables')
+            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+    }
+
+    public function sellers()
+    {
+        return $this->morphedByMany(Seller::class, 'branchable', 'branchables')
+            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+    }
+
+    public function stockers()
+    {
+        return $this->morphedByMany(Stocker::class, 'branchable', 'branchables')
+            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+    }
+
 
     public function scopeVendor($q){
         return $q->whereHas('organization', fn($qq)=>$qq->vendors());

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -12,27 +13,44 @@ use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
-        $credentials = $request->validate([
-            'email'    => ['required','email'],
-            'password' => ['required'],
+        // 1) فاليديشن بسيط لحقل واحد
+        $data = $request->validate([
+            'login'    => ['required', 'string', 'max:255'],
+            'password' => ['required', 'string'],
         ]);
 
-        $user = User::where('email', $credentials['email'])->first();
+        $login = trim($data['login']);
 
-        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
+        // 2) لو شكله Email بس مش صحيح، رجّع خطأ "صيغة البريد غير صحيحة"
+        if (str_contains($login, '@') && filter_var($login, FILTER_VALIDATE_EMAIL) === false) {
             return response()->json([
-                'message' => __('auth.failed'),
+                'errors' => ['login' => [__('validation.email', ['attribute' => 'email'])]],
             ], 422);
         }
 
-        // اصنع توكن Sanctum
+        // 3) حدّد العمود: Email ولا Username
+        $isEmail = filter_var($login, FILTER_VALIDATE_EMAIL);
+        $queryValue = $isEmail ? Str::lower($login) : $login;
+
+        // 4) هات اليوزر
+        $user = User::query()
+            ->when($isEmail, fn ($q) => $q->where('email', $queryValue))
+            ->when(!$isEmail, fn ($q) => $q->where('username', $queryValue))
+            ->first();
+
+        // 5) تحقق الباسورد
+        if (!$user || !Hash::check($data['password'], $user->password)) {
+            return response()->json(['message' => __('auth.failed')], 422);
+        }
+
+        // 6) اصنع توكن Sanctum
         $token = $user->createToken('dashboard')->plainTextToken;
 
         return response()->json([
             'token' => $token,
-            'user'  => $user,
+            'user'  => $user, // أو Resource لو حابب
         ]);
     }
 

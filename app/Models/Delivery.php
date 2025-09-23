@@ -14,13 +14,15 @@ use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use App\Trait\BelongsToBranches;
 
 class Delivery extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta;
+    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta, BelongsToBranches;
 
     protected $fillable=[
         'name',
+        'username',
         'email',
         'password',
         'email_verified_at',

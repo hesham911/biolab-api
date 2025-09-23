@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,10 +19,11 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Engineer extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta;
+    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta,BelongsToBranches;
 
     protected $fillable=[
         'name',
+        'username',
         'email',
         'password',
         'email_verified_at',

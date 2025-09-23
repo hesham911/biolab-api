@@ -12,12 +12,13 @@ use App\Models\Branch;
 use App\Models\Organization;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
+use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Nnjeim\World\Models\City;
-use App\Services\V1\Contracts\PhoneServiceInterface; // تأكد إن الـ namespace صحيح عندك
+use App\Services\V1\Contracts\PhoneServiceInterface;
 
 class BranchController extends Controller
 {
@@ -55,7 +56,7 @@ class BranchController extends Controller
         );
     }
 
-    public function store(StoreBranchRequest $request, PhoneServiceInterface $phones): JsonResponse
+    public function store(StoreBranchRequest $request,  PhoneService $phones): JsonResponse
     {
         $city = City::query()->findOrFail($request->city_id);
 
@@ -80,30 +81,7 @@ class BranchController extends Controller
                 );
             }
 
-            // --- الهواتف: نسمح بـ phone (واحد) أو phones[] (متعدد) أو حقول مسطّحة ---
-            $phonesPayload = $this->extractPhonesPayload($request);
-
-            if (!empty($phonesPayload)) {
-                // استخدم قواعد StorePhoneRequest (ديناميكيًا) ثم PhoneService
-                // لو payload مصفوفة عناصر: هنلف عليها ونضيفها واحدة واحدة
-                foreach ($phonesPayload as $row) {
-                    // validate عنصر واحد بقواعد StorePhoneRequest
-                    $rules = (new StorePhoneRequest)->rules();
-                    // هنستخدم نفس القواعد لكن على مستوى عنصر فردي
-                    $singleRules = [
-                        'number'       => $rules['number'],
-                        'country_code' => $rules['country_code'],
-                        'type'         => $rules['type'],
-                        'is_primary'   => $rules['is_primary'],
-                    ];
-                    $validated = Validator::make($row, $singleRules)->validate();
-
-                    // PhoneService سيطبّع e164 ويضبط is_primary ويستعمل config('phones.types') / default_country
-                    $phones->add($branch, $validated);
-                }
-            } else {
-                // لو مفيش أرقام مبعوتة، ولا حاجة
-            }
+            $phones->addMany($branch, $request->phones ?? []);
 
             return $branch;
         });
@@ -117,7 +95,7 @@ class BranchController extends Controller
         );
     }
 
-    public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
+    public function update(UpdateBranchRequest $request, Branch $branch,PhoneService $phones): JsonResponse
     {
         $branch->update($request->safe()->except('image'));
 
@@ -130,6 +108,20 @@ class BranchController extends Controller
             );
         }
 
+        if ($request->has('phones')) {
+            $branch->phones()->delete();
+
+            $phonesData = $request->validated('phones', []);
+            $phones->addMany($branch, $phonesData);
+            if (!$branch->phones()->where('is_primary', true)->exists()) {
+                $firstId = $branch->phones()->value('id');
+                if ($firstId) {
+                    $branch->phones()->update(['is_primary' => false]);
+                    $branch->phones()->whereKey($firstId)->update(['is_primary' => true]);
+                }
+            }
+        }
+
         return $this->apiResponse(
             'success Data return',
             __('branches.responses.update'),
@@ -137,35 +129,6 @@ class BranchController extends Controller
             new BranchResource($branch->load(['media','phones'])),
             200
         );
-    }
-
-    private function extractPhonesPayload(Request $request): array
-    {
-        // 1) phones[]
-        if (is_array($request->input('phones'))) {
-            return array_values(array_filter($request->input('phones')));
-        }
-
-        // 2) phone {}
-        if (is_array($request->input('phone'))) {
-            return [ $request->input('phone') ];
-        }
-
-        // 3) حقول مسطّحة
-        $flatKeys = ['number','country_code','type','is_primary','e164'];
-        foreach ($flatKeys as $k) {
-            if ($request->filled($k)) {
-                return [[
-                    'number'       => $request->input('number'),
-                    'country_code' => $request->input('country_code'),
-                    'type'         => $request->input('type'),
-                    'is_primary'   => $request->input('is_primary'),
-                    'e164'         => $request->input('e164'),
-                ]];
-            }
-        }
-
-        return [];
     }
 
     public function updateStatus(Branch $branch, ToggleActive $toggle): JsonResponse

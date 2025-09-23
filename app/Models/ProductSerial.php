@@ -12,16 +12,20 @@ class ProductSerial extends Model
 
     protected $fillable=[
         'product_id',
+        'organization_id',
+        'branch_id',
         'serial_number',
         'status',
         'is_blocked',
         'warranty_start_at',
         'warranty_end_at',
+        'operating_date',
     ];
 
     protected $casts=[
         'warranty_start_at' => 'datetime',
         'warranty_end_at'   => 'datetime',
+        'operating_date'    => 'datetime',
         'created_at'        => 'datetime',
         'updated_at'        => 'datetime',
         'deleted_at'        => 'datetime',
@@ -30,5 +34,15 @@ class ProductSerial extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class,'organization_id');
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class,'branch_id');
     }
 }

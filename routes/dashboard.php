@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
 use App\Http\Controllers\Api\V1\Dashboard\Deliveries\DeliveryController;
 use App\Http\Controllers\Api\V1\Dashboard\Engineers\EngineerController;
+use App\Http\Controllers\Api\V1\Dashboard\Exhibitions\ExhibitionController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationBranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
@@ -46,7 +47,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{engineer}','show')->name('engineers.index');
             Route::post('/','store')->name('engineers.store');
             Route::post('/{engineer}','update')->name('engineers.update');
-            Route::post('status/{engineer}','update')->name('engineers.update');
+            Route::post('status/{engineer}','updateStatus')->name('engineers.update');
         });
 
         //Start Engineers routes
@@ -55,7 +56,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{delivery}','show')->name('deliveries.index');
             Route::post('/','store')->name('deliveries.store');
             Route::post('/{delivery}','update')->name('deliveries.update');
-            Route::post('status/{delivery}','update')->name('deliveries.update');
+            Route::post('status/{delivery}','updateStatus')->name('deliveries.update');
         });
 
         //Start Engineers routes
@@ -64,16 +65,27 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{seller}','show')->name('sellers.index');
             Route::post('/','store')->name('sellers.store');
             Route::post('/{seller}','update')->name('sellers.update');
-            Route::post('status/{seller}','update')->name('sellers.update');
+            Route::post('status/{seller}','updateStatus')->name('sellers.update');
         });
 
+        //Start exhibitions routes
+        Route::prefix('exhibitions')->controller(ExhibitionController::class)->group(function (){
+            Route::get('/','index')->name('exhibitions.index');
+            Route::get('/{exhibition}','show')->name('exhibitions.index');
+            Route::post('/','store')->name('exhibitions.store');
+            Route::post('/{exhibition}','update')->name('exhibitions.update');
+            Route::post('status/{exhibition}','updateStatus')->name('exhibitions.update');
+        });
+
+        //Start stockers routes
         Route::prefix('stockers')->controller(StockerController::class)->group(function (){
             Route::get('/','index')->name('stockers.index');
             Route::get('/{stocker}','show')->name('stockers.index');
             Route::post('/','store')->name('stockers.store');
             Route::post('/{stocker}','update')->name('stockers.update');
-            Route::post('status/{stocker}','update')->name('stockers.update');
+            Route::post('status/{stocker}','updateStatus')->name('stockers.update');
         });
+
         //Start Branches routes
         Route::prefix('branches')->controller(BranchController::class)->group(function (){
             Route::get('/','index')->name('branches.index');
@@ -94,6 +106,8 @@ Route::prefix('v1/dashboard')->group(function () {
         //Start Product Serials routes
         Route::prefix('serials')->controller(ProductSerialController::class)->group(function (){
             Route::get('/','index')->name('products.serials.index');
+            Route::get('/branch/{branch_id}','indexBarBranch')->name('products.serials.branch.index');
+            Route::get('/organization/{organization_id}','indexBarOrganization')->name('products.serials.organization.index');
             Route::get('product/{product}','indexBerProduct')->name('products.product.serials.index');
             Route::get('/{productSerial}','show')->name('products.serials.show');
             Route::post('/','store')->name('products.serials.store');

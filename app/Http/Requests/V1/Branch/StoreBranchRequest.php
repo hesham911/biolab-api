@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\V1\Branch;
 
+use App\Rules\PhoneRule;
 use App\Rules\StrictImage;
+use App\Rules\ValidPhoneNumber;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -19,17 +21,22 @@ class StoreBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'           => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
-            'name_ar'           => ['required', 'string', 'max:255'],
+            'name_en'                => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_ar'                => ['required', 'string', 'max:255'],
 
-            'address_en'        => ['required', 'string', 'regex:/^[A-Za-z ]+$/'],
-            'address_ar'        => ['required', 'string'],
+            'address_en'             => ['required', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'address_ar'             => ['required', 'string'],
 
-            'latitude'          => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
-            'longitude'         => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+            'latitude'               => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude'              => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
 
-            'city_id'           => ['nullable', 'integer', 'exists:cities,id'],
-            'image'             => ['nullable', new StrictImage()],
+            'city_id'                => ['nullable', 'integer', 'exists:cities,id'],
+            'image'                  => ['nullable', new StrictImage()],
+            'phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
+            'phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
+            'phones.*.country_code'  => ['nullable','string','max:5'],
+            'phones.*.type'          => ['nullable','in:'.implode(',', config('phones.types', ['mobile','landline']))],
+            'phones.*.is_primary'    => ['nullable','boolean'],
         ];
     }
 
@@ -50,6 +57,7 @@ class StoreBranchRequest extends FormRequest
             'organization_id'   => $this->organization_id,
             'address_ar'        => $this->address_ar,
             'address_en'        => $this->address_en,
+            'phones'            => $this->phones,
         ]);
     }
 

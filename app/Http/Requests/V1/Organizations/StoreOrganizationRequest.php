@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\V1\Organizations;
 
+use App\Rules\StrictImage;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -57,6 +58,7 @@ class StoreOrganizationRequest extends FormRequest
             'manager.phones.*.country_code'  => ['nullable','string','max:5'],
             'manager.phones.*.type'          => ['nullable','in:'.implode(',', config('phones.types', ['mobile','landline']))],
             'manager.phones.*.is_primary'    => ['nullable','boolean'],
+            'image'                          => ['nullable', new StrictImage()],
         ];
     }
 
@@ -116,6 +118,7 @@ class StoreOrganizationRequest extends FormRequest
             'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
             'branches'  => $branches,
             'manager'   => $manager,
+            'image'     => $this->image,
         ]);
     }
 

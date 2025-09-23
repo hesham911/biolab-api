@@ -57,7 +57,15 @@ class StockerController extends Controller
         );
 
         $phones->addMany($stocker, $request->phones ?? []);
-
+        if ($request->filled('branch_ids') && method_exists($stocker, 'branches')) {
+            $attachPayload = collect($request->input('branch_ids', []))
+                ->mapWithKeys(fn ($id) => [$id => [
+                    'is_primary'  => false,
+                    'assigned_by' => auth()->id(),
+                    'assigned_at' => now(),
+                ]])->all();
+            $stocker->branches()->syncWithoutDetaching($attachPayload);
+        }
         $data = $stocker->load(['phones']);
         return $this->apiResponse(
             'success Data return',

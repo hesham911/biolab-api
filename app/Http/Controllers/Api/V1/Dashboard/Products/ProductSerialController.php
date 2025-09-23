@@ -6,8 +6,8 @@ use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Product\StoreProductSerialRequest;
 use App\Http\Requests\V1\Product\UpdateProductSerialRequest;
-use App\Http\Resources\V1\Products\ProductResource;
 use App\Http\Resources\V1\Products\ProductSerialResource;
+use App\Models\Organization;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +18,7 @@ class ProductSerialController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $branches = ProductSerial::query()
+        $productSerial = ProductSerial::query()
             ->when($request->has('status'),function ($q) use ($request){
                 $q->where('status',$request->status);
             })
@@ -29,7 +29,40 @@ class ProductSerialController extends Controller
             'success Data return',
             __('product_serials.responses.index'),
             null,
-            ProductSerialResource::collection($branches),
+            ProductSerialResource::collection($productSerial),
+            200
+        );
+    }
+
+    public function indexBarOrganization(Request $request): JsonResponse
+    {
+        $productSerial = ProductSerial::query()
+            ->where('organization_id', $request->organization_id)
+            ->with(['product'])
+            ->paginate(10);
+
+        return $this->apiResponse(
+            'success Data return',
+            __('product_serials.responses.index'),
+            null,
+            ProductSerialResource::collection($productSerial),
+            200
+        );
+    }
+
+    public function indexBarBranch(Request $request): JsonResponse
+    {
+
+        $productSerial = ProductSerial::query()
+            ->where('branch_id', $request->branch_id)
+            ->with(['product'])
+            ->paginate(10);
+
+        return $this->apiResponse(
+            'success Data return',
+            __('product_serials.responses.index'),
+            null,
+            ProductSerialResource::collection($productSerial),
             200
         );
     }
@@ -63,6 +96,15 @@ class ProductSerialController extends Controller
     {
         $productSerial = DB::transaction(function () use ($request) {
             $data = $request->validated();
+            if ($request->has('organization_id')){
+                $data['organization_id'] = $request->organization_id;
+            }
+            if ($request->has('branch_id')){
+                $data['branch_id'] = $request->branch_id;
+            }
+            if ($request->has('operating_date')){
+                $data['operating_date'] = $request->operating_date;
+            }
 
             /** @var ProductSerial $productSerial */
             $productSerial = ProductSerial::query()->create($data);

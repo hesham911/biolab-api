@@ -47,6 +47,9 @@ class UpdateProductSerialRequest extends FormRequest
             'warranty_end_at' => [
                 'sometimes', 'date', 'date_format:Y-m-d',
             ],
+            'operating_date' => [
+                'sometimes', 'date', 'date_format:Y-m-d',
+            ],
         ];
 
         if ($this->filled('warranty_start_at')) {
@@ -65,6 +68,7 @@ class UpdateProductSerialRequest extends FormRequest
             'serial_number'     => is_string($serial) ? trim($serial) : $serial,
             'warranty_start_at' => $this->input('warranty_start_at'),
             'warranty_end_at'   => $this->input('warranty_end_at'),
+            'operating_date'    => $this->input('operating_date'),
         ]);
     }
 
