@@ -48,24 +48,27 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('engineers.store');
             Route::post('/{engineer}','update')->name('engineers.update');
             Route::post('status/{engineer}','updateStatus')->name('engineers.update');
+            Route::post('/{engineer}/send-password','sendPassword')->name('engineers.send-password');
         });
 
-        //Start Engineers routes
+        //Start Deliveries routes
         Route::prefix('deliveries')->controller(DeliveryController::class)->group(function (){
             Route::get('/','index')->name('deliveries.index');
             Route::get('/{delivery}','show')->name('deliveries.index');
             Route::post('/','store')->name('deliveries.store');
             Route::post('/{delivery}','update')->name('deliveries.update');
             Route::post('status/{delivery}','updateStatus')->name('deliveries.update');
+            Route::post('/{delivery}/send-password','sendPassword')->name('deliveries.send-password');
         });
 
-        //Start Engineers routes
+        //Start Sellers routes
         Route::prefix('sellers')->controller(SellerController::class)->group(function (){
             Route::get('/','index')->name('sellers.index');
             Route::get('/{seller}','show')->name('sellers.index');
             Route::post('/','store')->name('sellers.store');
             Route::post('/{seller}','update')->name('sellers.update');
             Route::post('status/{seller}','updateStatus')->name('sellers.update');
+            Route::post('/{seller}/send-password','sendPassword')->name('sellers.send-password');
         });
 
         //Start exhibitions routes
@@ -75,6 +78,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('exhibitions.store');
             Route::post('/{exhibition}','update')->name('exhibitions.update');
             Route::post('status/{exhibition}','updateStatus')->name('exhibitions.update');
+            Route::post('/{exhibition}/send-password','sendPassword')->name('exhibitions.send-password');
         });
 
         //Start stockers routes
@@ -84,6 +88,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('stockers.store');
             Route::post('/{stocker}','update')->name('stockers.update');
             Route::post('status/{stocker}','updateStatus')->name('stockers.update');
+            Route::post('/{stocker}/send-password','sendPassword')->name('stockers.send-password');
         });
 
         //Start Branches routes

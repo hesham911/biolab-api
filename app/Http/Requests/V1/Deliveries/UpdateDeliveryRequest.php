@@ -20,18 +20,18 @@ class UpdateDeliveryRequest extends FormRequest
         return true;
     }
 
-    protected function engineerId(): ?int
+    protected function deliveryId(): ?int
     {
-        $engineer = $this->route('delivery');
-        if ($engineer instanceof Delivery) {
-            return $engineer->id;
+        $delivery = $this->route('delivery');
+        if ($delivery instanceof Delivery) {
+            return $delivery->employee?->id;
         }
-        return is_numeric($engineer) ? (int) $engineer : null;
+        return is_numeric($delivery) ? (int) $delivery : null;
     }
 
     public function rules(): array
     {
-        $id = $this->engineerId();
+        $id = $this->deliveryId();
 
         return [
             'name'  => ['sometimes', 'filled', 'string', 'max:255'],
@@ -40,7 +40,7 @@ class UpdateDeliveryRequest extends FormRequest
                 'nullable',
                 'email:rfc,dns',
                 'max:255',
-                Rule::unique('engineers', 'email')->ignore($id),
+                Rule::unique('employees', 'email')->ignore($id),
             ],
 
             // لو هتحدّث حالة التفعيل/الباسورد

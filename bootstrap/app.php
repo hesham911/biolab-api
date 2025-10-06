@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\EnsureCustomer;
 use App\Http\Middleware\EnsureDelivery;
+use App\Http\Middleware\EnsureEmployee;
+use App\Http\Middleware\EnsureEmployeeType;
 use App\Http\Middleware\EnsureEngineer;
 use App\Http\Middleware\EnsureExhibition;
 use App\Http\Middleware\EnsureOtpableUser;
@@ -22,12 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
         then: function () {
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/customer.php'));
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/engineer.php'));
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/delivery.php'));
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/exhibition.php'));
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/sale.php'));
-            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/stock.php'));
+            Route::middleware('api')->prefix('api/v1')->group(base_path('routes/employee.php'));
             Route::middleware('api')->prefix('api/v1')->group(base_path('routes/otp.php'));
         },
     )
@@ -38,12 +35,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'customer'      => EnsureCustomer::class,
-            'engineer'      => EnsureEngineer::class,
-            'exhibition'    => EnsureExhibition::class,
-            'sales'         => EnsureSale::class,
-            'delivery'      => EnsureDelivery::class,
-            'stock'         => EnsureStock::class,
+            'employee'      => EnsureEmployee::class,
+            'employee-type' => EnsureEmployeeType::class,
             'otpable'       => EnsureOtpableUser::class,
         ]);
     })

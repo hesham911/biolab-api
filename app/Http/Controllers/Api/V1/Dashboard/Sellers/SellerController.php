@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Sellers\StoreSellerRequest;
 use App\Http\Requests\V1\Sellers\UpdateSellerRequest;
 use App\Http\Resources\V1\Sellers\SellerResource;
 use App\Models\Seller;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class SellerController extends Controller
     public function index(): JsonResponse
     {
         $sellers = Seller::query()
-            ->with(['phones'])
+            ->with(['phones', 'employee', 'branches'])
             ->paginate(10);
 
         return $this->apiResponse(
@@ -34,7 +35,7 @@ class SellerController extends Controller
 
     public function show(Seller $seller): JsonResponse
     {
-        $data = $seller->load(['phones','branches']);
+        $data = $seller->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -47,32 +48,48 @@ class SellerController extends Controller
 
     public function store(StoreSellerRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
-        $seller = Seller::firstOrCreate(
-            ['email' => $request->input('email')],
-            [
-                'name' => $request->string('name'),
-                'password' => bcrypt(Str::password(8)),
+        $seller = DB::transaction(function () use ($request, $phones) {
+            $password = Str::password(8);
+            $seller = Seller::create([
                 'is_active' => true,
-            ]
-        );
+            ]);
 
-        $phones->addMany($seller, $request->phones ?? []);
+            $employee = $seller->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt($password),
+                'type' => 'seller',
+                'is_active' => true,
+            ]);
 
-        if ($request->filled('branch_ids') && method_exists($seller, 'branches')) {
-            $attachPayload = collect($request->input('branch_ids', []))
-                ->mapWithKeys(fn ($id) => [$id => [
-                    'is_primary'  => false,
-                    'assigned_by' => auth()->id(),
-                    'assigned_at' => now(),
-                ]])->all();
-            $seller->branches()->syncWithoutDetaching($attachPayload);
-        }
-        $data = $seller->load(['phones']);
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('sellers.mail.subject') ?? 'تفاصيل حساب البائع',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('sellers.mail.subject') ?? 'تفاصيل حساب البائع']
+            ));
+
+            $phones->addMany($seller, $request->phones ?? []);
+
+            if ($request->filled('branch_ids') && method_exists($seller, 'branches')) {
+                $attachPayload = collect($request->input('branch_ids', []))
+                    ->mapWithKeys(fn ($id) => [$id => [
+                        'assigned_by' => auth()->id(),
+                        'assigned_at' => now(),
+                    ]])->all();
+                $seller->branches()->syncWithoutDetaching($attachPayload);
+            }
+
+            return $seller->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('sellers.responses.index'),
             null,
-            new SellerResource($data),
+            new SellerResource($seller),
             200
         );
     }
@@ -80,10 +97,15 @@ class SellerController extends Controller
     public function update(Seller $seller, UpdateSellerRequest $request, PhoneService $phones): JsonResponse
     {
         $seller = DB::transaction(function () use ($seller, $request, $phones) {
-
             $payload = $request->safe()->only(['name', 'email']);
 
-            $seller->update($payload);
+            if ($seller->employee) {
+                $seller->employee->update([
+                    'name' => $payload['name'] ?? $seller->employee->name,
+                    'email' => $payload['email'] ?? $seller->employee->email,
+                    'username' => $payload['email'] ?? $seller->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $seller->phones()->delete();
@@ -99,7 +121,7 @@ class SellerController extends Controller
                 }
             }
 
-            return $seller->load(['phones']);
+            return $seller->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -115,26 +137,40 @@ class SellerController extends Controller
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
+        if ($seller->employee) {
+            $toggle->toggle($seller->employee, $value);
+        }
         $toggle->toggle($seller, $value);
+        
         $current = (bool) $seller->is_active;
 
         return $this->apiResponse(
             'success Data return',
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new SellerResource($seller->fresh()),
+            new SellerResource($seller->fresh(['employee'])),
             200
         );
     }
 
     public function sendPassword(Seller $seller, IssueTempPassword $issue): JsonResponse
     {
+        if (!$seller->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Seller has no associated employee account',
+                null,
+                new SellerResource($seller),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $seller,
-                subject:   __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                userLike:  $seller->employee,
+                subject:   __('sellers.mail.subject') ?? 'تفاصيل حساب البائع',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                extra:     ['subject' => __('sellers.mail.subject') ?? 'تفاصيل حساب البائع'],
                 length:    10
             );
 
@@ -142,7 +178,7 @@ class SellerController extends Controller
                 'success Data return',
                 __('sellers.responses.update'),
                 null,
-                new SellerResource($seller->fresh()),
+                new SellerResource($seller->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {

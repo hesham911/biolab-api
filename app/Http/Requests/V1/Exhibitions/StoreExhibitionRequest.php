@@ -27,7 +27,7 @@ class StoreExhibitionRequest extends FormRequest
                 'string',
                 'max:255',
             ],
-            'email'                  => ['required', 'email:rfc,dns',Rule::unique('engineers','email')->whereNull('deleted_at')],
+            'email'                  => ['required', 'email:rfc,dns', Rule::unique('employees', 'email')->whereNull('deleted_at')],
             'phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
             'phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
             'phones.*.country_code'  => ['nullable','string','max:5'],

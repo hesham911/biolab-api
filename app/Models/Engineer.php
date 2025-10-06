@@ -5,37 +5,24 @@ namespace App\Models;
 use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasPhones;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
-use Laravel\Sanctum\HasApiTokens;
 use Spatie\Image\Enums\CropPosition;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
-use App\Trait\HasLoginMeta;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Engineer extends Authenticatable implements HasMedia
+class Engineer extends Model implements HasMedia
 {
-    use HasApiTokens, Notifiable, SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, HasLoginMeta,BelongsToBranches;
+    use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches;
 
-    protected $fillable=[
-        'name',
-        'username',
-        'email',
-        'password',
-        'email_verified_at',
+    protected $fillable = [
         'is_active',
     ];
 
-    protected $hidden = ['password','remember_token'];
-
     protected $casts = [
-        'email_verified_at' => 'datetime',
         'is_active' => 'boolean',
-        'password' => 'hashed',
     ];
 
     public function registerMediaConversions(?Media $media = null): void
@@ -46,5 +33,10 @@ class Engineer extends Authenticatable implements HasMedia
 
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
+    }
+
+    public function employee()
+    {
+        return $this->morphOne(Employee::class, 'employable');
     }
 }

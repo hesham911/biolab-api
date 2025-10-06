@@ -23,7 +23,7 @@ class UpdateEngineerRequest extends FormRequest
     {
         $engineer = $this->route('engineer');
         if ($engineer instanceof Engineer) {
-            return $engineer->id;
+            return $engineer->employee?->id;
         }
         return is_numeric($engineer) ? (int) $engineer : null;
     }
@@ -39,7 +39,7 @@ class UpdateEngineerRequest extends FormRequest
                 'nullable',
                 'email:rfc,dns',
                 'max:255',
-                Rule::unique('engineers', 'email')->ignore($id),
+                Rule::unique('employees', 'email')->ignore($id),
             ],
 
             // لو هتحدّث حالة التفعيل/الباسورد

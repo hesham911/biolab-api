@@ -20,18 +20,18 @@ class UpdateSellerRequest extends FormRequest
         return true;
     }
 
-    protected function engineerId(): ?int
+    protected function sellerId(): ?int
     {
-        $engineer = $this->route('delivery');
-        if ($engineer instanceof Delivery) {
-            return $engineer->id;
+        $seller = $this->route('seller');
+        if ($seller instanceof Seller) {
+            return $seller->employee?->id;
         }
-        return is_numeric($engineer) ? (int) $engineer : null;
+        return is_numeric($seller) ? (int) $seller : null;
     }
 
     public function rules(): array
     {
-        $id = $this->engineerId();
+        $id = $this->sellerId();
 
         return [
             'name'  => ['sometimes', 'filled', 'string', 'max:255'],
@@ -40,7 +40,7 @@ class UpdateSellerRequest extends FormRequest
                 'nullable',
                 'email:rfc,dns',
                 'max:255',
-                Rule::unique('engineers', 'email')->ignore($id),
+                Rule::unique('employees', 'email')->ignore($id),
             ],
 
             // لو هتحدّث حالة التفعيل/الباسورد

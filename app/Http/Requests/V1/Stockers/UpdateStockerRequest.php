@@ -20,18 +20,18 @@ class UpdateStockerRequest extends FormRequest
         return true;
     }
 
-    protected function engineerId(): ?int
+    protected function stockerId(): ?int
     {
-        $engineer = $this->route('delivery');
-        if ($engineer instanceof Delivery) {
-            return $engineer->id;
+        $stocker = $this->route('stocker');
+        if ($stocker instanceof Stocker) {
+            return $stocker->employee?->id;
         }
-        return is_numeric($engineer) ? (int) $engineer : null;
+        return is_numeric($stocker) ? (int) $stocker : null;
     }
 
     public function rules(): array
     {
-        $id = $this->engineerId();
+        $id = $this->stockerId();
 
         return [
             'name'  => ['sometimes', 'filled', 'string', 'max:255'],
@@ -40,7 +40,7 @@ class UpdateStockerRequest extends FormRequest
                 'nullable',
                 'email:rfc,dns',
                 'max:255',
-                Rule::unique('engineers', 'email')->ignore($id),
+                Rule::unique('employees', 'email')->ignore($id),
             ],
 
             // لو هتحدّث حالة التفعيل/الباسورد

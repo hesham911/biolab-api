@@ -14,6 +14,12 @@ return [
     |
     */
 
+    'sendsnefru' => [
+        'app_key' => env('SENDSNEFRU_APP_KEY'),
+        'auth_key' => env('SENDSNEFRU_AUTH_KEY'),
+        'sandbox' => env('SENDSNEFRU_SANDBOX', false),
+    ],
+
     'postmark' => [
         'token' => env('POSTMARK_TOKEN'),
     ],

@@ -4,12 +4,15 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\V1\Auth\Otp\OtpService;
+use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class OtpController extends Controller
 {
+    use ApiResponse;
+    
     public function __construct(private OtpService $otp) {}
 
     public function requestGuest(Request $request): JsonResponse
@@ -23,8 +26,8 @@ class OtpController extends Controller
         ]);
         $data['purpose'] = $data['purpose'] ?? 'reset';
 
-        $this->otp->request($data);
-        return $this->apiResponse('success', __('OTP sent.'), null, null, 200);
+        $sessionToken = $this->otp->request($data);
+        return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sessionToken], 200);
     }
 
     public function verifyGuest(Request $request): JsonResponse
@@ -36,6 +39,7 @@ class OtpController extends Controller
             'phone'     => ['nullable','string','max:32'],
             'code'      => ['required','string','size:6'],
             'purpose'   => ['nullable', Rule::in(['reset','login','update'])],
+            'session_token' => ['required','string','size:64'],
         ]);
         $data['purpose'] = $data['purpose'] ?? 'reset';
 
@@ -65,13 +69,13 @@ class OtpController extends Controller
         ]);
         $data['purpose'] = $data['purpose'] ?? 'update';
 
-        $this->otp->request([
+        $sessionToken = $this->otp->request([
             'channel' => $data['channel'],
             'purpose' => $data['purpose'],
             'user'    => $request->user(),
         ]);
 
-        return $this->apiResponse('success', __('OTP sent.'), null, null, 200);
+        return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sessionToken], 200);
     }
 
     public function verifyAuth(Request $request): JsonResponse
@@ -80,6 +84,7 @@ class OtpController extends Controller
             'channel' => ['required', Rule::in(['email','whatsapp'])],
             'code'    => ['required','string','size:6'],
             'purpose' => ['nullable', Rule::in(['update','login','reset'])],
+            'session_token' => ['required','string','size:64'],
         ]);
         $data['purpose'] = $data['purpose'] ?? 'update';
 
@@ -87,6 +92,7 @@ class OtpController extends Controller
             'channel' => $data['channel'],
             'purpose' => $data['purpose'],
             'user'    => $request->user(),
+            'session_token' => $data['session_token'],
         ]);
 
         return $this->apiResponse('success', __('OTP verified.'), null, ['otp_token' => $token], 200);

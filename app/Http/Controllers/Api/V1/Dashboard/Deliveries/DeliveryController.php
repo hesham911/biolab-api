@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Deliveries\StoreDeliveryRequest;
 use App\Http\Requests\V1\Deliveries\UpdateDeliveryRequest;
 use App\Http\Resources\V1\Deliveries\DeliveryResource;
 use App\Models\Delivery;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class DeliveryController extends Controller
     public function index(): JsonResponse
     {
         $deliveries = Delivery::query()
-            ->with(['phones'])
+            ->with(['phones', 'employee', 'branches'])
             ->paginate(10);
 
         return $this->apiResponse(
@@ -34,7 +35,7 @@ class DeliveryController extends Controller
 
     public function show(Delivery $delivery): JsonResponse
     {
-        $data = $delivery->load(['phones','branches']);
+        $data = $delivery->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -47,33 +48,48 @@ class DeliveryController extends Controller
 
     public function store(StoreDeliveryRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
-        $delivery = Delivery::firstOrCreate(
-            ['email' => $request->input('email')],
-            [
-                'name' => $request->string('name'),
-                'password' => bcrypt(Str::password(8)),
+        $delivery = DB::transaction(function () use ($request, $phones) {
+            $password = Str::password(8);
+            $delivery = Delivery::create([
                 'is_active' => true,
-            ]
-        );
+            ]);
 
-        $phones->addMany($delivery, $request->phones ?? []);
+            $employee = $delivery->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt($password),
+                'type' => 'delivery',
+                'is_active' => true,
+            ]);
 
-        if ($request->filled('branch_ids') && method_exists($delivery, 'branches')) {
-            $attachPayload = collect($request->input('branch_ids', []))
-                ->mapWithKeys(fn ($id) => [$id => [
-                    'is_primary'  => false,
-                    'assigned_by' => auth()->id(),
-                    'assigned_at' => now(),
-                ]])->all();
-            $delivery->branches()->syncWithoutDetaching($attachPayload);
-        }
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب']
+            ));
 
-        $data = $delivery->load(['phones']);
+            $phones->addMany($delivery, $request->phones ?? []);
+
+            if ($request->filled('branch_ids') && method_exists($delivery, 'branches')) {
+                $attachPayload = collect($request->input('branch_ids', []))
+                    ->mapWithKeys(fn ($id) => [$id => [
+                        'assigned_by' => auth()->id(),
+                        'assigned_at' => now(),
+                    ]])->all();
+                $delivery->branches()->syncWithoutDetaching($attachPayload);
+            }
+
+            return $delivery->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('deliveries.responses.index'),
             null,
-            new DeliveryResource($data),
+            new DeliveryResource($delivery),
             200
         );
     }
@@ -81,10 +97,15 @@ class DeliveryController extends Controller
     public function update(Delivery $delivery, UpdateDeliveryRequest $request, PhoneService $phones): JsonResponse
     {
         $delivery = DB::transaction(function () use ($delivery, $request, $phones) {
-
             $payload = $request->safe()->only(['name', 'email']);
 
-            $delivery->update($payload);
+            if ($delivery->employee) {
+                $delivery->employee->update([
+                    'name' => $payload['name'] ?? $delivery->employee->name,
+                    'email' => $payload['email'] ?? $delivery->employee->email,
+                    'username' => $payload['email'] ?? $delivery->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $delivery->phones()->delete();
@@ -100,7 +121,7 @@ class DeliveryController extends Controller
                 }
             }
 
-            return $delivery->load(['phones']);
+            return $delivery->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -116,26 +137,40 @@ class DeliveryController extends Controller
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
+        if ($delivery->employee) {
+            $toggle->toggle($delivery->employee, $value);
+        }
         $toggle->toggle($delivery, $value);
+        
         $current = (bool) $delivery->is_active;
 
         return $this->apiResponse(
             'success Data return',
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new DeliveryResource($delivery->fresh()),
+            new DeliveryResource($delivery->fresh(['employee'])),
             200
         );
     }
 
     public function sendPassword(Delivery $delivery, IssueTempPassword $issue): JsonResponse
     {
+        if (!$delivery->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Delivery has no associated employee account',
+                null,
+                new DeliveryResource($delivery),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $delivery,
-                subject:   __('deliveries.mail.subject') ?? 'تفاصيل حساب المهندس',
+                userLike:  $delivery->employee,
+                subject:   __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                extra:     ['subject' => __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب'],
                 length:    10
             );
 
@@ -143,7 +178,7 @@ class DeliveryController extends Controller
                 'success Data return',
                 __('deliveries.responses.update'),
                 null,
-                new DeliveryResource($delivery->fresh()),
+                new DeliveryResource($delivery->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {

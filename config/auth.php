@@ -68,29 +68,9 @@ return [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', App\Models\User::class),
         ],
-        'customers' => [
+        'employees' => [
             'driver' => 'eloquent',
-            'model'  => App\Models\Customer::class,
-        ],
-        'engineers' => [
-            'driver' => 'eloquent',
-            'model'  => App\Models\Engineer::class,
-        ],
-        'deliveries' => [
-            'driver' => 'eloquent',
-            'model'  => App\Models\Delivery::class,
-        ],
-        'exhibitions' => [
-            'driver' => 'eloquent',
-            'model'  => App\Models\Exhibition::class,
-        ],
-        'sellers' => [
-            'driver' => 'eloquent',
-            'model'  => App\Models\Seller::class,
-        ],
-        'stockers' => [
-            'driver' => 'eloquent',
-            'model'  => App\Models\Stocker::class,
+            'model'  => App\Models\Employee::class,
         ],
         // 'users' => [
         //     'driver' => 'database',
@@ -124,38 +104,8 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
-        'customers' => [
-            'provider' => 'customers',
-            'table'    => 'password_reset_tokens',
-            'expire'   => 60,
-            'throttle' => 60,
-        ],
-        'engineers' => [
-            'provider' => 'engineers',
-            'table'    => 'password_reset_tokens',
-            'expire'   => 60,
-            'throttle' => 60,
-        ],
-        'deliveries' => [
-            'provider' => 'deliveries',
-            'table'    => 'password_reset_tokens',
-            'expire'   => 60,
-            'throttle' => 60,
-        ],
-        'exhibitions' => [
-            'provider' => 'exhibitions',
-            'table'    => 'password_reset_tokens',
-            'expire'   => 60,
-            'throttle' => 60,
-        ],
-        'sellers' => [
-            'provider' => 'sellers',
-            'table'    => 'password_reset_tokens',
-            'expire'   => 60,
-            'throttle' => 60,
-        ],
-        'stockers' => [
-            'provider' => 'stockers',
+        'employees' => [
+            'provider' => 'employees',
             'table'    => 'password_reset_tokens',
             'expire'   => 60,
             'throttle' => 60,

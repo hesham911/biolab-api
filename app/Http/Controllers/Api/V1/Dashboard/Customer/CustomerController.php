@@ -23,7 +23,7 @@ class CustomerController extends Controller
     public function index(): JsonResponse
     {
         $customers = Customer::query()
-            ->with(['phones'])
+            ->with(['phones', 'employee'])
             ->paginate(10);
 
         return $this->apiResponse(
@@ -37,7 +37,7 @@ class CustomerController extends Controller
 
     public function show(Customer $customer): JsonResponse
     {
-        $data = $customer->load(['phones','branches']);
+        $data = $customer->load(['phones', 'branches', 'employee']);
 
         return $this->apiResponse(
             'success Data return',
@@ -48,27 +48,34 @@ class CustomerController extends Controller
         );
     }
 
-    public function storeBarBranch(Branch $branch,StoreCustomerRequest $request, PhoneService $phones): JsonResponse
+    public function storeBarBranch(Branch $branch, StoreCustomerRequest $request, PhoneService $phones): JsonResponse
     {
-       $customer = Customer::firstOrCreate(
-           ['email' => $request->input('email')],
-           [
-               'organization_id' => $branch->organization_id,
-               'name' => $request->string('name'),
-               'password' => bcrypt(Str::password(8)),
-               'type' => 'employee',
-               'is_active' => true,
-           ]
-       );
+        $customer = DB::transaction(function () use ($branch, $request, $phones) {
+            $customer = Customer::create([
+                'organization_id' => $branch->organization_id,
+                'is_active' => true,
+            ]);
 
-        $phones->addMany($customer, $request->phones ?? []);
-        $branch->customers()->syncWithoutDetaching([$customer->id]);
-        $data = $customer->load(['phones']);
+            $customer->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt(Str::password(8)),
+                'type' => 'customer',
+                'is_active' => true,
+            ]);
+
+            $phones->addMany($customer, $request->phones ?? []);
+            $branch->customers()->syncWithoutDetaching([$customer->id]);
+
+            return $customer->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('customers.responses.index'),
             null,
-            new CustomerResource($data),
+            new CustomerResource($customer),
             200
         );
     }
@@ -76,10 +83,15 @@ class CustomerController extends Controller
     public function updateBarBranch(Customer $customer, UpdateCustomerRequest $request, PhoneService $phones): JsonResponse
     {
         $customer = DB::transaction(function () use ($customer, $request, $phones) {
-            // حدّث الحقول المسموح بها فقط
             $payload = $request->safe()->only(['name', 'email']);
 
-            $customer->update($payload);
+            if ($customer->employee) {
+                $customer->employee->update([
+                    'name' => $payload['name'] ?? $customer->employee->name,
+                    'email' => $payload['email'] ?? $customer->employee->email,
+                    'username' => $payload['email'] ?? $customer->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $customer->phones()->delete();
@@ -95,7 +107,7 @@ class CustomerController extends Controller
                 }
             }
 
-            return $customer->load(['phones']);
+            return $customer->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -111,23 +123,37 @@ class CustomerController extends Controller
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
+        if ($customer->employee) {
+            $toggle->toggle($customer->employee, $value);
+        }
         $toggle->toggle($customer, $value);
+        
         $current = (bool) $customer->is_active;
 
         return $this->apiResponse(
             'success Data return',
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new CustomerResource($customer->fresh()),
+            new CustomerResource($customer->fresh(['employee'])),
             200
         );
     }
 
     public function sendPassword(Customer $customer, IssueTempPassword $issue): JsonResponse
     {
+        if (!$customer->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Customer has no associated employee account',
+                null,
+                new CustomerResource($customer),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $customer,
+                userLike:  $customer->employee,
                 subject:   __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
                 bladeView: 'emails.auth.temp-password',
                 extra:     ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل'],
@@ -138,7 +164,7 @@ class CustomerController extends Controller
                 'success Data return',
                 __('customers.responses.send-password'),
                 null,
-                new CustomerResource($customer->fresh()),
+                new CustomerResource($customer->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {

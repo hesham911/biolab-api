@@ -18,5 +18,9 @@ return [
     'throttled' => 'Please wait before retrying.',
     'token' => 'This password reset token is invalid.',
     'user' => "We can't find a user with that email address.",
+    'current_mismatch' => 'Current password is incorrect.',
+    'changed' => 'Password changed successfully.',
+    'otp_sent' => 'We have sent a verification code to your WhatsApp number.',
+    'otp_verified' => 'Verification code has been verified successfully.'
 
 ];

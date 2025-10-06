@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Exhibitions\StoreExhibitionRequest;
 use App\Http\Requests\V1\Exhibitions\UpdateExhibitionRequest;
 use App\Http\Resources\V1\Exhibitions\ExhibitionResource;
 use App\Models\Exhibition;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,12 +21,12 @@ class ExhibitionController extends Controller
     public function index(): JsonResponse
     {
         $exhibitions = Exhibition::query()
-            ->with(['phones'])
+            ->with(['phones', 'employee', 'branches'])
             ->paginate(10);
 
         return $this->apiResponse(
             'success Data return',
-            __('Exhibitions.responses.index'),
+            __('exhibitions.responses.index'),
             null,
             ExhibitionResource::collection($exhibitions),
             200
@@ -34,7 +35,7 @@ class ExhibitionController extends Controller
 
     public function show(Exhibition $exhibition): JsonResponse
     {
-        $data = $exhibition->load(['phones','branches']);
+        $data = $exhibition->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -47,32 +48,48 @@ class ExhibitionController extends Controller
 
     public function store(StoreExhibitionRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
-        $exhibition = Exhibition::firstOrCreate(
-            ['email' => $request->input('email')],
-            [
-                'name' => $request->string('name'),
-                'password' => bcrypt(Str::password(8)),
+        $exhibition = DB::transaction(function () use ($request, $phones) {
+            $password = Str::password(8);
+            $exhibition = Exhibition::create([
                 'is_active' => true,
-            ]
-        );
+            ]);
 
-        $phones->addMany($exhibition, $request->phones ?? []);
+            $employee = $exhibition->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt($password),
+                'type' => 'exhibition',
+                'is_active' => true,
+            ]);
 
-        if ($request->filled('branch_ids') && method_exists($exhibition, 'branches')) {
-            $attachPayload = collect($request->input('branch_ids', []))
-                ->mapWithKeys(fn ($id) => [$id => [
-                    'is_primary'  => false,
-                    'assigned_by' => auth()->id(),
-                    'assigned_at' => now(),
-                ]])->all();
-            $exhibition->branches()->syncWithoutDetaching($attachPayload);
-        }
-        $data = $exhibition->load(['phones']);
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض']
+            ));
+
+            $phones->addMany($exhibition, $request->phones ?? []);
+
+            if ($request->filled('branch_ids') && method_exists($exhibition, 'branches')) {
+                $attachPayload = collect($request->input('branch_ids', []))
+                    ->mapWithKeys(fn ($id) => [$id => [
+                        'assigned_by' => auth()->id(),
+                        'assigned_at' => now(),
+                    ]])->all();
+                $exhibition->branches()->syncWithoutDetaching($attachPayload);
+            }
+
+            return $exhibition->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('exhibitions.responses.index'),
             null,
-            new ExhibitionResource($data),
+            new ExhibitionResource($exhibition),
             200
         );
     }
@@ -80,10 +97,15 @@ class ExhibitionController extends Controller
     public function update(Exhibition $exhibition, UpdateExhibitionRequest $request, PhoneService $phones): JsonResponse
     {
         $exhibition = DB::transaction(function () use ($exhibition, $request, $phones) {
-
             $payload = $request->safe()->only(['name', 'email']);
 
-            $exhibition->update($payload);
+            if ($exhibition->employee) {
+                $exhibition->employee->update([
+                    'name' => $payload['name'] ?? $exhibition->employee->name,
+                    'email' => $payload['email'] ?? $exhibition->employee->email,
+                    'username' => $payload['email'] ?? $exhibition->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $exhibition->phones()->delete();
@@ -99,7 +121,7 @@ class ExhibitionController extends Controller
                 }
             }
 
-            return $exhibition->load(['phones']);
+            return $exhibition->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -115,26 +137,40 @@ class ExhibitionController extends Controller
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
+        if ($exhibition->employee) {
+            $toggle->toggle($exhibition->employee, $value);
+        }
         $toggle->toggle($exhibition, $value);
+        
         $current = (bool) $exhibition->is_active;
 
         return $this->apiResponse(
             'success Data return',
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new ExhibitionResource($exhibition->fresh()),
+            new ExhibitionResource($exhibition->fresh(['employee'])),
             200
         );
     }
 
     public function sendPassword(Exhibition $exhibition, IssueTempPassword $issue): JsonResponse
     {
+        if (!$exhibition->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Exhibition has no associated employee account',
+                null,
+                new ExhibitionResource($exhibition),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $exhibition,
-                subject:   __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                userLike:  $exhibition->employee,
+                subject:   __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                extra:     ['subject' => __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض'],
                 length:    10
             );
 
@@ -142,7 +178,7 @@ class ExhibitionController extends Controller
                 'success Data return',
                 __('exhibitions.responses.update'),
                 null,
-                new ExhibitionResource($exhibition->fresh()),
+                new ExhibitionResource($exhibition->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {

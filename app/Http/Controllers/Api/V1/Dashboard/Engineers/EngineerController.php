@@ -10,6 +10,7 @@ use App\Http\Requests\V1\Engineers\StoreEngineerRequest;
 use App\Http\Requests\V1\Engineers\UpdateEngineerRequest;
 use App\Http\Resources\V1\Engineers\EngineerResource;
 use App\Models\Engineer;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,22 +21,22 @@ class EngineerController extends Controller
 {
     public function index(): JsonResponse
     {
-        $customers = Engineer::query()
-            ->with(['phones'])
+        $engineers = Engineer::query()
+            ->with(['phones', 'employee', 'branches'])
             ->paginate(10);
 
         return $this->apiResponse(
             'success Data return',
             __('engineers.responses.index'),
             null,
-            EngineerResource::collection($customers),
+            EngineerResource::collection($engineers),
             200
         );
     }
 
     public function show(Engineer $engineer): JsonResponse
     {
-        $data = $engineer->load(['phones','branches']);
+        $data = $engineer->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -48,43 +49,67 @@ class EngineerController extends Controller
 
     public function store(StoreEngineerRequest $request, PhoneService $phones): JsonResponse
     {
-        $engineer = Engineer::firstOrCreate(
-            ['email' => $request->input('email')],
-            [
-                'name' => $request->string('name'),
-                'password' => bcrypt(Str::password(8)),
+        $engineer = DB::transaction(function () use ($request, $phones) {
+            // Create engineer record first
+            $password = Str::password(8);
+            $engineer = Engineer::create([
                 'is_active' => true,
-            ]
-        );
+            ]);
 
-        $phones->addMany($engineer, $request->phones ?? []);
+            // Create associated employee record
+            $employee = $engineer->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt($password),
+                'type' => 'engineer',
+                'is_active' => true,
+            ]);
 
-        if ($request->filled('branch_ids') && method_exists($engineer, 'branches')) {
-            $attachPayload = collect($request->input('branch_ids', []))
-                ->mapWithKeys(fn ($id) => [$id => [
-                    'assigned_by' => auth()->id(),
-                    'assigned_at' => now(),
-                ]])->all();
-            $engineer->branches()->syncWithoutDetaching($attachPayload);
-        }
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس']
+            ));
 
-        $data = $engineer->load(['phones']);
+            $phones->addMany($engineer, $request->phones ?? []);
+
+            if ($request->filled('branch_ids') && method_exists($engineer, 'branches')) {
+                $attachPayload = collect($request->input('branch_ids', []))
+                    ->mapWithKeys(fn ($id) => [$id => [
+                        'assigned_by' => auth()->id(),
+                        'assigned_at' => now(),
+                    ]])->all();
+                $engineer->branches()->syncWithoutDetaching($attachPayload);
+            }
+
+            return $engineer->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('engineers.responses.index'),
             null,
-            new EngineerResource($data),
+            new EngineerResource($engineer),
             200
         );
     }
 
-    public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
+    public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $engineer = DB::transaction(function () use ($engineer, $request, $phones,$replaceBranchesAssignments) {
-
+        $engineer = DB::transaction(function () use ($engineer, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
-            $engineer->update($payload);
+            // Update employee record
+            if ($engineer->employee) {
+                $engineer->employee->update([
+                    'name' => $payload['name'] ?? $engineer->employee->name,
+                    'email' => $payload['email'] ?? $engineer->employee->email,
+                    'username' => $payload['email'] ?? $engineer->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $engineer->phones()->delete();
@@ -100,11 +125,11 @@ class EngineerController extends Controller
                 }
             }
 
-            if ($request->has('branch_ids')){
+            if ($request->has('branch_ids')) {
                 $replaceBranchesAssignments($engineer, $request->input('branch_ids', []));
             }
 
-            return $engineer->load(['phones']);
+            return $engineer->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -134,9 +159,19 @@ class EngineerController extends Controller
 
     public function sendPassword(Engineer $engineer, IssueTempPassword $issue): JsonResponse
     {
+        if (!$engineer->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Engineer has no associated employee account',
+                null,
+                new EngineerResource($engineer),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $engineer,
+                userLike:  $engineer->employee,
                 subject:   __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
                 bladeView: 'emails.auth.temp-password',
                 extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
@@ -147,7 +182,7 @@ class EngineerController extends Controller
                 'success Data return',
                 __('engineers.responses.update'),
                 null,
-                new EngineerResource($engineer->fresh()),
+                new EngineerResource($engineer->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {

@@ -22,7 +22,7 @@ return new class extends Migration
             $table->boolean('is_verified')->default(false);
             $table->timestamp('verified_at')->nullable();
 
-            $table->json('meta')->nullable(); // أي بيانات إضافية (امتداد داخلي، ملاحظات)
+            $table->json('meta')->nullable();
 
             $table->softDeletes();
             $table->unique(['phoneable_type','phoneable_id','e164']);

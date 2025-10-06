@@ -30,7 +30,7 @@ class OtpService
      * - phone?   (لو channel=whatsapp)
      * - user?    (Model|Authenticatable) في حالة authenticated
      */
-    public function request(array $params): void
+    public function request(array $params): string
     {
         $channel  = $params['channel'] ?? null; // email|whatsapp
         $purpose  = $params['purpose'] ?? 'reset';
@@ -58,6 +58,7 @@ class OtpService
 
         // 3) توليد وتخزين
         $code = (string) random_int(100000, 999999);
+        $sessionToken = Str::random(64);
 
         Otp::create([
             'otpable_type' => $otpable?->getMorphClass(),
@@ -67,6 +68,7 @@ class OtpService
             'purpose'      => $purpose,
             'code_hash'    => Hash::make($code),
             'expires_at'   => now()->addMinutes($ttl),
+            'session_token' => $sessionToken,
             'ip'           => request()->ip(),
             'user_agent'   => (string) request()->userAgent(),
         ]);
@@ -80,9 +82,11 @@ class OtpService
                     ->notify(new OtpCodeNotification($code, $purpose, $ttl));
             }
         } else {
-            $msg = ($purpose === 'reset' ? __('Reset') : __('One-Time'))." OTP: {$code}\n".__('Expires in :m min', ['m'=>$ttl]);
+            $msg = $this->getOtpMessage($code, $purpose, $ttl);
             $this->wa->sendPlain($destination, $msg);
         }
+
+        return $sessionToken;
     }
 
     /**
@@ -101,13 +105,19 @@ class OtpService
 
         [, $destination] = $this->resolveOtpRecipient($params);
 
+        $sessionToken = $params['session_token'] ?? null;
+        
         /** @var Otp|null $otp */
-        $otp = Otp::query()
+        $otpQuery = Otp::query()
             ->where('destination', $destination)
             ->where('purpose', $purpose)
-            ->whereNull('used_at')
-            ->orderByDesc('id')
-            ->first();
+            ->whereNull('used_at');
+            
+        if ($sessionToken) {
+            $otpQuery->where('session_token', $sessionToken);
+        }
+        
+        $otp = $otpQuery->orderByDesc('id')->first();
 
         if (!$otp || $otp->expires_at->lt(now())) {
             throw ValidationException::withMessages(['code' => [__('Code expired or invalid.')]]);
@@ -262,5 +272,16 @@ class OtpService
         return $channel === 'email'
             ? $this->findByEmail($dest, $modelClass)
             : $this->findByPhone($dest, $modelClass);
+    }
+
+    protected function getOtpMessage(string $code, string $purpose, int $ttl): string
+    {
+        $messages = [
+            'forget_password' => __('Your password reset code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
+            'reset_password' => __('Your password reset verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
+            'change_password' => __('Your password change verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl])
+        ];
+
+        return $messages[$purpose] ?? __('Your verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]);
     }
 }

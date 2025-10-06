@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Stockers\StoreStockerRequest;
 use App\Http\Requests\V1\Stockers\UpdateStockerRequest;
 use App\Http\Resources\V1\Stockers\StockerResource;
 use App\Models\Stocker;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +21,7 @@ class StockerController extends Controller
     public function index(): JsonResponse
     {
         $stockers = Stocker::query()
-            ->with(['phones'])
+            ->with(['phones', 'employee', 'branches'])
             ->paginate(10);
 
         return $this->apiResponse(
@@ -34,7 +35,7 @@ class StockerController extends Controller
 
     public function show(Stocker $stocker): JsonResponse
     {
-        $data = $stocker->load(['phones','branches']);
+        $data = $stocker->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -47,31 +48,48 @@ class StockerController extends Controller
 
     public function store(StoreStockerRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
-        $stocker = Stocker::firstOrCreate(
-            ['email' => $request->input('email')],
-            [
-                'name' => $request->string('name'),
-                'password' => bcrypt(Str::password(8)),
+        $stocker = DB::transaction(function () use ($request, $phones) {
+            $password = Str::password(8);
+            $stocker = Stocker::create([
                 'is_active' => true,
-            ]
-        );
+            ]);
 
-        $phones->addMany($stocker, $request->phones ?? []);
-        if ($request->filled('branch_ids') && method_exists($stocker, 'branches')) {
-            $attachPayload = collect($request->input('branch_ids', []))
-                ->mapWithKeys(fn ($id) => [$id => [
-                    'is_primary'  => false,
-                    'assigned_by' => auth()->id(),
-                    'assigned_at' => now(),
-                ]])->all();
-            $stocker->branches()->syncWithoutDetaching($attachPayload);
-        }
-        $data = $stocker->load(['phones']);
+            $employee = $stocker->employee()->create([
+                'name' => $request->string('name'),
+                'username' => $request->string('email'),
+                'email' => $request->string('email'),
+                'password' => bcrypt($password),
+                'type' => 'stocker',
+                'is_active' => true,
+            ]);
+
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن']
+            ));
+
+            $phones->addMany($stocker, $request->phones ?? []);
+
+            if ($request->filled('branch_ids') && method_exists($stocker, 'branches')) {
+                $attachPayload = collect($request->input('branch_ids', []))
+                    ->mapWithKeys(fn ($id) => [$id => [
+                        'assigned_by' => auth()->id(),
+                        'assigned_at' => now(),
+                    ]])->all();
+                $stocker->branches()->syncWithoutDetaching($attachPayload);
+            }
+
+            return $stocker->load(['phones', 'employee']);
+        });
+
         return $this->apiResponse(
             'success Data return',
             __('stockers.responses.index'),
             null,
-            new StockerResource($data),
+            new StockerResource($stocker),
             200
         );
     }
@@ -79,10 +97,15 @@ class StockerController extends Controller
     public function update(Stocker $stocker, UpdateStockerRequest $request, PhoneService $phones): JsonResponse
     {
         $stocker = DB::transaction(function () use ($stocker, $request, $phones) {
-
             $payload = $request->safe()->only(['name', 'email']);
 
-            $stocker->update($payload);
+            if ($stocker->employee) {
+                $stocker->employee->update([
+                    'name' => $payload['name'] ?? $stocker->employee->name,
+                    'email' => $payload['email'] ?? $stocker->employee->email,
+                    'username' => $payload['email'] ?? $stocker->employee->email,
+                ]);
+            }
 
             if ($request->has('phones')) {
                 $stocker->phones()->delete();
@@ -98,7 +121,7 @@ class StockerController extends Controller
                 }
             }
 
-            return $stocker->load(['phones']);
+            return $stocker->load(['phones', 'employee']);
         });
 
         return $this->apiResponse(
@@ -114,26 +137,40 @@ class StockerController extends Controller
     {
         $value = request()->has('value') ? (bool) request()->boolean('value') : null;
 
+        if ($stocker->employee) {
+            $toggle->toggle($stocker->employee, $value);
+        }
         $toggle->toggle($stocker, $value);
+        
         $current = (bool) $stocker->is_active;
 
         return $this->apiResponse(
             'success Data return',
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
-            new StockerResource($stocker->fresh()),
+            new StockerResource($stocker->fresh(['employee'])),
             200
         );
     }
 
     public function sendPassword(Stocker $stocker, IssueTempPassword $issue): JsonResponse
     {
+        if (!$stocker->employee) {
+            return $this->apiResponse(
+                'fail Data return',
+                'Stocker has no associated employee account',
+                null,
+                new StockerResource($stocker),
+                422
+            );
+        }
+
         try {
             $issue(
-                userLike:  $stocker,
-                subject:   __('stockers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                userLike:  $stocker->employee,
+                subject:   __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('stockers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                extra:     ['subject' => __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن'],
                 length:    10
             );
 
@@ -141,7 +178,7 @@ class StockerController extends Controller
                 'success Data return',
                 __('stockers.responses.update'),
                 null,
-                new StockerResource($stocker->fresh()),
+                new StockerResource($stocker->fresh(['employee'])),
                 200
             );
         } catch (\Throwable $e) {
@@ -150,7 +187,7 @@ class StockerController extends Controller
 
             return $this->apiResponse(
                 'fail Data return',
-                __('sellers.responses.un-send-password'),
+                __('stockers.responses.un-send-password'),
                 null,
                 new StockerResource($stocker),
                 200
