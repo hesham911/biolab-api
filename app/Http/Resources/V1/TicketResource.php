@@ -1,0 +1,153 @@
+<?php
+
+namespace App\Http\Resources\V1;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class TicketResource extends JsonResource
+{
+    /**
+     * Transform the resource into an array.
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'type' => $this->type->value,
+            'status' => $this->status->value,
+            'priority' => $this->priority->value,
+            'requested_at' => $this->requested_at?->toISOString(),
+            'queued_at' => $this->queued_at?->toISOString(),
+            'assigned_at' => $this->assigned_at?->toISOString(),
+            'accepted_at' => $this->accepted_at?->toISOString(),
+            'visit_started_at' => $this->visit_started_at?->toISOString(),
+            'report_submitted_at' => $this->report_submitted_at?->toISOString(),
+            'completed_at' => $this->completed_at?->toISOString(),
+            'rejected_at' => $this->rejected_at?->toISOString(),
+            'transferred_at' => $this->transferred_at?->toISOString(),
+            'reject_reason' => $this->reject_reason,
+            'notes' => $this->notes,
+            'created_at' => $this->created_at->toISOString(),
+            'updated_at' => $this->updated_at->toISOString(),
+
+            // Relationships
+            'customer' => $this->whenLoaded('customer', function () {
+                return [
+                    'id' => $this->customer->id,
+                    'name' => $this->customer->employee->user->name ?? null,
+                    'email' => $this->customer->employee->user->email ?? null,
+                    'organization' => $this->customer->organization->name ?? null,
+                ];
+            }),
+
+            'product_serial' => $this->whenLoaded('productSerial', function () {
+                return [
+                    'id' => $this->productSerial->id,
+                    'serial_number' => $this->productSerial->serial_number,
+                    'product' => [
+                        'id' => $this->productSerial->product->id ?? null,
+                        'name' => $this->productSerial->product->name ?? null,
+                        'model' => $this->productSerial->product->model ?? null,
+                    ],
+                ];
+            }),
+
+            'assigned_branch' => $this->whenLoaded('assignedBranch', function () {
+                return [
+                    'id' => $this->assignedBranch->id,
+                    'name' => $this->assignedBranch->name_en,
+                    'address' => $this->assignedBranch->address_en,
+                ];
+            }),
+
+            'assigned_engineer' => $this->whenLoaded('assignedEngineer', function () {
+                return [
+                    'id' => $this->assignedEngineer->id,
+                    'name' => $this->assignedEngineer->employee->user->name ?? null,
+                    'email' => $this->assignedEngineer->employee->user->email ?? null,
+                ];
+            }),
+
+            'client_request_details' => $this->whenLoaded('clientRequestDetails', function () {
+                return [
+                    'alarm_code' => $this->clientRequestDetails->alarm_code,
+                    'alarm_message' => $this->clientRequestDetails->alarm_message,
+                    'order_type' => $this->clientRequestDetails->order_type,
+                ];
+            }),
+
+            'visits' => $this->whenLoaded('visits', function () {
+                return $this->visits->map(function ($visit) {
+                    return [
+                        'id' => $visit->id,
+                        'visit_no' => $visit->visit_no,
+                        'source' => $visit->source->value,
+                        'scheduled_for' => $visit->scheduled_for?->toISOString(),
+                        'started_at' => $visit->started_at?->toISOString(),
+                        'ended_at' => $visit->ended_at?->toISOString(),
+                        'is_final' => $visit->is_final,
+                        'duration_minutes' => $visit->getDurationInMinutes(),
+                        'engineer' => $visit->engineer->employee->user->name ?? null,
+                        'report_form' => $visit->reportForm ? [
+                            'is_complete' => $visit->reportForm->isComplete(),
+                            'job_completed' => $visit->reportForm->job_completed,
+                            'instrument_working' => $visit->reportForm->instrument_working,
+                        ] : null,
+                        'signatures' => $visit->signatures->map(function ($signature) {
+                            return [
+                                'role' => $signature->signed_by_role->value,
+                                'name' => $signature->name,
+                                'signed_at' => $signature->signed_at->toISOString(),
+                            ];
+                        }),
+                    ];
+                });
+            }),
+
+            'transfers' => $this->whenLoaded('transfers', function () {
+                return $this->transfers->map(function ($transfer) {
+                    return [
+                        'id' => $transfer->id,
+                        'from_branch' => $transfer->fromBranch->name_en,
+                        'to_branch' => $transfer->toBranch->name_en,
+                        'reason' => $transfer->reason,
+                        'transferred_by' => $transfer->transferredBy->name,
+                        'transferred_at' => $transfer->created_at->toISOString(),
+                    ];
+                });
+            }),
+
+            'attachments' => $this->when($this->relationLoaded('media'), function () {
+                return $this->getMedia('attachments')->map(function ($media) {
+                    return [
+                        'id' => $media->id,
+                        'name' => $media->name,
+                        'file_name' => $media->file_name,
+                        'mime_type' => $media->mime_type,
+                        'size' => $media->size,
+                        'url' => $media->getUrl(),
+                    ];
+                });
+            }),
+
+            // Computed fields
+            'can_be_assigned' => $this->canBeAssigned(),
+            'can_be_accepted' => $this->canBeAccepted(),
+            'can_be_rejected' => $this->canBeRejected(),
+            'can_be_transferred' => $this->canBeTransferred(),
+            'is_client_request' => $this->isClientRequest(),
+            'is_periodic' => $this->isPeriodic(),
+            'current_visit' => $this->when($this->relationLoaded('visits'), function () {
+                $currentVisit = $this->getCurrentVisit();
+                return $currentVisit ? [
+                    'id' => $currentVisit->id,
+                    'visit_no' => $currentVisit->visit_no,
+                    'started_at' => $currentVisit->started_at?->toISOString(),
+                ] : null;
+            }),
+        ];
+    }
+}

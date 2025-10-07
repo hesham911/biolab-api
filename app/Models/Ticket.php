@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Models;
+
+use App\Enum\TicketPriorityEnum;
+use App\Enum\TicketStatusEnum;
+use App\Enum\TicketTypeEnum;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+
+class Ticket extends Model implements HasMedia
+{
+    use InteractsWithMedia;
+
+    protected $fillable = [
+        'customer_id',
+        'product_serial_id',
+        'type',
+        'status',
+        'priority',
+        'requested_at',
+        'queued_at',
+        'assigned_at',
+        'accepted_at',
+        'visit_started_at',
+        'report_submitted_at',
+        'completed_at',
+        'rejected_at',
+        'transferred_at',
+        'assigned_branch_id',
+        'assigned_engineer_id',
+        'reject_reason',
+        'notes',
+    ];
+
+    protected $casts = [
+        'type' => TicketTypeEnum::class,
+        'status' => TicketStatusEnum::class,
+        'priority' => TicketPriorityEnum::class,
+        'requested_at' => 'datetime',
+        'queued_at' => 'datetime',
+        'assigned_at' => 'datetime',
+        'accepted_at' => 'datetime',
+        'visit_started_at' => 'datetime',
+        'report_submitted_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'rejected_at' => 'datetime',
+        'transferred_at' => 'datetime',
+    ];
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('attachments')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif', 'application/pdf']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->width(300)
+            ->height(300)
+            ->sharpen(10);
+    }
+
+    // Relationships
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function productSerial(): BelongsTo
+    {
+        return $this->belongsTo(ProductSerial::class);
+    }
+
+    public function assignedBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'assigned_branch_id');
+    }
+
+    public function assignedEngineer(): BelongsTo
+    {
+        return $this->belongsTo(Engineer::class, 'assigned_engineer_id');
+    }
+
+    public function clientRequestDetails(): HasOne
+    {
+        return $this->hasOne(TicketClientRequestDetails::class);
+    }
+
+    public function visits(): HasMany
+    {
+        return $this->hasMany(TicketVisit::class);
+    }
+
+    public function transfers(): HasMany
+    {
+        return $this->hasMany(TicketTransfer::class);
+    }
+
+    public function equipmentHistory(): HasOne
+    {
+        return $this->hasOne(EquipmentHistoryCache::class, 'product_serial_id', 'product_serial_id');
+    }
+
+    // Scopes
+    public function scopeForBranch($query, $branchId)
+    {
+        return $query->where('assigned_branch_id', $branchId);
+    }
+
+    public function scopeForEngineer($query, $engineerId)
+    {
+        return $query->where('assigned_engineer_id', $engineerId);
+    }
+
+    public function scopeForCustomer($query, $customerId)
+    {
+        return $query->where('customer_id', $customerId);
+    }
+
+    public function scopeByStatus($query, $status)
+    {
+        return $query->where('status', $status);
+    }
+
+    public function scopeByType($query, $type)
+    {
+        return $query->where('type', $type);
+    }
+
+    public function scopeByPriority($query, $priority)
+    {
+        return $query->where('priority', $priority);
+    }
+
+    // Helper methods
+    public function isClientRequest(): bool
+    {
+        return $this->type === TicketTypeEnum::CLIENT_REQUEST;
+    }
+
+    public function isPeriodic(): bool
+    {
+        return $this->type === TicketTypeEnum::PERIODIC;
+    }
+
+    public function canBeAssigned(): bool
+    {
+        return in_array($this->status, [
+            TicketStatusEnum::REQUESTED,
+            TicketStatusEnum::QUEUED
+        ]);
+    }
+
+    public function canBeAccepted(): bool
+    {
+        return $this->status === TicketStatusEnum::ASSIGNED;
+    }
+
+    public function canBeRejected(): bool
+    {
+        return $this->status === TicketStatusEnum::ASSIGNED;
+    }
+
+    public function canBeTransferred(): bool
+    {
+        return in_array($this->status, [
+            TicketStatusEnum::REQUESTED,
+            TicketStatusEnum::QUEUED,
+            TicketStatusEnum::ASSIGNED
+        ]);
+    }
+
+    public function getCurrentVisit(): ?TicketVisit
+    {
+        return $this->visits()->where('is_final', false)->latest()->first();
+    }
+
+    public function getFinalVisit(): ?TicketVisit
+    {
+        return $this->visits()->where('is_final', true)->latest()->first();
+    }
+
+    /**
+     * Scope to filter tickets based on various criteria.
+     */
+    public function scopeFilter($query, array $filters)
+    {
+        return $query->when($filters['status'] ?? null, function ($query, $status) {
+            $query->where('status', $status);
+        })
+        ->when($filters['type'] ?? null, function ($query, $type) {
+            $query->where('type', $type);
+        })
+        ->when($filters['priority'] ?? null, function ($query, $priority) {
+            $query->where('priority', $priority);
+        })
+        ->when($filters['branch_id'] ?? null, function ($query, $branchId) {
+            $query->where('assigned_branch_id', $branchId);
+        })
+        ->when($filters['engineer_id'] ?? null, function ($query, $engineerId) {
+            $query->where('assigned_engineer_id', $engineerId);
+        })
+        ->when($filters['date_from'] ?? null, function ($query, $date) {
+            $query->whereDate('created_at', '>=', $date);
+        })
+        ->when($filters['date_to'] ?? null, function ($query, $date) {
+            $query->whereDate('created_at', '<=', $date);
+        });
+    }
+}
