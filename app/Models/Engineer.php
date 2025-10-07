@@ -39,4 +39,14 @@ class Engineer extends Model implements HasMedia
     {
         return $this->morphOne(Employee::class, 'employable');
     }
+
+    public function assignedTickets()
+    {
+        return $this->hasMany(Ticket::class, 'assigned_engineer_id');
+    }
+
+    public function visits()
+    {
+        return $this->hasMany(TicketVisit::class);
+    }
 }

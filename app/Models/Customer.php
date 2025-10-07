@@ -38,4 +38,9 @@ class Customer extends Model
     {
         return $this->morphOne(Employee::class, 'employable');
     }
+
+    public function tickets()
+    {
+        return $this->hasMany(Ticket::class);
+    }
 }

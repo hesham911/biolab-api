@@ -99,4 +99,19 @@ class Branch extends Model implements HasMedia
     public function scopeClient($q){
         return $q->whereHas('organization', fn($qq)=>$qq->clients());
     }
+
+    public function assignedTickets()
+    {
+        return $this->hasMany(Ticket::class, 'assigned_branch_id');
+    }
+
+    public function ticketTransfersFrom()
+    {
+        return $this->hasMany(TicketTransfer::class, 'from_branch_id');
+    }
+
+    public function ticketTransfersTo()
+    {
+        return $this->hasMany(TicketTransfer::class, 'to_branch_id');
+    }
 }

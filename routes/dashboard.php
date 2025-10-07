@@ -16,6 +16,9 @@ use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationTypeControll
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
 use App\Http\Controllers\Api\V1\Dashboard\Sellers\SellerController;
 use App\Http\Controllers\Api\V1\Dashboard\Stockers\StockerController;
+use App\Http\Controllers\Api\V1\Dashboard\Tickets\TicketsController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
@@ -155,6 +158,37 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('organization-types.store');
             Route::post('/{organizationType}','update')->name('organization-types.update');
             Route::patch('/status/{organizationType}', 'updateStatus')->name('organization-types.update.status');
+        });
+
+        // Start Tickets routes
+        Route::prefix('tickets')->controller(TicketsController::class)->group(function (){
+            Route::get('/','index')->name('tickets.index');
+            Route::get('/{ticket}','show')->name('tickets.show');
+            Route::post('/{ticket}/assign','assign')->name('tickets.assign');
+            Route::post('/{ticket}/transfer','transfer')->name('tickets.transfer');
+            Route::get('/available-engineers/{branchId}','availableEngineers')->name('tickets.available-engineers');
+            Route::get('/customer-branches/{customerId}','customerBranches')->name('tickets.customer-branches');
+        });
+
+        // Start Reports routes
+        Route::prefix('reports')->controller(ReportsController::class)->group(function (){
+            Route::get('/ticket-metrics','ticketMetrics')->name('reports.ticket-metrics');
+            Route::get('/engineer-metrics/{engineerId}','engineerMetrics')->name('reports.engineer-metrics');
+            Route::get('/branch-metrics/{branchId}','branchMetrics')->name('reports.branch-metrics');
+            Route::get('/dashboard-metrics','dashboardMetrics')->name('reports.dashboard-metrics');
+            Route::get('/maintenance-stats','maintenanceStats')->name('reports.maintenance-stats');
+            Route::get('/branch-report/{branchId}','downloadBranchReport')->name('reports.branch-report');
+            Route::get('/received-by-options','receivedByOptions')->name('reports.received-by-options');
+            Route::post('/received-by-options','updateReceivedByOptions')->name('reports.update-received-by-options');
+        });
+
+        // Start Equipment History routes
+        Route::prefix('equipment')->controller(EquipmentHistoryController::class)->group(function (){
+            Route::get('/{serialId}/tickets','tickets')->name('equipment.tickets');
+            Route::get('/{serialId}/metrics','metrics')->name('equipment.metrics');
+            Route::get('/{serialId}/download-report','downloadReport')->name('equipment.download-report');
+            Route::get('/requiring-attention','requiringAttention')->name('equipment.requiring-attention');
+            Route::get('/trends','trends')->name('equipment.trends');
         });
 
     });
