@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Tickets\TicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
+use App\Http\Controllers\Api\V1\Dashboard\Sliders\SliderController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
@@ -189,6 +190,17 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::put('/{receivedByOption}','update')->name('received-by-options.update');
             Route::patch('/{receivedByOption}','update');
             Route::delete('/{receivedByOption}','destroy')->name('received-by-options.destroy');
+        });
+
+        // Sliders CRUD
+        Route::prefix('sliders')->controller(SliderController::class)->group(function (){
+            Route::get('/','index')->name('sliders.index');
+            Route::get('/{slider}','show')->name('sliders.show');
+            Route::post('/','store')->name('sliders.store');
+            Route::put('/{slider}','update')->name('sliders.update');
+            Route::patch('/{slider}','update');
+            Route::patch('/status/{slider}','updateStatus')->name('sliders.update.status');
+            Route::delete('/{slider}','destroy')->name('sliders.destroy');
         });
 
         // Start Equipment History routes

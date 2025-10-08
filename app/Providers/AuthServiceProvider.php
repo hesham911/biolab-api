@@ -6,12 +6,14 @@ use App\Models\Branch;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\ReceivedByOption;
+use App\Models\Slider;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Policies\BranchPolicy;
 use App\Policies\EngineerPolicy;
 use App\Policies\ProductSerialPolicy;
 use App\Policies\ReceivedByOptionPolicy;
+use App\Policies\SliderPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\TicketVisitPolicy;
 use Illuminate\Support\ServiceProvider;
@@ -30,5 +32,6 @@ class AuthServiceProvider extends ServiceProvider
         Gate::policy(TicketVisit::class, TicketVisitPolicy::class);
         Gate::policy(ReceivedByOption::class, ReceivedByOptionPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
+        Gate::policy(Slider::class, SliderPolicy::class);
     }
 }
