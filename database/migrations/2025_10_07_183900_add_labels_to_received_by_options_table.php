@@ -8,8 +8,8 @@ return new class extends Migration {
     public function up(): void
     {
         Schema::table('received_by_options', function (Blueprint $table) {
-            $table->string('options_en')->nullable()->after('label');
-            $table->string('options_ar')->nullable()->after('label_en');
+            $table->string('options_en')->nullable();
+            $table->string('options_ar')->nullable();
         });
     }
 
