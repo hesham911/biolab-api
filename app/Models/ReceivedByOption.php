@@ -9,7 +9,9 @@ class ReceivedByOption extends Model
     protected $table = 'received_by_options';
 
     protected $fillable = [
-        'label',
+        'options',
+        'options_en',
+        'options_ar',
         'is_active',
     ];
 
@@ -26,5 +28,17 @@ class ReceivedByOption extends Model
     public function scopeInactive($query)
     {
         return $query->where('is_active', false);
+    }
+
+    /**
+     * Locale-aware label accessor. If translation columns exist, prefer them.
+     */
+    public function getOptionsAttribute($value): string
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->attributes['options_ar'] ?? $value ?? $this->attributes['options_en'] ?? '';
+        }
+        return $this->attributes['options_en'] ?? $value ?? $this->attributes['options_ar'] ?? '';
     }
 }

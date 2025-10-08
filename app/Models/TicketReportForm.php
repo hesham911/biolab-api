@@ -42,7 +42,13 @@ class TicketReportForm extends Model
 
         return ReceivedByOption::whereIn('id', $this->received_by)
             ->where('is_active', true)
-            ->pluck('label')
+            ->get(['label_en','label_ar'])
+            ->map(function ($opt) {
+                return [
+                    'en' => $opt->label_en ?? $opt->label,
+                    'ar' => $opt->label_ar ?? $opt->label,
+                ];
+            })
             ->toArray();
     }
 

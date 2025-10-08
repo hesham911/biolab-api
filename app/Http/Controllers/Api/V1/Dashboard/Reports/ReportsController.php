@@ -98,77 +98,27 @@ class ReportsController extends Controller
     /**
      * Download branch metrics report as PDF.
      */
-    public function downloadBranchReport(Request $request, int $branchId): BinaryFileResponse
+    public function downloadBranchReport(Request $request, int $branchId): BinaryFileResponse|\Symfony\Component\HttpFoundation\StreamedResponse
     {
         $this->authorize('view', Branch::findOrFail($branchId));
 
         $filters = $request->only(['date_from', 'date_to']);
-        $pdfPath = $this->pdfService->generateBranchMetricsReport($branchId, $filters);
-
-        return response()->download($pdfPath, "branch_metrics_{$branchId}.pdf");
+        // Stream directly to avoid filesystem issues
+        return $this->pdfService->streamBranchMetricsReport($branchId, $filters);
     }
 
     /**
-     * Get checklist options for report forms.
+     * Check if branch report can be generated (for UI button enable/disable).
      */
-    public function receivedByOptions(Request $request): JsonResponse
+    public function canDownloadBranchReport(Request $request, int $branchId): JsonResponse
     {
-        $this->authorize('viewAny', \App\Models\ReceivedByOption::class);
-
-        $options = \App\Models\ReceivedByOption::active()
-            ->orderBy('label')
-            ->get(['id', 'label']);
-
-        return $this->apiResponse(
-            'success',
-            null,
-            null,
-            $options
-        );
+        $this->authorize('view', Branch::findOrFail($branchId));
+        $filters = $request->only(['date_from', 'date_to']);
+        $available = $this->pdfService->canGenerateBranchMetrics($branchId, $filters);
+        return $this->apiResponse('success', null, null, ['available' => $available]);
     }
 
-    /**
-     * Create or update checklist options.
-     */
-    public function updateReceivedByOptions(Request $request): JsonResponse
-    {
-        $this->authorize('create', \App\Models\ReceivedByOption::class);
-
-        $request->validate([
-            'options' => 'required|array|min:1',
-            'options.*.id' => 'sometimes|exists:received_by_options,id',
-            'options.*.label' => 'required|string|max:255',
-            'options.*.is_active' => 'sometimes|boolean',
-        ]);
-
-        $updatedOptions = [];
-
-        foreach ($request->input('options') as $optionData) {
-            if (isset($optionData['id'])) {
-                // Update existing option
-                $option = \App\Models\ReceivedByOption::findOrFail($optionData['id']);
-                $option->update([
-                    'label' => $optionData['label'],
-                    'is_active' => $optionData['is_active'] ?? true,
-                ]);
-                $updatedOptions[] = $option;
-            } else {
-                // Create new option
-                $option = \App\Models\ReceivedByOption::create([
-                    'label' => $optionData['label'],
-                    'is_active' => $optionData['is_active'] ?? true,
-                ]);
-                $updatedOptions[] = $option;
-            }
-        }
-
-        return $this->apiResponse(
-            'success',
-            'Received by options updated successfully',
-            null,
-            $updatedOptions
-        );
-    }
+    // ReceivedByOption endpoints moved to Dashboard\ReceivedByOption\ReceivedByOptionController
 
     /**
      * Get maintenance statistics.

@@ -6,6 +6,7 @@ use App\Models\Ticket;
 use App\Models\TicketVisit;
 use misterspelik\LaravelPdf\Facades\Pdf;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PdfReportService
 {
@@ -31,13 +32,23 @@ class PdfReportService
         ];
 
         $pdf = Pdf::loadView('reports.ticket-report', $data);
-        
+
         $filename = "ticket_{$ticket->id}_visit_{$visit->id}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
         $path = "reports/{$filename}";
-        
-        Storage::disk('local')->put($path, $pdf->output());
-        
-        return storage_path("app/{$path}");
+
+        // Ensure directory exists
+        if (!Storage::disk('local')->exists('reports')) {
+            Storage::disk('local')->makeDirectory('reports');
+        }
+
+        $written = Storage::disk('local')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/{$path}");
+
+        if (!$written || !file_exists($absolutePath)) {
+            throw new \RuntimeException('Failed to generate ticket PDF report');
+        }
+
+        return $absolutePath;
     }
 
     public function generateEquipmentHistoryReport(int $productSerialId): string
@@ -61,13 +72,23 @@ class PdfReportService
         ];
 
         $pdf = Pdf::loadView('reports.equipment-history', $data);
-        
+
         $filename = "equipment_history_{$productSerialId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
         $path = "reports/{$filename}";
-        
-        Storage::disk('local')->put($path, $pdf->output());
-        
-        return storage_path("app/{$path}");
+
+        // Ensure directory exists
+        if (!Storage::disk('local')->exists('reports')) {
+            Storage::disk('local')->makeDirectory('reports');
+        }
+
+        $written = Storage::disk('local')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/{$path}");
+
+        if (!$written || !file_exists($absolutePath)) {
+            throw new \RuntimeException('Failed to generate equipment history PDF report');
+        }
+
+        return $absolutePath;
     }
 
     public function generateBranchMetricsReport(int $branchId, array $filters = []): string
@@ -84,12 +105,65 @@ class PdfReportService
         ];
 
         $pdf = Pdf::loadView('reports.branch-metrics', $data);
-        
+
         $filename = "branch_metrics_{$branchId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
         $path = "reports/{$filename}";
-        
-        Storage::disk('local')->put($path, $pdf->output());
-        
-        return storage_path("app/{$path}");
+
+        // Ensure directory exists
+        if (!Storage::disk('local')->exists('reports')) {
+            Storage::disk('local')->makeDirectory('reports');
+        }
+
+        $written = Storage::disk('local')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/{$path}");
+
+        if (!$written || !file_exists($absolutePath)) {
+            throw new \RuntimeException('Failed to generate branch metrics PDF report');
+        }
+
+        return $absolutePath;
+    }
+
+    public function streamBranchMetricsReport(int $branchId, array $filters = []): StreamedResponse
+    {
+        $branch = \App\Models\Branch::with(['organization'])->findOrFail($branchId);
+        $metricsService = new MetricsService();
+        $metrics = $metricsService->getBranchMetrics($branchId, $filters);
+
+        $data = [
+            'branch' => $branch,
+            'metrics' => $metrics,
+            'filters' => $filters,
+            'generated_at' => now(),
+        ];
+
+        $pdf = Pdf::loadView('reports.branch-metrics', $data);
+
+        $filename = "branch_metrics_{$branchId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
+        return response()->stream(function () use ($pdf) {
+            echo $pdf->output();
+        }, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
+            'Cache-Control' => 'public, must-revalidate, max-age=0',
+            'Pragma' => 'public',
+            'Expires' => '0',
+        ]);
+    }
+
+    public function canGenerateBranchMetrics(int $branchId, array $filters = []): bool
+    {
+        // Basic check: branch exists and there is at least 1 ticket in scope
+        $branch = \App\Models\Branch::find($branchId);
+        if (!$branch) return false;
+
+        $query = \App\Models\Ticket::where('assigned_branch_id', $branchId);
+        if (isset($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if (isset($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+        return $query->exists();
     }
 }

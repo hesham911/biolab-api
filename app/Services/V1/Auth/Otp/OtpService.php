@@ -218,7 +218,7 @@ class OtpService
         if ($channel === 'email') {
             $email = $params['email'] ?? null;
             if (!$email) throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
-            $user = $this->findByEmail($email, $modelClass);
+            $user = $this->findByEmail($email, $modelClass, $userType);
             if (!$user && $purpose === 'reset') {
                 throw ValidationException::withMessages(['email' => [__('No account with this email.')]]);
             }
@@ -248,11 +248,20 @@ class OtpService
         return $cls;
     }
 
-    protected function findByEmail(string $email, ?string $modelClass): ?Model
+    protected function findByEmail(string $email, ?string $modelClass, ?string $userType = null): ?Model
     {
         if (!$modelClass) return null;
         /** @var \Illuminate\Database\Eloquent\Builder $q */
         $q = $modelClass::query();
+        
+        // If we're looking for an Employee, filter by type if userType is provided
+        if ($modelClass === \App\Models\Employee::class && $userType) {
+            return $q->where('email', $email)
+                    ->where('type', $userType)
+                    ->whereNull('deleted_at')
+                    ->first();
+        }
+        
         return $q->where('email', $email)->whereNull('deleted_at')->first();
     }
 

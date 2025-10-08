@@ -17,10 +17,11 @@ class DatabaseSeeder extends Seeder
         // User::factory(10)->create();
 
        $this->call([
-           CompanyOrganizationSeeder::class,
-           AdminSeeder::class,
-           PermissionsSeeder::class,
-           WorldSeeder::class
+           ReceivedByOptionsSeeder::class,
+//           CompanyOrganizationSeeder::class,
+//           AdminSeeder::class,
+//           PermissionsSeeder::class,
+//           WorldSeeder::class
        ]);
     }
 }

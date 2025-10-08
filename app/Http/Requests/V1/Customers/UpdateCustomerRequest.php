@@ -39,7 +39,7 @@ class UpdateCustomerRequest extends FormRequest
                 'nullable',
                 'email:rfc,dns',
                 'max:255',
-                Rule::unique('customers', 'email')->ignore($id),
+                Rule::unique('employees', 'email')->ignore($id),
             ],
 
             // لو هتحدّث حالة التفعيل/الباسورد

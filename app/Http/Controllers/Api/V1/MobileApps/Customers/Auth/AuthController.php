@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Customers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -22,24 +23,36 @@ class AuthController extends Controller
             'device'   => ['nullable','string','max:100'],
         ]);
 
-        /** @var Customer|null $customer */
-        $customer = Customer::query()
+        // Find employee with email and customer type
+        /** @var Employee|null $employee */
+        $employee = Employee::query()
             ->where('email', $data['email'])
+            ->where('type', 'customer')
             ->whereNull('deleted_at')
             ->first();
 
         if (
-            !$customer ||
-            !$customer->is_active ||
-            !Hash::check($data['password'], $customer->password)
+            !$employee ||
+            !$employee->is_active ||
+            !Hash::check($data['password'], $employee->password)
         ) {
             throw ValidationException::withMessages([
                 'email' => [__('auth.failed')],
             ]);
         }
 
-        // أنشئ توكن Sanctum بقدرة customer (اختياري تستخدم abilities)
-        $token = $customer->createToken($data['device'] ?? 'customer-app', ['customer'])->plainTextToken;
+        // Get the customer from the employee relationship
+        /** @var Customer|null $customer */
+        $customer = $employee->employable;
+
+        if (!$customer || !$customer->is_active) {
+            throw ValidationException::withMessages([
+                'email' => [__('auth.failed')],
+            ]);
+        }
+
+        // Create token using the employee (which handles authentication)
+        $token = $employee->createToken($data['device'] ?? 'customer-app', ['customer'])->plainTextToken;
 
         return $this->apiResponse(
             'success',
@@ -50,10 +63,10 @@ class AuthController extends Controller
                 'token_type' => 'Bearer',
                 'customer'   => [
                     'id'              => $customer->id,
-                    'name'            => $customer->name,
-                    'email'           => $customer->email,
+                    'name'            => $employee->name,
+                    'email'           => $employee->email,
                     'organization_id' => $customer->organization_id,
-                    'type'            => $customer->type,
+                    'type'            => $employee->type,
                 ],
             ],
             200
@@ -65,8 +78,10 @@ class AuthController extends Controller
      */
     public function me(Request $request)
     {
+        /** @var Employee $employee */
+        $employee = $request->user();
         /** @var Customer $customer */
-        $customer = $request->user();
+        $customer = $employee->employable;
 
         return $this->apiResponse(
             'success',
@@ -74,10 +89,10 @@ class AuthController extends Controller
             null,
             [
                 'id'              => $customer->id,
-                'name'            => $customer->name,
-                'email'           => $customer->email,
+                'name'            => $employee->name,
+                'email'           => $employee->email,
                 'organization_id' => $customer->organization_id,
-                'type'            => $customer->type,
+                'type'            => $employee->type,
                 'is_active'       => (bool) $customer->is_active,
             ],
             200
@@ -111,20 +126,20 @@ class AuthController extends Controller
             // new_password_confirmation مطلوب تلقائيًا بسبب confirmed
         ]);
 
-        /** @var Customer $customer */
-        $customer = $request->user();
+        /** @var Employee $employee */
+        $employee = $request->user();
 
-        if (!Hash::check($data['current_password'], $customer->password)) {
+        if (!Hash::check($data['current_password'], $employee->password)) {
             throw ValidationException::withMessages([
                 'current_password' => [__('passwords.current_mismatch')],
             ]);
         }
 
-        $customer->password = $data['new_password']; // cast: hashed
-        $customer->save();
+        $employee->password = $data['new_password']; // cast: hashed
+        $employee->save();
 
         // (اختياري) احذف كل التوكنات القديمة ما عدا الحالي
-        // $customer->tokens()->where('id','!=',$request->user()->currentAccessToken()->id)->delete();
+        // $employee->tokens()->where('id','!=',$request->user()->currentAccessToken()->id)->delete();
 
         return $this->apiResponse(
             'success',
@@ -145,7 +160,8 @@ class AuthController extends Controller
             'email' => ['required','email:rfc,dns','max:255'],
         ]);
 
-        $status = Password::broker('customers')->sendResetLink([
+        // Use employees broker since customers now authenticate through employees
+        $status = Password::broker('employees')->sendResetLink([
             'email' => $data['email'],
         ]);
 
@@ -168,19 +184,20 @@ class AuthController extends Controller
             'password'              => ['required','string','min:6','confirmed'],
         ]);
 
-        $status = Password::broker('customers')->reset(
+        // Use employees broker since customers now authenticate through employees
+        $status = Password::broker('employees')->reset(
             [
                 'email'                 => $data['email'],
                 'password'              => $data['password'],
                 'password_confirmation' => $request->input('password_confirmation'),
                 'token'                 => $data['token'],
             ],
-            function ($customer, $password) {
-                /** @var Customer $customer */
-                $customer->password = $password; // cast: hashed
-                $customer->save();
+            function ($employee, $password) {
+                /** @var Employee $employee */
+                $employee->password = $password; // cast: hashed
+                $employee->save();
                 // أمان: احذف كل التوكنات بعد إعادة التعيين
-                $customer->tokens()->delete();
+                $employee->tokens()->delete();
             }
         );
 

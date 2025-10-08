@@ -40,12 +40,12 @@ return [
     | خريطة تربط بين الاسم المختصر للمستخدم وكلاس الموديل الخاص به
     */
     'user_types' => [
-        'customer' => \App\Models\Customer::class,
-        'engineer' => \App\Models\Engineer::class,
-        'seller' => \App\Models\Seller::class,
-        'stocker' => \App\Models\Stocker::class,
-        'delivery' => \App\Models\Delivery::class,
-        'exhibition' => \App\Models\Exhibition::class,
+        'customer' => \App\Models\Employee::class,
+        'engineer' => \App\Models\Employee::class,
+        'seller' => \App\Models\Employee::class,
+        'stocker' => \App\Models\Employee::class,
+        'delivery' => \App\Models\Employee::class,
+        'exhibition' => \App\Models\Employee::class,
         'employee' => \App\Models\Employee::class,
     ],
 ];

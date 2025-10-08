@@ -37,6 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'employee'      => EnsureEmployee::class,
             'employee-type' => EnsureEmployeeType::class,
+            'customer'      => EnsureCustomer::class,
             'otpable'       => EnsureOtpableUser::class,
         ]);
     })

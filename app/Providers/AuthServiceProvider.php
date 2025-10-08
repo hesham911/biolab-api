@@ -2,29 +2,33 @@
 
 namespace App\Providers;
 
+use App\Models\Branch;
+use App\Models\Engineer;
+use App\Models\ProductSerial;
 use App\Models\ReceivedByOption;
 use App\Models\Ticket;
+use App\Models\TicketVisit;
+use App\Policies\BranchPolicy;
+use App\Policies\EngineerPolicy;
+use App\Policies\ProductSerialPolicy;
 use App\Policies\ReceivedByOptionPolicy;
 use App\Policies\TicketPolicy;
-use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
+use App\Policies\TicketVisitPolicy;
+use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
 {
-    /**
-     * The model to policy mappings for the application.
-     *
-     * @var array<class-string, class-string>
-     */
-    protected $policies = [
-        Ticket::class => TicketPolicy::class,
-        ReceivedByOption::class => ReceivedByOptionPolicy::class,
-    ];
-
     /**
      * Register any authentication / authorization services.
      */
     public function boot(): void
     {
-        $this->registerPolicies();
+        Gate::policy(Branch::class, BranchPolicy::class);
+        Gate::policy(Engineer::class, EngineerPolicy::class);
+        Gate::policy(Ticket::class, TicketPolicy::class);
+        Gate::policy(TicketVisit::class, TicketVisitPolicy::class);
+        Gate::policy(ReceivedByOption::class, ReceivedByOptionPolicy::class);
+        Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
     }
 }

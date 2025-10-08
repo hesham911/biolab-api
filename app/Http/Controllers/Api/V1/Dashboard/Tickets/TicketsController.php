@@ -79,54 +79,6 @@ class TicketsController extends Controller
         return TicketResource::collection($tickets);
     }
 
-    /**
-     * Store a newly created client ticket.
-     */
-    public function store(CreateClientTicketRequest $request): JsonResponse
-    {
-        $data = $request->validated();
-        $user = $request->user();
-        $customer = $user->employee->employable;
-
-        // Create ticket
-        $ticket = Ticket::create([
-            'customer_id' => $customer->id,
-            'product_serial_id' => $data['product_serial_id'],
-            'type' => TicketTypeEnum::CLIENT_REQUEST,
-            'status' => TicketStatusEnum::REQUESTED,
-            'priority' => $data['priority'] ?? 'normal',
-            'requested_at' => now(),
-        ]);
-
-        // Create client request details
-        $ticket->clientRequestDetails()->create([
-            'alarm_code' => $data['alarm_code'],
-            'alarm_message' => $data['alarm_message'],
-            'order_type' => $data['order_type'] ?? 'normal',
-        ]);
-
-        // Handle attachments
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $file) {
-                $ticket->addMediaFromRequest('attachments')
-                    ->toMediaCollection('attachments');
-            }
-        }
-
-        $ticket->load([
-            'customer.employee.user',
-            'productSerial.product',
-            'clientRequestDetails'
-        ]);
-
-        return $this->apiResponse(
-            statusMessage: 'success',
-            message: 'Ticket created successfully',
-            errors: null,
-            data: new TicketResource($ticket),
-            status: 201
-        );
-    }
 
     /**
      * Display the specified ticket.

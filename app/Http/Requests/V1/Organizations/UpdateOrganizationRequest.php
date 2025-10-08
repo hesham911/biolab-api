@@ -35,7 +35,7 @@ class UpdateOrganizationRequest extends FormRequest
             'manager.name'  => ['sometimes','nullable','string','max:255'],
             'manager.email' => [
                 'sometimes','nullable','email:rfc,dns','max:255',
-                Rule::unique('customers','email')->ignore($ownerId)->whereNull('deleted_at'),
+                Rule::unique('employees','email')->ignore($ownerId)->whereNull('deleted_at'),
             ],
 
             // #### Phones = استبدال كامل (بدون id/delete) ####

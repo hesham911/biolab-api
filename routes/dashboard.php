@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Stockers\StockerController;
 use App\Http\Controllers\Api\V1\Dashboard\Tickets\TicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
+use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
@@ -178,8 +179,16 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/dashboard-metrics','dashboardMetrics')->name('reports.dashboard-metrics');
             Route::get('/maintenance-stats','maintenanceStats')->name('reports.maintenance-stats');
             Route::get('/branch-report/{branchId}','downloadBranchReport')->name('reports.branch-report');
-            Route::get('/received-by-options','receivedByOptions')->name('reports.received-by-options');
-            Route::post('/received-by-options','updateReceivedByOptions')->name('reports.update-received-by-options');
+            Route::get('/branch-report/{branchId}/available','canDownloadBranchReport')->name('reports.branch-report.available');
+        });
+
+        // Received By Options CRUD
+        Route::prefix('received-by-options')->controller(ReceivedByOptionController::class)->group(function (){
+            Route::get('/','index')->name('received-by-options.index');
+            Route::post('/','store')->name('received-by-options.store');
+            Route::put('/{receivedByOption}','update')->name('received-by-options.update');
+            Route::patch('/{receivedByOption}','update');
+            Route::delete('/{receivedByOption}','destroy')->name('received-by-options.destroy');
         });
 
         // Start Equipment History routes
@@ -191,6 +200,43 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/trends','trends')->name('equipment.trends');
         });
 
+
+        Route::prefix('tickets')->group(function () {
+            Route::get('/', [TicketsController::class, 'index']);
+            Route::get('/{ticket}', [TicketsController::class, 'show']);
+            Route::post('/{ticket}/assign', [TicketsController::class, 'assign']);
+            Route::post('/{ticket}/transfer', [TicketsController::class, 'transfer']);
+
+            // Helper routes
+            Route::get('/available-engineers/{branchId}', [TicketsController::class, 'availableEngineers']);
+            Route::get('/customer-branches/{customerId}', [TicketsController::class, 'customerBranches']);
+        });
+
+        // Dashboard Reports
+        Route::prefix('reports')->group(function () {
+            // Metrics
+            Route::get('/ticket-metrics', [ReportsController::class, 'ticketMetrics']);
+            Route::get('/engineer-metrics/{engineerId}', [ReportsController::class, 'engineerMetrics']);
+            Route::get('/branch-metrics/{branchId}', [ReportsController::class, 'branchMetrics']);
+            Route::get('/dashboard-metrics', [ReportsController::class, 'dashboardMetrics']);
+            Route::get('/maintenance-stats', [ReportsController::class, 'maintenanceStats']);
+
+            // Downloads
+            Route::get('/branch-report/{branchId}', [ReportsController::class, 'downloadBranchReport']);
+
+            // Received by options management
+            Route::get('/received-by-options', [ReportsController::class, 'receivedByOptions']);
+            Route::post('/received-by-options', [ReportsController::class, 'updateReceivedByOptions']);
+        });
+
+        // Equipment History (Dashboard)
+        Route::prefix('equipment')->group(function () {
+            Route::get('/{serialId}/tickets', [EquipmentHistoryController::class, 'tickets']);
+            Route::get('/{serialId}/metrics', [EquipmentHistoryController::class, 'metrics']);
+            Route::get('/{serialId}/download-report', [EquipmentHistoryController::class, 'downloadReport']);
+            Route::get('/requiring-attention', [EquipmentHistoryController::class, 'requiringAttention']);
+            Route::get('/trends', [EquipmentHistoryController::class, 'trends']);
+        });
     });
 });
 
