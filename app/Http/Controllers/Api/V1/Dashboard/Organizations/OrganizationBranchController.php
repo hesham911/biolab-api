@@ -35,7 +35,7 @@ class OrganizationBranchController extends Controller
 
     public function show(Branch $branch): JsonResponse
     {
-        $data = $branch->load(['media','phones','city','state','organization','customers','customers.phones']);
+        $data = $branch->load(['media','phones','city','state','organization','customers','customers.phones','customers.employee']);
 
         return $this->apiResponse(
             'success Data return',

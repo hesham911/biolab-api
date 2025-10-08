@@ -47,7 +47,7 @@ class OrganizationController extends Controller
             'media',
             'branches',
             'type',
-            'customers' => fn($q) => $q->where('type','owner')->with('phones'),
+            'customers' => fn($q) => $q->where('type','owner')->with(['phones','employee']),
 
         ]);
 
