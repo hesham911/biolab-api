@@ -33,4 +33,23 @@ class Employee extends Authenticatable
     {
         return $this->morphTo(); // Engineer | Customer | ...
     }
+
+    public function isCustomer(): bool   { return $this->employable_type === Customer::class; }
+    public function isEngineer(): bool   { return $this->employable_type === Engineer::class; }
+    public function isSeller(): bool     { return $this->employable_type === Seller::class; }
+    public function isStocker(): bool    { return $this->employable_type === Stocker::class; }
+    public function isExhibition(): bool { return $this->employable_type === Exhibition::class; }
+    public function isDelivery(): bool { return $this->employable_type === Delivery::class; }
+
+    public function defaultAbilities(): array
+    {
+        // أو اعتمد على عمود type لو عندك enum
+        if ($this->isCustomer())   return ['customer'];
+        if ($this->isEngineer())   return ['engineer'];
+        if ($this->isSeller())     return ['seller'];
+        if ($this->isStocker())    return ['stocker'];
+        if ($this->isExhibition()) return ['exhibition'];
+        if ($this->isDelivery())   return ['delivery'];
+        return ['user']; // fallback
+    }
 }

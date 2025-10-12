@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/engineers')->group(function () {
 
-    Route::middleware(['auth:sanctum'])->group(function () {
+    Route::middleware(['auth:sanctum','abilities:engineer'])->group(function () {
         Route::prefix('tickets')->group(function () {
             Route::get('/', [TicketsController::class, 'index']); // Assigned tickets
             Route::get('/{ticket}', [TicketsController::class, 'show']); // View assigned ticket

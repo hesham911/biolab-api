@@ -4,7 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\TicketsController;
 
 Route::prefix('v1/customers')->group(function () {
-    Route::middleware(['auth:sanctum'])->group(function () {
+    Route::middleware(['auth:sanctum','abilities:customer'])->group(function () {
         // Customer Tickets
         Route::prefix('tickets')->group(function () {
             Route::get('/', [TicketsController::class, 'index']); // Customer's own tickets

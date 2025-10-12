@@ -94,7 +94,7 @@ class AuthController extends Controller
         }
 
         $token = $employee->createToken($data['device'] ?? 'mobile-app', [$employee->type])->plainTextToken;
-
+        $abilities = $employee->defaultAbilities();
         return $this->apiResponse(
             'success',
             __('auth.login'),
@@ -102,6 +102,7 @@ class AuthController extends Controller
             [
                 'token'      => $token,
                 'token_type' => 'Bearer',
+                'abilities' => $abilities,
                 'employee'   => [
                     'id'       => $employee->id,
                     'name'     => $employee->name,
