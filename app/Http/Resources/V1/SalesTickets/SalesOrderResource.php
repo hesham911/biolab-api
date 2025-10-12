@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Resources\V1\SalesTickets;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class SalesOrderResource extends JsonResource
+{
+    /** @return array<string, mixed> */
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'code' => $this->code,
+            'source' => $this->source,
+            'status' => $this->status->value,
+            'priority' => $this->priority,
+            'notes' => $this->notes,
+            'timestamps' => [
+                'requested_at' => optional($this->requested_at)?->toDateTimeString(),
+                'exhibition_assigned_at' => optional($this->exhibition_assigned_at)?->toDateTimeString(),
+                'store_assigned_at' => optional($this->store_assigned_at)?->toDateTimeString(),
+                'delivery_assigned_at' => optional($this->delivery_assigned_at)?->toDateTimeString(),
+                'out_for_delivery_at' => optional($this->out_for_delivery_at)?->toDateTimeString(),
+                'delivered_at' => optional($this->delivered_at)?->toDateTimeString(),
+            ],
+            'customer' => $this->whenLoaded('customer', function () {
+                return [ 'id' => $this->customer->id, 'name' => $this->customer->name ?? null ];
+            }),
+            'branch' => $this->whenLoaded('branch', function () {
+                return [ 'id' => $this->branch->id, 'name' => $this->branch->name ?? null ];
+            }),
+            'seller' => $this->whenLoaded('seller', fn() => [ 'id' => $this->seller->id, 'name' => $this->seller->employee->name ?? null ]),
+            'exhibition' => $this->whenLoaded('exhibition', fn() => [ 'id' => $this->exhibition->id, 'name' => $this->exhibition->employee->name ?? null ]),
+            'stocker' => $this->whenLoaded('stocker', fn() => [ 'id' => $this->stocker->id, 'name' => $this->stocker->employee->name ?? null ]),
+            'delivery' => $this->whenLoaded('delivery', fn() => [ 'id' => $this->delivery->id, 'name' => $this->delivery->employee->name ?? null ]),
+            'items' => SalesOrderItemResource::collection($this->whenLoaded('items', $this->items)),
+            'events' => $this->whenLoaded('events', function () {
+                return $this->events->map(function ($e) {
+                    return [
+                        'from' => $e->from_status,
+                        'to' => $e->to_status,
+                        'actor_type' => $e->actor_type,
+                        'actor_id' => $e->actor_id,
+                        'note' => $e->note,
+                        'occurred_at' => optional($e->occurred_at)?->toDateTimeString(),
+                    ];
+                });
+            }),
+        ];
+    }
+}
+
+

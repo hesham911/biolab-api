@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\SalesTickets\Mobile\Seller\CreateOrderRequest;
+use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
+use App\Models\SalesOrder;
+use App\Services\V1\SalesTickets\SalesOrderWorkflowService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class SalesTicketsController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $tab = $request->string('tab')->toString();
+        $q = SalesOrder::query()->with(['items.product','items.productSerial'])
+            ->where('seller_id', $request->user()?->employable?->id);
+        if ($tab === 'out_for_delivery') $q->where('status','out_for_delivery');
+        elseif ($tab === 'delivered') $q->where('status','delivered');
+        else $q->whereIn('status',['new','to_exhibition','to_store','to_delivery']);
+        $orders = $q->latest()->paginate(15);
+        return $this->apiResponse('success', __('app.responses.index'), null, SalesOrderResource::collection($orders), 200);
+    }
+
+    public function show(SalesOrder $order): JsonResponse
+    {
+        $order->load(['items.product','items.productSerial']);
+        return $this->apiResponse('success', __('app.responses.show'), null, new SalesOrderResource($order), 200);
+    }
+
+    public function store(CreateOrderRequest $request, SalesOrderWorkflowService $service): JsonResponse
+    {
+        $data = $request->validated();
+        $data['seller_id'] = $request->user()?->employable?->id;
+        $order = $service->createFromSeller($data);
+        return $this->apiResponse('success', __('app.responses.create'), null, new SalesOrderResource($order), 201);
+    }
+}
+
+

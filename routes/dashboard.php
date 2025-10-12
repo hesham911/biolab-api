@@ -22,6 +22,8 @@ use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\Dashboard\Sliders\SliderController;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsController as DSalesTicketsController;
+use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsReportsController as DSalesTicketsReportsController;
 
 Route::prefix('v1/dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
@@ -94,6 +96,20 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{stocker}','update')->name('stockers.update');
             Route::post('status/{stocker}','updateStatus')->name('stockers.update');
             Route::post('/{stocker}/send-password','sendPassword')->name('stockers.send-password');
+        });
+
+        // Sales Tickets
+        Route::prefix('sales-tickets')->controller(DSalesTicketsController::class)->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('{order}', 'show');
+            Route::post('{order}/assign-delivery', 'assignDelivery');
+        });
+
+        Route::prefix('sales-tickets/reports')->controller(DSalesTicketsReportsController::class)->group(function () {
+            Route::get('status-summary', 'statusSummary');
+            Route::get('timeline', 'timeline');
+            Route::get('cycle-time', 'cycleTime');
         });
 
         //Start Branches routes

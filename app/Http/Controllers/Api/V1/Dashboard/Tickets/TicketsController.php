@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Customers\Tickets\CreateClientTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
+use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use App\Services\V1\TicketAssignmentService;
@@ -30,7 +31,7 @@ class TicketsController extends Controller
     /**
      * Display a listing of tickets.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse|AnonymousResourceCollection
     {
         $user = $request->user();
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
@@ -75,8 +76,13 @@ class TicketsController extends Controller
                 'clientRequestDetails'
             ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
-
-        return TicketResource::collection($tickets);
+        return $this->apiResponse(
+            'success Data return',
+            null,
+            null,
+            TicketResource::collection($tickets),
+            200
+        );
     }
 
 

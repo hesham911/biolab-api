@@ -17,6 +17,8 @@ use App\Policies\SliderPolicy;
 use App\Policies\TicketPolicy;
 use App\Policies\TicketVisitPolicy;
 use Illuminate\Support\ServiceProvider;
+use App\Models\SalesOrder;
+use App\Policies\SalesOrderPolicy;
 use Illuminate\Support\Facades\Gate;
 
 class AuthServiceProvider extends ServiceProvider
@@ -33,5 +35,6 @@ class AuthServiceProvider extends ServiceProvider
         Gate::policy(ReceivedByOption::class, ReceivedByOptionPolicy::class);
         Gate::policy(ProductSerial::class, ProductSerialPolicy::class);
         Gate::policy(Slider::class, SliderPolicy::class);
+        Gate::policy(SalesOrder::class, SalesOrderPolicy::class);
     }
 }
