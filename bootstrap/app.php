@@ -1,14 +1,11 @@
 <?php
 
 use App\Http\Middleware\EnsureCustomer;
-use App\Http\Middleware\EnsureDelivery;
 use App\Http\Middleware\EnsureEmployee;
 use App\Http\Middleware\EnsureEmployeeType;
-use App\Http\Middleware\EnsureEngineer;
-use App\Http\Middleware\EnsureExhibition;
 use App\Http\Middleware\EnsureOtpableUser;
-use App\Http\Middleware\EnsureSale;
-use App\Http\Middleware\EnsureStock;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -35,10 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'employee'      => EnsureEmployee::class,
-            'employee-type' => EnsureEmployeeType::class,
-            'customer'      => EnsureCustomer::class,
             'otpable'       => EnsureOtpableUser::class,
+            'abilities'      => CheckAbilities::class,       // يتطلب كل القدرات المذكورة
+            'ability'        => CheckForAnyAbility::class,   // يكفي أي قدرة
         ]);
     })
 

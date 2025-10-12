@@ -16,9 +16,7 @@ use Illuminate\Validation\ValidationException;
 class AuthController extends Controller
 {
     use ApiResponse;
-    /**
-     * POST /api/v1/auth/login
-     */
+
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -27,43 +25,45 @@ class AuthController extends Controller
             'device'   => ['nullable', 'string', 'max:100'],
         ]);
 
-        $login = trim($data['login']);
+        $login   = trim($data['login']);
         $isEmail = filter_var($login, FILTER_VALIDATE_EMAIL);
         $isPhone = preg_match('/^\+?[\d\s-]+$/', $login);
 
         /** @var Employee|null $employee */
-        $employee = null;
+        $employee  = null;
         $loginType = null;
 
         if ($isEmail) {
-            $employee = Employee::where('email', $login)->first();
+            $employee  = Employee::where('email', $login)->first();
             $loginType = 'email';
         } elseif ($isPhone) {
-            // Normalize phone number if needed
-            $phone = Phone::where('number', $login)
-                ->orWhere('e164', $login)
+            // ابحث بالـ Phone model (number/e164)
+            $normalized = preg_replace('/[\s-]+/', '', $login);
+            $phone = Phone::query()
+                ->where('number', $normalized)
+                ->orWhere('e164', $normalized)
                 ->first();
 
-            if ($phone) {
-                $phoneable = $phone->phoneable;
-                if ($phoneable) {
-                    $employee = Employee::where('employable_type', get_class($phoneable))
-                        ->where('employable_id', $phoneable->id)
-                        ->first();
-                }
+            if ($phone && $phone->phoneable) {
+                $employee = Employee::query()
+                    ->where('employable_type', get_class($phone->phoneable))
+                    ->where('employable_id', $phone->phoneable->id)
+                    ->first();
             }
+
             $loginType = 'phone';
         } else {
-            $employee = Employee::where('username', $login)->first();
+            $employee  = Employee::where('username', $login)->first();
             $loginType = 'username';
         }
 
-        if (!$employee) {
+        if (! $employee) {
             $messages = [
-                'email' => __('auth.email_not_found'),
-                'phone' => __('auth.phone_not_found'),
+                'email'    => __('auth.email_not_found'),
+                'phone'    => __('auth.phone_not_found'),
                 'username' => __('auth.username_not_found'),
             ];
+
             return $this->apiResponse(
                 'error',
                 __('auth.failed'),
@@ -73,7 +73,7 @@ class AuthController extends Controller
             );
         }
 
-        if (!$employee->is_active) {
+        if (! $employee->is_active) {
             return $this->apiResponse(
                 'error',
                 __('auth.failed'),
@@ -83,7 +83,7 @@ class AuthController extends Controller
             );
         }
 
-        if (!Hash::check($data['password'], $employee->password)) {
+        if (! Hash::check($data['password'], $employee->password)) {
             return $this->apiResponse(
                 'error',
                 __('auth.failed'),
@@ -93,22 +93,62 @@ class AuthController extends Controller
             );
         }
 
-        $token = $employee->createToken($data['device'] ?? 'mobile-app', [$employee->type])->plainTextToken;
-        $abilities = $employee->defaultAbilities();
+        // احسب الـ abilities الصحيحة
+        // 1) لو في method جاهزة على Employee استخدمها
+        if (method_exists($employee, 'defaultAbilities')) {
+            $abilities = (array) $employee->defaultAbilities();
+        } else {
+            // 2) fallback ذكي حسب type/employable_type
+            $empType = strtolower((string) $employee->type);
+            $abilities = in_array($empType, ['customer','engineer','seller','stocker','exhibition','dashboard'], true)
+                ? [$empType]
+                : (function () use ($employee) {
+                    $map = [
+                        \App\Models\Customer::class   => 'customer',
+                        \App\Models\Engineer::class   => 'engineer',
+                        \App\Models\Seller::class     => 'seller',
+                        \App\Models\Stocker::class    => 'stocker',
+                        \App\Models\Exhibition::class => 'exhibition',
+                    ];
+                    $ability = $map[$employee->employable_type] ?? 'dashboard';
+                    return [$ability];
+                })();
+        }
+
+        // إصدار التوكن بالقدرات الصحيحة (مهم!)
+        $tokenName = $data['device'] ?? 'mobile-app';
+        $token     = $employee->createToken($tokenName, $abilities)->plainTextToken;
+
+        // (اختياري) لو الـ employable نفسه له is_active شيّك عليه
+        if (property_exists($employee->employable ?? (object) [], 'is_active')) {
+            $isEmployableActive = (bool) data_get($employee->employable, 'is_active', true);
+            if (! $isEmployableActive) {
+                return $this->apiResponse(
+                    'error',
+                    __('auth.failed'),
+                    ['login' => [__('auth.account_inactive')]],
+                    null,
+                    422
+                );
+            }
+        }
+
         return $this->apiResponse(
             'success',
             __('auth.login'),
             null,
             [
-                'token'      => $token,
-                'token_type' => 'Bearer',
-                'abilities' => $abilities,
-                'employee'   => [
-                    'id'       => $employee->id,
-                    'name'     => $employee->name,
-                    'email'    => $employee->email,
-                    'username' => $employee->username,
-                    'type'     => $employee->type,
+                'token'       => $token,
+                'token_type'  => 'Bearer',
+                'abilities'   => $abilities,
+                'employee'    => [
+                    'id'         => $employee->id,
+                    'name'       => $employee->name,
+                    'email'      => $employee->email,
+                    'username'   => $employee->username,
+                    'type'       => $employee->type,
+                    'model_type' => class_basename($employee->employable_type),
+                    'model_id'   => $employee->employable_id,
                 ],
             ],
             200
