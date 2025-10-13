@@ -31,7 +31,7 @@ class Employee extends Authenticatable
 
     public function employable(): MorphTo
     {
-        return $this->morphTo(); // Engineer | Customer | ...
+        return $this->morphTo();
     }
 
     public function isCustomer(): bool   { return $this->employable_type === Customer::class; }

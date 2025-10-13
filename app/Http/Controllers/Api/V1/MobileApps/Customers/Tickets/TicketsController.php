@@ -27,11 +27,9 @@ class TicketsController extends Controller
         // Middleware is applied in routes
     }
 
-    /**
-     * Display a listing of tickets.
-     */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
+
         $user = $request->user();
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
 
@@ -59,14 +57,29 @@ class TicketsController extends Controller
             // Engineer can see only assigned tickets
             $engineer = $user->employee?->employable;
             if (!$engineer) {
-                return TicketResource::collection(collect());
+                return $this->apiResponse(
+                    statusMessage: 'success',
+                    message: 'Engineer No Found',
+                    errors: null,
+                    data: TicketResource::collection(collect()),
+                    status: 404
+                );
             }
             $tickets = $this->assignmentService->getTicketsForEngineer($engineer->id, $filters);
         } else {
+
             // Customer can see only their own tickets
-            $customer = $user->employee?->employable;
+            $customer = $user->employable;
+
             if (!$customer) {
-                return TicketResource::collection(collect());
+                return $this->apiResponse(
+                    statusMessage: 'success',
+                    message: 'Customer No Found',
+                    errors: null,
+                    data: TicketResource::collection(collect()),
+                    status: 404
+                );
+
             }
             $tickets = Ticket::with([
                 'productSerial.product',
@@ -76,17 +89,21 @@ class TicketsController extends Controller
             ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
 
-        return TicketResource::collection($tickets);
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'Get Tickets successfully',
+            errors: null,
+            data: TicketResource::collection($tickets),
+            status: 200
+        );
     }
 
-    /**
-     * Store a newly created client ticket.
-     */
     public function store(CreateClientTicketRequest $request): JsonResponse
     {
         $data = $request->validated();
         $user = $request->user();
-        $customer = $user->employee->employable;
+
+        $customer = $user->employable;
 
         // Create ticket
         $ticket = Ticket::create([
@@ -114,7 +131,7 @@ class TicketsController extends Controller
         }
 
         $ticket->load([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
             'clientRequestDetails'
         ]);
@@ -128,15 +145,12 @@ class TicketsController extends Controller
         );
     }
 
-    /**
-     * Display the specified ticket.
-     */
+
     public function show(Ticket $ticket): JsonResponse
     {
-        $this->authorize('view', $ticket);
 
         $ticket->load([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
             'assignedEngineer.employee.user',
             'assignedBranch',

@@ -2,23 +2,20 @@
 
 namespace App\Http\Requests\V1\MobileApps\Customers\Tickets;
 
+use App\Trait\ApiResponse;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CreateClientTicketRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+    use ApiResponse;
+
     public function authorize(): bool
     {
-        return $this->user()?->tokenCan('customer') ?? false;
+        return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
-     */
+
     public function rules(): array
     {
         return [
@@ -32,11 +29,12 @@ class CreateClientTicketRequest extends FormRequest
         ];
     }
 
-    /**
-     * Get custom messages for validator errors.
-     *
-     * @return array<string, string>
-     */
+
+    protected function failedValidation(Validator $validator)
+    {
+        return $this->validationApiResponse('validation fail', $validator->errors());
+    }
+
     public function messages(): array
     {
         return [
@@ -48,4 +46,12 @@ class CreateClientTicketRequest extends FormRequest
             'attachments.*.max' => 'Each attachment must not exceed 10MB.',
         ];
     }
+//    public function messages(): array
+//    {
+//        return trans('branches.validation');
+//    }
+//    public function attributes(): array
+//    {
+//        return trans('branches.attributes');
+//    }
 }
