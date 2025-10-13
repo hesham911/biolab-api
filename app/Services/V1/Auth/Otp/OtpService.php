@@ -244,7 +244,11 @@ class OtpService
                   ->on('ph.phoneable_id', '=', 'employees.employable_id');
             })
             ->whereNull('ph.deleted_at')
-            ->where(fn($q) => $q->where('ph.e164', $norm)->orWhere('ph.number', $norm))
+            ->where(fn($q) => $q
+                ->where('ph.e164', $norm)
+                ->orWhere('ph.number', $norm)
+                ->orWhere('ph.number', $raw)
+            )
             ->select('employees.*', 'ph.is_primary')
             ->orderByDesc('ph.is_primary')
             ->orderBy('ph.id')
