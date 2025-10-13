@@ -23,7 +23,12 @@ class OtpCodeNotification extends Notification
 
     public function toMail($notifiable): MailMessage
     {
-        $title = $this->purpose === 'reset' ? __('Reset Password Code') : __('One-Time Code');
+        $title = match($this->purpose) {
+            'forgot_password' => __('Reset Password Code'),
+            'change_password' => __('Change Password Code'),
+            default => __('One-Time Code'),
+        };
+
         return (new MailMessage)
             ->subject($title)
             ->line(__('Your one-time code is: :code', ['code' => $this->code]))

@@ -3,16 +3,23 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Otp extends Model
 {
     protected $fillable = [
-        'otpable_type','otpable_id',
-        'channel','destination','purpose','code_hash',
-        'session_token','attempts','resend_count',
-        'expires_at','verified_at','used_at',
-        'ip','user_agent',
+        'employee_id',
+        'channel',
+        'destination',
+        'destination_normalized',
+        'purpose',
+        'code_hash',
+        'session_token',
+        'attempts',
+        'resend_count',
+        'expires_at',
+        'ip',
+        'user_agent',
     ];
 
     protected $casts = [
@@ -21,8 +28,8 @@ class Otp extends Model
         'used_at'     => 'datetime',
     ];
 
-    public function otpable(): MorphTo
+    public function employee(): BelongsTo
     {
-        return $this->morphTo();
+        return $this->belongsTo(Employee::class);
     }
 }

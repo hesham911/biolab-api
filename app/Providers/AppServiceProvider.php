@@ -36,6 +36,18 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        $this->configureOtpRateLimiting();
+    }
 
+    /**
+     * Configure the OTP rate limiter.
+     */
+    protected function configureOtpRateLimiting(): void
+    {
+        \Illuminate\Support\Facades\RateLimiter::for('otp', function (\Illuminate\Http\Request $request) {
+            $destination = strtolower(trim((string)($request->input('email') ?? $request->input('phone') ?? '')));
+            $key = $request->ip() . '|' . $request->input('channel') . '|' . $destination;
+            return \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($key);
+        });
     }
 }

@@ -52,4 +52,41 @@ class Employee extends Authenticatable
         if ($this->isDelivery())   return ['delivery'];
         return ['user']; // fallback
     }
+
+    public function loginEmail(): ?string
+    {
+        return $this->email ? mb_strtolower(trim($this->email)) : null;
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $employee) {
+            if (!$employee->type && $employee->employable_type) {
+                $employee->type = match ($employee->employable_type) {
+                    Customer::class   => 'customer',
+                    Engineer::class   => 'engineer',
+                    Seller::class     => 'seller',
+                    Stocker::class    => 'stocker',
+                    Delivery::class   => 'delivery',
+                    Exhibition::class => 'exhibition',
+                    default => 'employee',
+                };
+            }
+        });
+
+
+        static::updating(function (self $employee) {
+            if ($employee->isDirty('employable_type')) {
+                $employee->type = match ($employee->employable_type) {
+                    Customer::class   => 'customer',
+                    Engineer::class   => 'engineer',
+                    Seller::class     => 'seller',
+                    Stocker::class    => 'stocker',
+                    Delivery::class   => 'delivery',
+                    Exhibition::class => 'exhibition',
+                    default => 'employee',
+                };
+            }
+        });
+    }
 }

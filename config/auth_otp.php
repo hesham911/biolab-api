@@ -23,29 +23,9 @@ return [
     */
     'whatsapp' => [
         // مزود خدمة WhatsApp (sendsnefru أو facebook)
-        'provider' => env('WHATSAPP_PROVIDER', 'sendsnefru'),
-
-        // إعدادات Facebook WhatsApp Business API
-        'token' => env('WHATSAPP_TOKEN'),
-        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID'),
+        'provider' => env('OTP_WA_PROVIDER', 'sendsnefru'),
 
         // المنطقة الافتراضية لأرقام الهاتف
-        'default_region' => env('PHONE_REGION', 'EG'),
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | User Types Configuration
-    |--------------------------------------------------------------------------
-    | خريطة تربط بين الاسم المختصر للمستخدم وكلاس الموديل الخاص به
-    */
-    'user_types' => [
-        'customer' => \App\Models\Customer::class,
-        'engineer' => \App\Models\Engineer::class,
-        'seller' => \App\Models\Seller::class,
-        'stocker' => \App\Models\Stocker::class,
-        'delivery' => \App\Models\Delivery::class,
-        'exhibition' => \App\Models\Exhibition::class,
-        'employee' => \App\Models\Employee::class,
+        'default_region' => env('OTP_WA_DEFAULT_REGION', 'EG'),
     ],
 ];

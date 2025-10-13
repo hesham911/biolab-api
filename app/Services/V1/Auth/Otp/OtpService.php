@@ -2,6 +2,7 @@
 
 namespace App\Services\V1\Auth\Otp;
 
+use App\Models\Employee;
 use App\Models\Otp;
 use App\Notifications\V1\Auth\OtpCodeNotification;
 use App\Services\V1\Phone\PhoneNormalizer;
@@ -20,32 +21,27 @@ class OtpService
     protected function maxAttempts(): int { return (int) config('auth_otp.max_attempts', 5); }
     protected function cooldown(): int { return (int) config('auth_otp.resend_cooldown_seconds', 60); }
 
-    /**
-     * اطلب إرسال OTP
-     * params:
-     * - channel: email|whatsapp
-     * - purpose: reset|update|...
-     * - user_type?: alias الموجود في config(auth_otp.user_types) (ضروري في guest/reset)
-     * - email?   (لو channel=email)
-     * - phone?   (لو channel=whatsapp)
-     * - user?    (Model|Authenticatable) في حالة authenticated
-     */
+
     public function request(array $params): string
     {
-        $channel  = $params['channel'] ?? null; // email|whatsapp
-        $purpose  = $params['purpose'] ?? 'reset';
+        $channel  = $params['channel'] ?? null;
+        $purpose  = $params['purpose'] ?? 'forgot_password';
         $ttl      = $this->ttl();
 
         if (!in_array($channel, ['email','whatsapp'], true)) {
             throw ValidationException::withMessages(['channel' => [__('Invalid channel.')]]);
         }
 
-        // 1) Resolve المستلم (otpable + destination)
-        [$otpable, $destination] = $this->resolveOtpRecipient($params);
+        if (!in_array($purpose, ['forgot_password','change_password'], true)) {
+            throw ValidationException::withMessages(['purpose' => [__('Invalid purpose.')]]);
+        }
 
-        // 2) Throttle بسيط على نفس destination + purpose
+        // 1) Resolve employee + destination (raw + normalized)
+        [$employee, $destRaw, $destNorm] = $this->resolveEmployeeAndDestination($params);
+
+        // 2) Enforce cooldown on destination_normalized + purpose
         $last = Otp::query()
-            ->where('destination', $destination)
+            ->where('destination_normalized', $destNorm)
             ->where('purpose', $purpose)
             ->whereNull('used_at')
             ->latest('id')->first();
@@ -56,70 +52,70 @@ class OtpService
             ]);
         }
 
-        // 3) توليد وتخزين
+        // 3) Generate code and session token
         $code = (string) random_int(100000, 999999);
         $sessionToken = Str::random(64);
 
         Otp::create([
-            'otpable_type' => $otpable?->getMorphClass(),
-            'otpable_id'   => $otpable?->getKey(),
-            'channel'      => $channel,
-            'destination'  => $destination,
-            'purpose'      => $purpose,
-            'code_hash'    => Hash::make($code),
-            'expires_at'   => now()->addMinutes($ttl),
-            'session_token' => $sessionToken,
-            'ip'           => request()->ip(),
-            'user_agent'   => (string) request()->userAgent(),
+            'employee_id'            => $employee?->id,
+            'channel'                => $channel,
+            'destination'            => $destRaw,
+            'destination_normalized' => $destNorm,
+            'purpose'                => $purpose,
+            'code_hash'              => Hash::make($code),
+            'expires_at'             => now()->addMinutes($ttl),
+            'session_token'          => $sessionToken,
+            'ip'                     => request()->ip(),
+            'user_agent'             => (string) request()->userAgent(),
         ]);
 
-        // 4) إرسال
-        if ($channel === 'email') {
-            if ($otpable && method_exists($otpable, 'notify')) {
-                $otpable->notify(new OtpCodeNotification($code, $purpose, $ttl));
+        // 4) Send only if employee exists (no account existence disclosure)
+        if ($employee) {
+            if ($channel === 'email') {
+                $employee->notify(new OtpCodeNotification($code, $purpose, $ttl));
             } else {
-                \Illuminate\Support\Facades\Notification::route('mail', $destination)
-                    ->notify(new OtpCodeNotification($code, $purpose, $ttl));
+                $msg = $this->getOtpMessage($code, $purpose, $ttl);
+                $this->wa->sendPlain($destNorm, $msg);
             }
-        } else {
-            $msg = $this->getOtpMessage($code, $purpose, $ttl);
-            $this->wa->sendPlain($destination, $msg);
         }
 
         return $sessionToken;
     }
 
     /**
-     * تحقق من الكود → يرجّع session_token
-     * params: channel, purpose, user_type? , email?/phone?, user?
+     * Verify OTP code and rotate session token
      */
     public function verify(array $params): string
     {
         $channel = $params['channel'] ?? null;
-        $purpose = $params['purpose'] ?? 'reset';
+        $purpose = $params['purpose'] ?? 'forgot_password';
         $code    = (string)($params['code'] ?? '');
+        $sessionToken = $params['session_token'] ?? null;
 
         if (!in_array($channel, ['email','whatsapp'], true)) {
             throw ValidationException::withMessages(['channel' => [__('Invalid channel.')]]);
         }
 
-        [, $destination] = $this->resolveOtpRecipient($params);
-
-        $sessionToken = $params['session_token'] ?? null;
-        
-        /** @var Otp|null $otp */
-        $otpQuery = Otp::query()
-            ->where('destination', $destination)
-            ->where('purpose', $purpose)
-            ->whereNull('used_at');
-            
-        if ($sessionToken) {
-            $otpQuery->where('session_token', $sessionToken);
+        if (!in_array($purpose, ['forgot_password','change_password'], true)) {
+            throw ValidationException::withMessages(['purpose' => [__('Invalid purpose.')]]);
         }
-        
-        $otp = $otpQuery->orderByDesc('id')->first();
 
-        if (!$otp || $otp->expires_at->lt(now())) {
+        if (!$sessionToken) {
+            throw ValidationException::withMessages(['session_token' => [__('Session token is required.')]]);
+        }
+
+        /** @var Otp|null $otp */
+        $otp = Otp::query()
+            ->where('session_token', $sessionToken)
+            ->where('purpose', $purpose)
+            ->whereNull('used_at')
+            ->first();
+
+        if (!$otp) {
+            throw ValidationException::withMessages(['code' => [__('Code expired or invalid.')]]);
+        }
+
+        if ($otp->expires_at->lt(now())) {
             throw ValidationException::withMessages(['code' => [__('Code expired or invalid.')]]);
         }
 
@@ -133,6 +129,7 @@ class OtpService
             throw ValidationException::withMessages(['code' => [__('Invalid code.')]]);
         }
 
+        // On success: mark as verified and rotate session_token
         $otp->verified_at   = now();
         $otp->session_token = Str::random(64);
         $otp->save();
@@ -141,10 +138,9 @@ class OtpService
     }
 
     /**
-     * استهلاك التوكن لتغيير كلمة السر (يعيد الـ otpable)
-     * كل الموديلات المستهدفة لازم يبقى عندها عمود password (Authenticatable)
+     * Change password using verified OTP token
      */
-    public function changePasswordWithToken(string $sessionToken, string $newPassword): Model|Authenticatable
+    public function changePasswordWithToken(string $sessionToken, string $newPassword): Employee
     {
         /** @var Otp|null $otp */
         $otp = Otp::query()
@@ -156,138 +152,125 @@ class OtpService
             throw ValidationException::withMessages(['token' => [__('OTP session invalid or expired.')]]);
         }
 
-        // حدّد الموديل المستهدف
-        $otpable = $otp->otpable ?? $this->findByDestination($otp->channel, $otp->destination, null);
-
-        if (!$otpable) {
-            throw ValidationException::withMessages(['token' => [__('User not found.')]]);
+        if (!$otp->employee_id) {
+            throw ValidationException::withMessages(['token' => [__('Employee not found.')]]);
         }
 
-        // عيّن الباسورد (Laravel 10+ cast hashed لو مُعرف في $casts)
-        $otpable->password = $newPassword;
-        $otpable->save();
+        $employee = Employee::find($otp->employee_id);
+
+        if (!$employee) {
+            throw ValidationException::withMessages(['token' => [__('Employee not found.')]]);
+        }
+
+        // Update password (Laravel hashed cast will handle hashing)
+        $employee->password = $newPassword;
+        $employee->save();
 
         $otp->used_at = now();
         $otp->save();
 
-        // (اختياري) امسح كل التوكنات الحالية للمستخدم
-        if (method_exists($otpable, 'tokens')) {
-            $otpable->tokens()->delete();
+        // Revoke all existing tokens for security
+        if (method_exists($employee, 'tokens')) {
+            $employee->tokens()->delete();
         }
 
-        return $otpable;
+        return $employee;
     }
 
     /*** --------- Resolvers --------- ***/
 
     /**
-     * حدد المستلم (otpable + destination) حسب channel و user_type
-     * - guest reset: يفضل تمرير user_type علشان نتجنب تضارب الإيميل بين موديلات متعددة
-     * - authenticated: هنستخدم $params['user'] مباشرة
+     * Resolve Employee and destination (raw + normalized) without user_type
+     * Returns: [Employee|null, destRaw, destNormalized]
      */
-    protected function resolveOtpRecipient(array $params): array
+    protected function resolveEmployeeAndDestination(array $params): array
     {
-        $channel  = $params['channel'];
-        $purpose  = $params['purpose'] ?? 'reset';
-        $user     = $params['user'] ?? null; // Authenticatable|Model|null
-        $userType = $params['user_type'] ?? null; // alias في config
+        $channel = $params['channel'] ?? null;
+        $user    = $params['user'] ?? null; // Authenticated Employee or null
 
-        // لو Authenticated: استخدم نفس المستخدم
-        if ($user) {
-            if ($channel === 'email') {
-                $email = $user->email ?? null;
-                if (!$email) throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
-                return [$user, $email];
-            }
-            // whatsapp
-            $phone = $params['phone'] ?? null;
-            if (!$phone && method_exists($user, 'phones')) {
-                $primary = $user->phones()->primary()->first();
-                $phone = $primary?->e164 ?: $primary?->number;
-            }
-            if (!$phone) {
-                throw ValidationException::withMessages(['phone' => [__('Phone is required for WhatsApp.')]]);
-            }
-            $region = config('auth_otp.whatsapp.default_region', 'EG');
-            $e164   = PhoneNormalizer::toE164($phone, $region) ?? $phone;
-            return [$user, $e164];
-        }
-
-        // Guest (reset/…): لازم user_type لتحديد الموديل المستهدف
-        $modelClass = $this->resolveUserClass($userType);
         if ($channel === 'email') {
-            $email = $params['email'] ?? null;
-            if (!$email) throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
-            $user = $this->findByEmail($email, $modelClass, $userType);
-            if (!$user && $purpose === 'reset') {
-                throw ValidationException::withMessages(['email' => [__('No account with this email.')]]);
+            // For authenticated users
+            if ($user instanceof Employee) {
+                $raw = trim((string)($user->email ?? ''));
+                $norm = mb_strtolower($raw);
+                if (!$norm) {
+                    throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
+                }
+                return [$user, $raw, $norm];
             }
-            return [$user, $email];
+
+            // For guest users
+            $raw = trim((string)($params['email'] ?? ''));
+            if ($raw === '') {
+                throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
+            }
+            $norm = mb_strtolower($raw);
+            $employee = Employee::whereRaw('LOWER(email) = ?', [$norm])->first();
+            return [$employee, $raw, $norm];
         }
 
-        // whatsapp
-        $phone = $params['phone'] ?? null;
-        if (!$phone) throw ValidationException::withMessages(['phone' => [__('Phone is required for WhatsApp.')]]);
+        // WhatsApp flow
         $region = config('auth_otp.whatsapp.default_region', 'EG');
-        $e164   = PhoneNormalizer::toE164($phone, $region) ?? $phone;
-        $user   = $this->findByPhone($e164, $modelClass);
-        if (!$user && $purpose === 'reset') {
-            throw ValidationException::withMessages(['phone' => [__('No account with this phone.')]]);
+
+        // For authenticated users
+        if ($user instanceof Employee) {
+            if (!$user->employable) {
+                throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
+            }
+
+            $phone = $user->employable->phones()->primary()->first() 
+                  ?? $user->employable->phones()->first();
+
+            if (!$phone) {
+                throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
+            }
+
+            $raw = $phone->e164 ?? $phone->number;
+            $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
+            return [$user, $raw, $norm];
         }
-        return [$user, $e164];
-    }
 
-    protected function resolveUserClass(?string $alias): ?string
-    {
-        if (!$alias) return null;
-        $map = config('auth_otp.user_types', []);
-        $cls = $map[$alias] ?? null;
-        if (!$cls) {
-            throw ValidationException::withMessages(['user_type' => [__('Unsupported user type.')]]);
+        // For guest users - resolve via phone join
+        $raw = trim((string)($params['phone'] ?? ''));
+        if ($raw === '') {
+            throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
         }
-        return $cls;
-    }
 
-    protected function findByEmail(string $email, ?string $modelClass, ?string $userType = null): ?Model
-    {
-        if (!$modelClass) return null;
-        /** @var \Illuminate\Database\Eloquent\Builder $q */
-        $q = $modelClass::query();
-        
-        // If we're looking for an Employee, filter by type if userType is provided
-        if ($modelClass === \App\Models\Employee::class && $userType) {
-            return $q->where('email', $email)
-                    ->where('type', $userType)
-                    ->whereNull('deleted_at')
-                    ->first();
+        $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
+
+        $matches = Employee::query()
+            ->join('phones as ph', function ($j) {
+                $j->on('ph.phoneable_type', '=', 'employees.employable_type')
+                  ->on('ph.phoneable_id', '=', 'employees.employable_id');
+            })
+            ->whereNull('ph.deleted_at')
+            ->where(fn($q) => $q->where('ph.e164', $norm)->orWhere('ph.number', $norm))
+            ->select('employees.*', 'ph.is_primary')
+            ->orderByDesc('ph.is_primary')
+            ->orderBy('ph.id')
+            ->get();
+
+        if ($matches->isEmpty()) {
+            // No account exists - do not disclose
+            return [null, $raw, $norm];
         }
-        
-        return $q->where('email', $email)->whereNull('deleted_at')->first();
-    }
 
-    protected function findByPhone(string $e164OrNumber, ?string $modelClass): ?Model
-    {
-        if (!$modelClass) return null;
-        /** @var \Illuminate\Database\Eloquent\Builder $q */
-        $q = $modelClass::query();
-        // بافتراض الموديلات بتستخدم Trait HasPhones وعلاقة morphMany phones()
-        return $q->whereHas('phones', function ($w) use ($e164OrNumber) {
-            $w->where('e164', $e164OrNumber)->orWhere('number', $e164OrNumber);
-        })->whereNull('deleted_at')->first();
-    }
+        // Handle duplicate phone numbers safely
+        $primaryCount = $matches->where('is_primary', true)->count();
+        if ($matches->count() > 1 && $primaryCount !== 1) {
+            throw ValidationException::withMessages([
+                'phone' => [__('Unable to proceed with this phone. Please use email to recover your account.')],
+            ]);
+        }
 
-    protected function findByDestination(string $channel, string $dest, ?string $modelClass): ?Model
-    {
-        return $channel === 'email'
-            ? $this->findByEmail($dest, $modelClass)
-            : $this->findByPhone($dest, $modelClass);
+        $employee = $matches->where('is_primary', true)->first() ?? $matches->first();
+        return [$employee, $raw, $norm];
     }
 
     protected function getOtpMessage(string $code, string $purpose, int $ttl): string
     {
         $messages = [
-            'forget_password' => __('Your password reset code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
-            'reset_password' => __('Your password reset verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
+            'forgot_password' => __('Your password reset code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
             'change_password' => __('Your password change verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl])
         ];
 

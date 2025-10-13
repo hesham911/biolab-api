@@ -19,12 +19,11 @@ class OtpController extends Controller
     {
         $data = $request->validate([
             'channel'   => ['required', Rule::in(['email','whatsapp'])],
-            'user_type' => ['required', Rule::in(array_keys(config('auth_otp.user_types')))],
-            'email'     => ['nullable','email:rfc,dns','max:255'],
-            'phone'     => ['nullable','string','max:32'],
-            'purpose'   => ['nullable', Rule::in(['reset','login','update'])],
+            'purpose'   => ['nullable', Rule::in(['forgot_password','change_password'])],
+            'email'     => ['nullable','email:rfc,dns','max:255','required_without:phone'],
+            'phone'     => ['nullable','string','max:32','required_without:email'],
         ]);
-        $data['purpose'] = $data['purpose'] ?? 'reset';
+        $data['purpose'] = $data['purpose'] ?? 'forgot_password';
 
         $sessionToken = $this->otp->request($data);
         return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sessionToken], 200);
@@ -33,15 +32,12 @@ class OtpController extends Controller
     public function verifyGuest(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'channel'   => ['required', Rule::in(['email','whatsapp'])],
-            'user_type' => ['required', Rule::in(array_keys(config('auth_otp.user_types')))],
-            'email'     => ['nullable','email:rfc,dns','max:255'],
-            'phone'     => ['nullable','string','max:32'],
-            'code'      => ['required','string','size:6'],
-            'purpose'   => ['nullable', Rule::in(['reset','login','update'])],
+            'channel'       => ['required', Rule::in(['email','whatsapp'])],
+            'purpose'       => ['nullable', Rule::in(['forgot_password','change_password'])],
+            'code'          => ['required','string','size:6'],
             'session_token' => ['required','string','size:64'],
         ]);
-        $data['purpose'] = $data['purpose'] ?? 'reset';
+        $data['purpose'] = $data['purpose'] ?? 'forgot_password';
 
         $token = $this->otp->verify($data);
         return $this->apiResponse('success', __('OTP verified.'), null, ['otp_token' => $token], 200);
@@ -54,10 +50,9 @@ class OtpController extends Controller
             'password'  => ['required','string','min:6','confirmed'],
         ]);
 
-        $otpable = $this->otp->changePasswordWithToken($data['otp_token'], $data['password']);
+        $employee = $this->otp->changePasswordWithToken($data['otp_token'], $data['password']);
         return $this->apiResponse('success', __('Password reset.'), null, [
-            'user_id' => $otpable->getKey(),
-            'type'    => $otpable->getMorphClass(),
+            'employee_id' => $employee->id,
         ], 200);
     }
 
@@ -65,9 +60,9 @@ class OtpController extends Controller
     {
         $data = $request->validate([
             'channel' => ['required', Rule::in(['email','whatsapp'])],
-            'purpose' => ['nullable', Rule::in(['update','login','reset'])],
+            'purpose' => ['nullable', Rule::in(['forgot_password','change_password'])],
         ]);
-        $data['purpose'] = $data['purpose'] ?? 'update';
+        $data['purpose'] = $data['purpose'] ?? 'change_password';
 
         $sessionToken = $this->otp->request([
             'channel' => $data['channel'],
@@ -81,17 +76,17 @@ class OtpController extends Controller
     public function verifyAuth(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'channel' => ['required', Rule::in(['email','whatsapp'])],
-            'code'    => ['required','string','size:6'],
-            'purpose' => ['nullable', Rule::in(['update','login','reset'])],
+            'channel'       => ['required', Rule::in(['email','whatsapp'])],
+            'purpose'       => ['nullable', Rule::in(['forgot_password','change_password'])],
+            'code'          => ['required','string','size:6'],
             'session_token' => ['required','string','size:64'],
         ]);
-        $data['purpose'] = $data['purpose'] ?? 'update';
+        $data['purpose'] = $data['purpose'] ?? 'change_password';
 
         $token = $this->otp->verify([
-            'channel' => $data['channel'],
-            'purpose' => $data['purpose'],
-            'user'    => $request->user(),
+            'channel'       => $data['channel'],
+            'purpose'       => $data['purpose'],
+            'code'          => $data['code'],
             'session_token' => $data['session_token'],
         ]);
 

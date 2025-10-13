@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Employee;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,15 +11,15 @@ class EnsureOtpableUser
 {
     public function handle(Request $request, Closure $next)
     {
-        $user = $request->user(); // sanctum
-        if (!$user) abort(401);
-
-        $allowed = array_values(config('otp.user_types', []));
-        foreach ($allowed as $class) {
-            if ($user instanceof $class) {
-                return $next($request);
-            }
+        $user = $request->user();
+        if (!$user) {
+            abort(401, 'Unauthenticated');
         }
-        abort(403, 'Forbidden');
+
+        if (!($user instanceof Employee)) {
+            abort(403, 'Forbidden: Only employees can use OTP');
+        }
+
+        return $next($request);
     }
 }
