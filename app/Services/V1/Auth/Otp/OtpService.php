@@ -295,15 +295,23 @@ class OtpService
         }
 
         $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
-        Log::info('OTP.resolve.wa.guest.input', ['raw' => $raw, 'norm' => $norm]);
+        // حاول اشتقاق الشكل المحلي للرقم (مثال مصر EG: +20XXXXXXXXXX -> 0XXXXXXXXXX)
+        $local = null;
+        if ($region === 'EG' && str_starts_with($norm, '+20')) {
+            $local = '0' . substr($norm, 3);
+        }
+        Log::info('OTP.resolve.wa.guest.input', ['raw' => $raw, 'norm' => $norm, 'local' => $local]);
 
         // Search from phones side first, then resolve to employee via phoneable->employee
         $phones = Phone::query()
             ->whereNull('deleted_at')
-            ->where(function ($q) use ($norm, $raw) {
+            ->where(function ($q) use ($norm, $raw, $local) {
                 $q->where('e164', $norm)
                   ->orWhere('number', $norm)
                   ->orWhere('number', $raw);
+                if ($local) {
+                    $q->orWhere('number', $local);
+                }
             })
             ->orderByDesc('is_primary')
             ->orderBy('id')
