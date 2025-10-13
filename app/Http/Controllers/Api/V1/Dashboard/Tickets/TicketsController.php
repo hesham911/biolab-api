@@ -34,10 +34,12 @@ class TicketsController extends Controller
     public function index(Request $request): JsonResponse|AnonymousResourceCollection
     {
         $user = $request->user();
+
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
 
         // Apply authorization filters based on user role
-        if ($user->type && $user->type == 'supper-admin') {
+        if ($user->type == 'super-admin') {
+
             // Super admin can see all tickets
             $tickets = Ticket::with([
                 'customer.employee',
