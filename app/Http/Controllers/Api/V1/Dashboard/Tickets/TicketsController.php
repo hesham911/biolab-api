@@ -23,9 +23,9 @@ class TicketsController extends Controller
     use ApiResponse, AuthorizesRequests;
 
     public function __construct(
-        private TicketAssignmentService $assignmentService
+        private readonly TicketAssignmentService $assignmentService
     ) {
-        // Middleware is applied in routes
+
     }
 
     /**
@@ -37,44 +37,24 @@ class TicketsController extends Controller
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
 
         // Apply authorization filters based on user role
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
+        if ($user->type && $user->type == 'supper-admin') {
             // Super admin can see all tickets
             $tickets = Ticket::with([
-                'customer.employee.user',
+                'customer.employee',
                 'productSerial.product',
-                'assignedEngineer.employee.user',
+                'assignedEngineer.employee',
                 'assignedBranch',
                 'clientRequestDetails'
             ])->filter($filters)->paginate($filters['per_page'] ?? 15);
-        } elseif ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
-            // Branch admin can see tickets for their branches
+        } else {
             $branchIds = $user->branches()->pluck('branch_id');
             $tickets = Ticket::with([
-                'customer.employee.user',
+                'customer.employee',
                 'productSerial.product',
-                'assignedEngineer.employee.user',
+                'assignedEngineer.employee.',
                 'assignedBranch',
                 'clientRequestDetails'
             ])->whereIn('assigned_branch_id', $branchIds)->filter($filters)->paginate($filters['per_page'] ?? 15);
-        } elseif ($user->hasRole('engineer')) {
-            // Engineer can see only assigned tickets
-            $engineer = $user->employee?->employable;
-            if (!$engineer) {
-                return TicketResource::collection(collect());
-            }
-            $tickets = $this->assignmentService->getTicketsForEngineer($engineer->id, $filters);
-        } else {
-            // Customer can see only their own tickets
-            $customer = $user->employee?->employable;
-            if (!$customer) {
-                return TicketResource::collection(collect());
-            }
-            $tickets = Ticket::with([
-                'productSerial.product',
-                'assignedEngineer.employee.user',
-                'assignedBranch',
-                'clientRequestDetails'
-            ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
         return $this->apiResponse(
             'success Data return',
@@ -94,9 +74,9 @@ class TicketsController extends Controller
         $this->authorize('view', $ticket);
 
         $ticket->load([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
-            'assignedEngineer.employee.user',
+            'assignedEngineer.employee',
             'assignedBranch',
             'clientRequestDetails',
             'visits.reportForm',
