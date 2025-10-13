@@ -29,65 +29,27 @@ class TicketsController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-
         $user = $request->user();
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
+        $customer = $user->employable;
 
-        // Apply authorization filters based on user role
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
-            // Super admin can see all tickets
-            $tickets = Ticket::with([
-                'customer.employee.user',
-                'productSerial.product',
-                'assignedEngineer.employee.user',
-                'assignedBranch',
-                'clientRequestDetails'
-            ])->filter($filters)->paginate($filters['per_page'] ?? 15);
-        } elseif ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
-            // Branch admin can see tickets for their branches
-            $branchIds = $user->branches()->pluck('branch_id');
-            $tickets = Ticket::with([
-                'customer.employee.user',
-                'productSerial.product',
-                'assignedEngineer.employee.user',
-                'assignedBranch',
-                'clientRequestDetails'
-            ])->whereIn('assigned_branch_id', $branchIds)->filter($filters)->paginate($filters['per_page'] ?? 15);
-        } elseif ($user->hasRole('engineer')) {
-            // Engineer can see only assigned tickets
-            $engineer = $user->employee?->employable;
-            if (!$engineer) {
-                return $this->apiResponse(
-                    statusMessage: 'success',
-                    message: 'Engineer No Found',
-                    errors: null,
-                    data: TicketResource::collection(collect()),
-                    status: 404
-                );
-            }
-            $tickets = $this->assignmentService->getTicketsForEngineer($engineer->id, $filters);
-        } else {
+        if (!$customer) {
+            return $this->apiResponse(
+                statusMessage: 'failed',
+                message: 'Customer No Found',
+                errors: null,
+                data: TicketResource::collection(collect()),
+                status: 404
+            );
 
-            // Customer can see only their own tickets
-            $customer = $user->employable;
-
-            if (!$customer) {
-                return $this->apiResponse(
-                    statusMessage: 'success',
-                    message: 'Customer No Found',
-                    errors: null,
-                    data: TicketResource::collection(collect()),
-                    status: 404
-                );
-
-            }
-            $tickets = Ticket::with([
-                'productSerial.product',
-                'assignedEngineer.employee.user',
-                'assignedBranch',
-                'clientRequestDetails'
-            ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
+        $tickets = Ticket::with([
+            'productSerial.product',
+            'assignedEngineer.employee',
+            'assignedBranch',
+            'clientRequestDetails'
+        ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
+
 
         return $this->apiResponse(
             statusMessage: 'success',

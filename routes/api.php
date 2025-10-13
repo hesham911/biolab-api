@@ -10,6 +10,6 @@ require __DIR__.'/customer.php';
 require __DIR__.'/engineer.php';
 
 // Mobile Apps Routes
-Route::prefix('v1/mobile/sliders')->group(function () {
+Route::prefix('v1/sliders')->group(function () {
     Route::get('/', [SlidersController::class, 'index']);
 });
