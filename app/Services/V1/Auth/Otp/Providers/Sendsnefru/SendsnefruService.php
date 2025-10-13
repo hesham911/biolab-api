@@ -41,14 +41,24 @@ class SendsnefruService
 
             Log::error('Failed to send Sendsnefru message', [
                 'to' => $to,
-                'error' => $response->json()
+                'error' => $response->json(),
+                'status' => $response->status(),
+                'body' => $response->body(),
+                'headers' => $response->headers()
             ]);
             return false;
 
         } catch (\Exception $e) {
             Log::error('Error sending Sendsnefru message', [
                 'to' => $to,
-                'error' => $e->getMessage()
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+                'config' => [
+                    'app_key' => config('services.sendsnefru.app_key'),
+                    'sandbox' => config('services.sendsnefru.sandbox'),
+                    'provider' => config('auth_otp.whatsapp.provider'),
+                    'region' => config('auth_otp.whatsapp.default_region')
+                ]
             ]);
             return false;
         }
