@@ -4,6 +4,7 @@ namespace App\Services\V1\Auth\Otp;
 
 use App\Models\Employee;
 use App\Models\Otp;
+use App\Models\Phone;
 use App\Notifications\V1\Auth\OtpCodeNotification;
 use App\Services\V1\Phone\PhoneNormalizer;
 use App\Services\V1\Auth\Otp\WhatsappSender;
@@ -238,36 +239,56 @@ class OtpService
 
         $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
 
-        $matches = Employee::query()
-            ->join('phones as ph', function ($j) {
-                $j->on('ph.phoneable_type', '=', 'employees.employable_type')
-                  ->on('ph.phoneable_id', '=', 'employees.employable_id');
+        // Search from phones side first, then resolve to employee via phoneable->employee
+        $phones = Phone::query()
+            ->whereNull('deleted_at')
+            ->where(function ($q) use ($norm, $raw) {
+                $q->where('e164', $norm)
+                  ->orWhere('number', $norm)
+                  ->orWhere('number', $raw);
             })
-            ->whereNull('ph.deleted_at')
-            ->where(fn($q) => $q
-                ->where('ph.e164', $norm)
-                ->orWhere('ph.number', $norm)
-                ->orWhere('ph.number', $raw)
-            )
-            ->select('employees.*', 'ph.is_primary')
-            ->orderByDesc('ph.is_primary')
-            ->orderBy('ph.id')
+            ->orderByDesc('is_primary')
+            ->orderBy('id')
             ->get();
 
-        if ($matches->isEmpty()) {
+        if ($phones->isEmpty()) {
             // No account exists - do not disclose
             return [null, $raw, $norm];
         }
 
-        // Handle duplicate phone numbers safely
-        $primaryCount = $matches->where('is_primary', true)->count();
-        if ($matches->count() > 1 && $primaryCount !== 1) {
+        // Collect candidate employees from matched phones
+        $candidateEmployees = [];
+        $hasPrimary = false;
+        foreach ($phones as $phone) {
+            $phoneable = $phone->phoneable;
+            if ($phoneable && method_exists($phoneable, 'employee')) {
+                $emp = $phoneable->employee;
+                if ($emp) {
+                    $candidateEmployees[$emp->getKey()] = ['employee' => $emp, 'is_primary' => (bool) $phone->is_primary];
+                    if ($phone->is_primary) $hasPrimary = true;
+                }
+            }
+        }
+
+        if (empty($candidateEmployees)) {
+            // No employee bound to this phoneable (do not disclose)
+            return [null, $raw, $norm];
+        }
+
+        // If multiple employees share the same phone and there's no single primary, ask to use email
+        if (count($candidateEmployees) > 1 && !$hasPrimary) {
             throw ValidationException::withMessages([
                 'phone' => [__('Unable to proceed with this phone. Please use email to recover your account.')],
             ]);
         }
 
-        $employee = $matches->where('is_primary', true)->first() ?? $matches->first();
+        // Prefer primary phone's employee, otherwise first
+        $employee = null;
+        foreach ($candidateEmployees as $entry) {
+            if ($entry['is_primary']) { $employee = $entry['employee']; break; }
+            if (!$employee) $employee = $entry['employee'];
+        }
+
         return [$employee, $raw, $norm];
     }
 
