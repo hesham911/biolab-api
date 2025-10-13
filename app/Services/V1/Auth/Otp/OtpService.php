@@ -11,6 +11,7 @@ use App\Services\V1\Auth\Otp\WhatsappSender;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -37,8 +38,22 @@ class OtpService
             throw ValidationException::withMessages(['purpose' => [__('Invalid purpose.')]]);
         }
 
+        Log::info('OTP.request.start', [
+            'channel' => $channel,
+            'purpose' => $purpose,
+            'ip'      => request()->ip(),
+        ]);
+
         // 1) Resolve employee + destination (raw + normalized)
         [$employee, $destRaw, $destNorm] = $this->resolveEmployeeAndDestination($params);
+
+        Log::info('OTP.request.resolved', [
+            'channel'      => $channel,
+            'purpose'      => $purpose,
+            'dest_raw'     => $destRaw,
+            'dest_norm'    => $destNorm,
+            'employee_id'  => $employee?->id,
+        ]);
 
         // 2) Enforce cooldown on destination_normalized + purpose
         $last = Otp::query()
@@ -48,6 +63,12 @@ class OtpService
             ->latest('id')->first();
 
         if ($last && $last->created_at->gt(now()->subSeconds($this->cooldown()))) {
+            Log::warning('OTP.request.cooldown_block', [
+                'dest_norm' => $destNorm,
+                'purpose'   => $purpose,
+                'last_id'   => $last->id,
+                'seconds'   => $this->cooldown(),
+            ]);
             throw ValidationException::withMessages([
                 'channel' => [__('Wait before requesting another code.')],
             ]);
@@ -57,7 +78,7 @@ class OtpService
         $code = (string) random_int(100000, 999999);
         $sessionToken = Str::random(64);
 
-        Otp::create([
+        $otp = Otp::create([
             'employee_id'            => $employee?->id,
             'channel'                => $channel,
             'destination'            => $destRaw,
@@ -70,14 +91,42 @@ class OtpService
             'user_agent'             => (string) request()->userAgent(),
         ]);
 
+        Log::info('OTP.request.created', [
+            'otp_id'      => $otp->id,
+            'employee_id' => $employee?->id,
+            'channel'     => $channel,
+            'purpose'     => $purpose,
+        ]);
+
         // 4) Send only if employee exists (no account existence disclosure)
         if ($employee) {
             if ($channel === 'email') {
+                Log::info('OTP.request.sending_email', [
+                    'otp_id'   => $otp->id,
+                    'to'       => $destNorm,
+                    'purpose'  => $purpose,
+                    'ttl'      => $ttl,
+                ]);
                 $employee->notify(new OtpCodeNotification($code, $purpose, $ttl));
             } else {
                 $msg = $this->getOtpMessage($code, $purpose, $ttl);
+                Log::info('OTP.request.sending_whatsapp', [
+                    'otp_id'   => $otp->id,
+                    'to'       => $destNorm,
+                    'purpose'  => $purpose,
+                    'ttl'      => $ttl,
+                    'provider' => config('auth_otp.whatsapp.provider'),
+                ]);
                 $this->wa->sendPlain($destNorm, $msg);
             }
+        }
+        else {
+            Log::info('OTP.request.not_sent_no_employee', [
+                'otp_id'   => $otp->id,
+                'dest_raw' => $destRaw,
+                'dest_norm'=> $destNorm,
+                'reason'   => 'No employee resolved (privacy-preserving)',
+            ]);
         }
 
         return $sessionToken;
@@ -134,6 +183,11 @@ class OtpService
         $otp->verified_at   = now();
         $otp->session_token = Str::random(64);
         $otp->save();
+
+        Log::info('OTP.verify.success', [
+            'otp_id'   => $otp->id,
+            'purpose'  => $purpose,
+        ]);
 
         return $otp->session_token;
     }
@@ -197,6 +251,7 @@ class OtpService
                 if (!$norm) {
                     throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
                 }
+                Log::info('OTP.resolve.email.auth', ['raw' => $raw, 'norm' => $norm, 'employee_id' => $user->id]);
                 return [$user, $raw, $norm];
             }
 
@@ -207,6 +262,7 @@ class OtpService
             }
             $norm = mb_strtolower($raw);
             $employee = Employee::whereRaw('LOWER(email) = ?', [$norm])->first();
+            Log::info('OTP.resolve.email.guest', ['raw' => $raw, 'norm' => $norm, 'employee_id' => $employee?->id]);
             return [$employee, $raw, $norm];
         }
 
@@ -228,6 +284,7 @@ class OtpService
 
             $raw = $phone->e164 ?? $phone->number;
             $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
+            Log::info('OTP.resolve.wa.auth', ['raw' => $raw, 'norm' => $norm, 'employee_id' => $user->id]);
             return [$user, $raw, $norm];
         }
 
@@ -238,6 +295,7 @@ class OtpService
         }
 
         $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
+        Log::info('OTP.resolve.wa.guest.input', ['raw' => $raw, 'norm' => $norm]);
 
         // Search from phones side first, then resolve to employee via phoneable->employee
         $phones = Phone::query()
@@ -252,6 +310,7 @@ class OtpService
             ->get();
 
         if ($phones->isEmpty()) {
+            Log::info('OTP.resolve.wa.guest.no_phone_match', ['raw' => $raw, 'norm' => $norm]);
             // No account exists - do not disclose
             return [null, $raw, $norm];
         }
@@ -271,12 +330,14 @@ class OtpService
         }
 
         if (empty($candidateEmployees)) {
+            Log::info('OTP.resolve.wa.guest.no_employee_bound', ['raw' => $raw, 'norm' => $norm, 'phones_found' => $phones->count()]);
             // No employee bound to this phoneable (do not disclose)
             return [null, $raw, $norm];
         }
 
         // If multiple employees share the same phone and there's no single primary, ask to use email
         if (count($candidateEmployees) > 1 && !$hasPrimary) {
+            Log::warning('OTP.resolve.wa.guest.ambiguous_multiple', ['raw' => $raw, 'norm' => $norm, 'employees' => array_keys($candidateEmployees)]);
             throw ValidationException::withMessages([
                 'phone' => [__('Unable to proceed with this phone. Please use email to recover your account.')],
             ]);
@@ -288,7 +349,7 @@ class OtpService
             if ($entry['is_primary']) { $employee = $entry['employee']; break; }
             if (!$employee) $employee = $entry['employee'];
         }
-
+        Log::info('OTP.resolve.wa.guest.resolved_employee', ['raw' => $raw, 'norm' => $norm, 'employee_id' => $employee?->id]);
         return [$employee, $raw, $norm];
     }
 
