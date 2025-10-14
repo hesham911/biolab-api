@@ -11,7 +11,7 @@ class AcceptTicketRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->hasRole('engineer');
+        return true;
     }
 
     /**

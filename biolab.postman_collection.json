@@ -1076,21 +1076,745 @@
 					"name": "engineer",
 					"item": [
 						{
-							"name": "ticket",
+							"name": "branches",
 							"item": [
 								{
-									"name": "index",
+									"name": "index branches",
 									"request": {
 										"method": "GET",
 										"header": [],
 										"url": {
-											"raw": "{{staging_url}}/engineers/tickets",
+											"raw": "{{url}}/engineers/branches",
 											"host": [
-												"{{staging_url}}"
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"branches"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "select branch",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "urlencoded",
+											"urlencoded": [
+												{
+													"key": "branch_id",
+													"value": "1",
+													"type": "text"
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/branches/select",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"branches",
+												"select"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "get selected branch",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/branches/selected",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"branches",
+												"selected"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "tickets",
+							"item": [
+								{
+									"name": "index tickets",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets?status=assigned&per_page=15",
+											"host": [
+												"{{url}}"
 											],
 											"path": [
 												"engineers",
 												"tickets"
+											],
+											"query": [
+												{
+													"key": "status",
+													"value": "assigned",
+													"description": "requested|queued|assigned|accepted|in_visit|completed"
+												},
+												{
+													"key": "type",
+													"value": null,
+													"description": "client_request|periodic",
+													"disabled": true
+												},
+												{
+													"key": "priority",
+													"value": null,
+													"description": "normal|urgent",
+													"disabled": true
+												},
+												{
+													"key": "date_from",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "date_to",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "per_page",
+													"value": "15"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "show ticket",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "accept ticket",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/accept",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"accept"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "reject ticket",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "urlencoded",
+											"urlencoded": [
+												{
+													"key": "reason",
+													"value": "Equipment not accessible",
+													"type": "text"
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/reject",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"reject"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "start visit",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/start",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												"start"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "submit report form",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "urlencoded",
+											"urlencoded": [
+												{
+													"key": "received_by[0]",
+													"value": "1",
+													"type": "text",
+													"description": "Array of received_by_option IDs"
+												},
+												{
+													"key": "job_completed",
+													"value": "1",
+													"type": "text",
+													"description": "0 or 1"
+												},
+												{
+													"key": "instrument_working",
+													"value": "1",
+													"type": "text",
+													"description": "0 or 1"
+												},
+												{
+													"key": "mat_no",
+													"value": "MAT-12345",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "description",
+													"value": "Replaced sensor",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "quantity",
+													"value": "1",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "alarm_code",
+													"value": "E001",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "alarm_description",
+													"value": "Sensor malfunction",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "action",
+													"value": "Sensor replacement",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "note",
+													"value": "All systems working",
+													"type": "text",
+													"disabled": true
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/:visit/report",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"report"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "add signature",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "formdata",
+											"formdata": [
+												{
+													"key": "role",
+													"value": "engineer",
+													"description": "engineer|instrument_user",
+													"type": "text"
+												},
+												{
+													"key": "name",
+													"value": "John Doe",
+													"type": "text"
+												},
+												{
+													"key": "signature",
+													"type": "file",
+													"src": []
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/:visit/signature",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"signature"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "finish visit",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/:visit/finish",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"finish"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "get report form",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/:visit/report",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"report"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "download visit report",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/tickets/:ticket/visits/:visit/download",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"download"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "reports",
+							"item": [
+								{
+									"name": "index reports",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/reports?final_only=false&per_page=15",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"reports"
+											],
+											"query": [
+												{
+													"key": "final_only",
+													"value": "false",
+													"description": "true|false - default false"
+												},
+												{
+													"key": "date_from",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "date_to",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "customer_id",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "branch_id",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "has_signatures",
+													"value": null,
+													"description": "true|false",
+													"disabled": true
+												},
+												{
+													"key": "per_page",
+													"value": "15"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "download report",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/reports/:visit/download",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"reports",
+												":visit",
+												"download"
+											],
+											"variable": [
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "periodic-tickets",
+							"item": [
+								{
+									"name": "index periodic tickets",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets?per_page=15",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets"
+											],
+											"query": [
+												{
+													"key": "status",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "customer_id",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "date_from",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "date_to",
+													"value": null,
+													"disabled": true
+												},
+												{
+													"key": "per_page",
+													"value": "15"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "create periodic ticket",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "urlencoded",
+											"urlencoded": [
+												{
+													"key": "customer_id",
+													"value": "1",
+													"type": "text"
+												},
+												{
+													"key": "product_serial_id",
+													"value": "1",
+													"type": "text"
+												},
+												{
+													"key": "priority",
+													"value": "normal",
+													"description": "normal|urgent",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "scheduled_for",
+													"value": "2025-10-20 10:00:00",
+													"type": "text",
+													"disabled": true
+												},
+												{
+													"key": "notes",
+													"value": "Regular maintenance",
+													"type": "text",
+													"disabled": true
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "get customers",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets/customers",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets",
+												"customers"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "get product serials",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets/product-serials?customer_id=1",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets",
+												"product-serials"
+											],
+											"query": [
+												{
+													"key": "customer_id",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "get schedule",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets/schedule?from=2025-10-01&to=2025-10-31",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets",
+												"schedule"
+											],
+											"query": [
+												{
+													"key": "from",
+													"value": "2025-10-01"
+												},
+												{
+													"key": "to",
+													"value": "2025-10-31"
+												}
 											]
 										}
 									},

@@ -40,4 +40,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
+        
+        // Handle authentication exceptions for API routes
+        $exceptions->render(function (Illuminate\Auth\AuthenticationException $e, Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'statusMessage' => 'error',
+                    'message' => 'Authentication required',
+                    'errors' => ['You need to login to access this resource'],
+                ], 401);
+            }
+        });
     })->create();

@@ -19,6 +19,7 @@ class Engineer extends Model implements HasMedia
 
     protected $fillable = [
         'is_active',
+        'current_branch_id',
     ];
 
     protected $casts = [
@@ -48,5 +49,10 @@ class Engineer extends Model implements HasMedia
     public function visits()
     {
         return $this->hasMany(TicketVisit::class);
+    }
+
+    public function currentBranch()
+    {
+        return $this->belongsTo(Branch::class, 'current_branch_id');
     }
 }

@@ -151,11 +151,12 @@ class TicketReportService
                 throw new \InvalidArgumentException('Ticket cannot be rejected in current status');
             }
 
-            // Update ticket
+            // Update ticket - requeue and clear engineer for immediate reassignment
             $ticket->update([
-                'status' => TicketStatusEnum::REJECTED,
+                'status' => TicketStatusEnum::QUEUED,
                 'rejected_at' => now(),
                 'reject_reason' => $reason,
+                'assigned_engineer_id' => null,
             ]);
 
             return $ticket->fresh();

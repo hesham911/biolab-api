@@ -9,7 +9,6 @@ use App\Services\V1\PeriodicTicketService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 class PeriodicTicketsController extends Controller
 {
 
@@ -22,15 +21,21 @@ class PeriodicTicketsController extends Controller
     /**
      * Display a listing of periodic tickets for the authenticated engineer.
      */
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         $filters = $request->only(['status', 'customer_id', 'date_from', 'date_to', 'per_page']);
 
         $tickets = $this->periodicService->getPeriodicTicketsForEngineer($engineer->id, $filters);
 
-        return TicketResource::collection($tickets);
+        return $this->apiResponse(
+            'success response',
+            'success retrieve Periodic Tickets For Engineer',
+            null,
+            TicketResource::collection($tickets),
+            200
+        );
     }
 
     /**
@@ -39,7 +44,7 @@ class PeriodicTicketsController extends Controller
     public function store(CreatePeriodicTicketRequest $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         $data = $request->validated();
 
         $ticket = $this->periodicService->createPeriodicTicket(
@@ -48,11 +53,12 @@ class PeriodicTicketsController extends Controller
             $data['product_serial_id'],
             $data
         );
-
-        return $this->successResponse(
+        return $this->apiResponse(
+            'success response',
+            'success create Periodic Ticket',
+            null,
             new TicketResource($ticket),
-            'Periodic ticket created successfully',
-            201
+            200
         );
     }
 
@@ -62,11 +68,17 @@ class PeriodicTicketsController extends Controller
     public function customers(Request $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
 
         $customers = $this->periodicService->getCustomersForEngineer($engineer->id);
 
-        return $this->successResponse($customers);
+        return $this->apiResponse(
+            'success response',
+            'success retrieve Customers For Engineer',
+            null,
+            $customers,
+            200
+        );
     }
 
     /**
@@ -75,12 +87,18 @@ class PeriodicTicketsController extends Controller
     public function productSerials(Request $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         $customerId = $request->query('customer_id');
 
         $productSerials = $this->periodicService->getProductSerialsForEngineer($engineer->id, $customerId);
 
-        return $this->successResponse($productSerials);
+        return $this->apiResponse(
+            'success response',
+            'success retrieve productSerials',
+            null,
+            $productSerials,
+            200
+        );
     }
 
     /**
@@ -89,14 +107,20 @@ class PeriodicTicketsController extends Controller
     public function schedule(Request $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         
         $from = $request->query('from') ? new \DateTime($request->query('from')) : null;
         $to = $request->query('to') ? new \DateTime($request->query('to')) : null;
 
         $schedule = $this->periodicService->getMaintenanceSchedule($engineer->id, $from, $to);
 
-        return $this->successResponse($schedule);
+        return $this->apiResponse(
+            'success response',
+            'success to schedule',
+            null,
+            $schedule,
+            200
+        );
     }
 
     /**
@@ -105,7 +129,7 @@ class PeriodicTicketsController extends Controller
     public function scheduleMultiple(Request $request): JsonResponse
     {
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         
         $request->validate([
             'maintenance_data' => 'required|array|min:1',
@@ -120,10 +144,11 @@ class PeriodicTicketsController extends Controller
             $engineer->id,
             $request->input('maintenance_data')
         );
-
-        return $this->successResponse(
-            TicketResource::collection($scheduledTickets),
+        return $this->apiResponse(
+            'success response',
             'Periodic maintenance scheduled successfully',
+            null,
+            TicketResource::collection($scheduledTickets),
             201
         );
     }

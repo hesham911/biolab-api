@@ -1,6 +1,8 @@
 <?php
 
-use App\Http\Controllers\Api\V1\Dashboard\Tickets\TicketsController;
+use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerReportsController;
+use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerTicketsController;
+use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerWorkBranchController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\PeriodicTicketsController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\TicketReportsController;
 use Illuminate\Support\Facades\Route;
@@ -8,9 +10,16 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1/engineers')->group(function () {
 
     Route::middleware(['auth:sanctum','abilities:engineer'])->group(function () {
+        // Branch selection endpoints
+        Route::prefix('branches')->controller(EngineerWorkBranchController::class)->group(function () {
+            Route::get('/', 'branches'); // Get engineer's branches
+            Route::post('/select', 'select'); // Select work branch
+            Route::get('/selected', 'selected'); // Get currently selected branch
+        });
+
         Route::prefix('tickets')->group(function () {
-            Route::get('/', [TicketsController::class, 'index']); // Assigned tickets
-            Route::get('/{ticket}', [TicketsController::class, 'show']); // View assigned ticket
+            Route::get('/', [EngineerTicketsController::class, 'index']); // Assigned tickets
+            Route::get('/{ticket}', [EngineerTicketsController::class, 'show']); // View assigned ticket
 
             // Ticket actions
             Route::post('/{ticket}/accept', [TicketReportsController::class, 'accept']);
@@ -23,6 +32,12 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/{ticket}/visits/{visit}/finish', [TicketReportsController::class, 'finishVisit']);
             Route::get('/{ticket}/visits/{visit}/report', [TicketReportsController::class, 'getReportForm']);
             Route::get('/{ticket}/visits/{visit}/download', [TicketReportsController::class, 'downloadReport']);
+        });
+
+        // Engineer reports listing
+        Route::prefix('reports')->controller(EngineerReportsController::class)->group(function () {
+            Route::get('/', 'index'); // List all PDF reports
+            Route::get('/{visit}/download', [TicketReportsController::class, 'downloadReport']); // Download report
         });
 
         Route::prefix('periodic-tickets')->group(function () {
