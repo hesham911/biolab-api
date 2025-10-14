@@ -1,0 +1,1571 @@
+{
+	"info": {
+		"_postman_id": "f9e1089a-2113-465e-a40c-0be7c29ab29a",
+		"name": "biolab",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "5935449",
+		"_collection_link": "https://orange-shadow-866528.postman.co/workspace/My-Workspace~8d5bfa25-e5c2-4497-84f3-ae902c1d86ac/collection/5935449-f9e1089a-2113-465e-a40c-0be7c29ab29a?action=share&source=collection_link&creator=5935449"
+	},
+	"item": [
+		{
+			"name": "Dashboard",
+			"item": [
+				{
+					"name": "Jobs",
+					"item": [
+						{
+							"name": "index roles",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/roles",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"roles"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "index permissions",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/roles/permissions",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"roles",
+										"permissions"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "show role",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/roles/:role",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"roles",
+										":role"
+									],
+									"variable": [
+										{
+											"key": "role",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "create role",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "ar",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "slug_en",
+											"value": "test sad",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "slug_ar",
+											"value": "تيست",
+											"type": "text",
+											"disabled": true
+										},
+										{
+											"key": "permissions[0]",
+											"value": "user-create",
+											"type": "text"
+										},
+										{
+											"key": "permissions[1]",
+											"value": "user-update",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/roles",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"roles"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "update role",
+							"request": {
+								"method": "PUT",
+								"header": [],
+								"body": {
+									"mode": "urlencoded",
+									"urlencoded": [
+										{
+											"key": "slug_en",
+											"value": "jjjjjjjj",
+											"type": "text"
+										},
+										{
+											"key": "slug_ar",
+											"value": "تتتتتتتتت",
+											"type": "text"
+										},
+										{
+											"key": "permissions[0]",
+											"value": "role-update",
+											"type": "text"
+										},
+										{
+											"key": "permissions[1]",
+											"value": "product-create",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/roles/:role",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"roles",
+										":role"
+									],
+									"variable": [
+										{
+											"key": "role",
+											"value": "9"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Auth",
+					"item": [
+						{
+							"name": "login",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.environment.set('token', pm.response.json().token);"
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								},
+								{
+									"listen": "prerequest",
+									"script": {
+										"exec": [
+											""
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "urlencoded",
+									"urlencoded": [
+										{
+											"key": "login",
+											"value": "admin@admin.com",
+											"type": "text"
+										},
+										{
+											"key": "password",
+											"value": "password",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/login",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"login"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Geo",
+					"item": [
+						{
+							"name": "get cities",
+							"request": {
+								"method": "GET",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "ar",
+										"type": "text"
+									}
+								],
+								"url": {
+									"raw": "{{url}}/dashboard/geo/cities",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"geo",
+										"cities"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Branches",
+					"item": [
+						{
+							"name": "get Branches",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/branches",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"branches"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "create Branch",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Accept-Language",
+										"value": "ar",
+										"type": "text"
+									},
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "name_en",
+											"value": "test",
+											"type": "text"
+										},
+										{
+											"key": "name_ar",
+											"value": "test",
+											"type": "text"
+										},
+										{
+											"key": "address_ar",
+											"value": "yesy",
+											"type": "text"
+										},
+										{
+											"key": "address_en",
+											"value": "ysydas",
+											"type": "text"
+										},
+										{
+											"key": "latitude",
+											"value": "40.33",
+											"type": "text"
+										},
+										{
+											"key": "longitude",
+											"value": "44.33",
+											"type": "text"
+										},
+										{
+											"key": "city_id",
+											"value": "150257",
+											"type": "text"
+										},
+										{
+											"key": "image",
+											"type": "file",
+											"src": "/Users/hanafawy/Downloads/1000-mbps-connection-computer-screen-600w-2436104769.webp"
+										},
+										{
+											"key": "number",
+											"value": "01249321",
+											"type": "text"
+										},
+										{
+											"key": "type",
+											"value": "mobile",
+											"type": "text"
+										},
+										{
+											"key": "organization_id",
+											"value": "1",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/branches/",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"branches",
+										""
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "Update Branch",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "name_en",
+											"value": "test",
+											"type": "text"
+										},
+										{
+											"key": "name_ar",
+											"value": "test",
+											"type": "text"
+										},
+										{
+											"key": "address_ar",
+											"value": "yesy",
+											"type": "text"
+										},
+										{
+											"key": "address_en",
+											"value": "ysydas",
+											"type": "text"
+										},
+										{
+											"key": "latitude",
+											"value": "40.33",
+											"type": "text"
+										},
+										{
+											"key": "longitude",
+											"value": "44.33",
+											"type": "text"
+										},
+										{
+											"key": "city_id",
+											"value": "150257",
+											"type": "text"
+										},
+										{
+											"key": "image",
+											"type": "file",
+											"src": "/Users/hanafawy/Downloads/1000-mbps-connection-computer-screen-600w-2436104769.webp"
+										},
+										{
+											"key": "type",
+											"value": "mobile",
+											"type": "text"
+										},
+										{
+											"key": "number",
+											"value": "01249321",
+											"type": "text"
+										},
+										{
+											"key": "organization_id",
+											"value": "1",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/branches/:branch",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"branches",
+										":branch"
+									],
+									"variable": [
+										{
+											"key": "branch",
+											"value": "5"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Admins",
+					"item": [
+						{
+							"name": "store admin",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "email",
+											"value": "hesh@gmail.com",
+											"type": "text"
+										},
+										{
+											"key": "name",
+											"value": "heshans",
+											"type": "text"
+										},
+										{
+											"key": "role",
+											"value": "super-admin",
+											"type": "text"
+										},
+										{
+											"key": "image",
+											"type": "file",
+											"src": "/Users/hanafawy/Downloads/wine3a.jpg"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/admins/",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"admins",
+										""
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "update admin Copy",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"body": {
+									"mode": "formdata",
+									"formdata": [
+										{
+											"key": "email",
+											"value": "hesh@gmail.com",
+											"type": "text"
+										},
+										{
+											"key": "name",
+											"value": "ooooo",
+											"type": "text"
+										},
+										{
+											"key": "role",
+											"value": "super-admin",
+											"type": "text"
+										},
+										{
+											"key": "image",
+											"type": "file",
+											"src": "/Users/hanafawy/Downloads/wine3a.jpg"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/admins/:admin",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"admins",
+										":admin"
+									],
+									"variable": [
+										{
+											"key": "admin",
+											"value": "5"
+										}
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "admin get",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/admins/5",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"admins",
+										"5"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "New Request",
+							"request": {
+								"method": "PATCH",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/admins/status/:admin",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"admins",
+										"status",
+										":admin"
+									],
+									"variable": [
+										{
+											"key": "admin",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Organizations",
+					"item": [
+						{
+							"name": "Type",
+							"item": [
+								{
+									"name": "index",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/dashboard/organization-types",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organization-types"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "create",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/dashboard/organization-types?name_en=asdas&name_ar=شسيشسب&is_active=1",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organization-types"
+											],
+											"query": [
+												{
+													"key": "name_en",
+													"value": "asdas"
+												},
+												{
+													"key": "name_ar",
+													"value": "شسيشسب"
+												},
+												{
+													"key": "is_active",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "update",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/dashboard/organization-types/:organizationType",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organization-types",
+												":organizationType"
+											],
+											"variable": [
+												{
+													"key": "organizationType",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "Branches",
+							"item": [
+								{
+									"name": "index",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/dashboard/organizations/branches/:organizationId",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organizations",
+												"branches",
+												":organizationId"
+											],
+											"variable": [
+												{
+													"key": "organizationId",
+													"value": "18"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "show",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/dashboard/organizations/branches/:branchId/show",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organizations",
+												"branches",
+												":branchId",
+												"show"
+											],
+											"variable": [
+												{
+													"key": "branchId",
+													"value": "8"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "update status",
+									"request": {
+										"method": "PATCH",
+										"header": [],
+										"body": {
+											"mode": "urlencoded",
+											"urlencoded": [
+												{
+													"key": "is_active",
+													"value": "1",
+													"type": "text"
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/dashboard/organizations/branches/status/:branch",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"dashboard",
+												"organizations",
+												"branches",
+												"status",
+												":branch"
+											],
+											"variable": [
+												{
+													"key": "branch",
+													"value": "8"
+												}
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						},
+						{
+							"name": "index",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/organizations",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"organizations"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "create",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name_en\": \"Al Shifa\",\n  \"name_ar\": \"الشفاء\",\n  \"type_id\": 2,\n  \"is_active\": true,\n  \"website\": \"https://alshifa.com\",\n  \"branches\": [\n    {\n      \"name_en\": \"Main Branch\",\n      \"name_ar\": \"الفرع الرئيسي\",\n      \"address_en\": \"12 Tahrir St.\",\n      \"address_ar\": \"١٢ شارع التحرير\",\n      \"latitude\": 30.0444,\n      \"longitude\": 31.2357,\n      \"city_id\": 150195,\n      \"is_active\": true\n    }\n  ],\n  \"manager\": {\n    \"name\": \"Ahmed Ali\",\n    \"email\": \"owner@biolab.com\",\n    \"phones\": [\n      { \"number\": \"01000000001\", \"country_code\": \"EG\", \"type\": \"mobile\", \"is_primary\": true },\n      { \"number\": \"+20 2 27940000\", \"country_code\": \"20\", \"type\": \"landline\" }\n    ]\n  }\n}\n",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/organizations",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"organizations"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "update",
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "application/json",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "raw",
+									"raw": "{\n  \"name_en\": \"Al Shifa\",\n  \"name_ar\": \"الشفاء\",\n  \"type_id\": 2,\n  \"is_active\": true,\n  \"manager\": {\n    \"name\": \"Ahmed Ali\",\n    \"email\": \"owner@biolab.com\",\n    \"phones\": [\n      { \"id\":12,\"number\": \"01000000001\", \"country_code\": \"EG\", \"type\": \"mobile\", \"is_primary\": true },\n      { \"id\":13,\"number\": \"+20 2 27940000\", \"country_code\": \"20\", \"type\": \"landline\" },\n      { \"id\":16,\"number\": \"+20 2 27340000\", \"country_code\": \"20\", \"type\": \"landline\" }\n    ]\n  }\n}\n",
+									"options": {
+										"raw": {
+											"language": "json"
+										}
+									}
+								},
+								"url": {
+									"raw": "{{url}}/dashboard/organizations/:organization",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"organizations",
+										":organization"
+									],
+									"variable": [
+										{
+											"key": "organization",
+											"value": "17"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "products",
+					"item": [
+						{
+							"name": "create",
+							"request": {
+								"method": "POST",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/products/serials",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"products",
+										"serials"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "index",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/products/serials",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"products",
+										"serials"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Tickets",
+					"item": [
+						{
+							"name": "index",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/dashboard/tickets?per_page=10&page=1",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"dashboard",
+										"tickets"
+									],
+									"query": [
+										{
+											"key": "per_page",
+											"value": "10"
+										},
+										{
+											"key": "page",
+											"value": "1"
+										}
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "Mobile Apps",
+			"item": [
+				{
+					"name": "customers",
+					"item": [
+						{
+							"name": "Tickets",
+							"item": [
+								{
+									"name": "index",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/customers/tickets",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"customers",
+												"tickets"
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "show ticket",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/customers/tickets/:ticket",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"customers",
+												"tickets",
+												":ticket"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "create",
+									"request": {
+										"method": "POST",
+										"header": [
+											{
+												"key": "Content-Type",
+												"value": "application/json",
+												"type": "text"
+											}
+										],
+										"body": {
+											"mode": "formdata",
+											"formdata": [
+												{
+													"key": "product_serial_id",
+													"value": "1",
+													"type": "text"
+												},
+												{
+													"key": "alarm_code",
+													"value": "dasfjadsfjasfd ",
+													"type": "text"
+												},
+												{
+													"key": "alarm_message",
+													"value": "asdfkasdfka ",
+													"type": "text"
+												},
+												{
+													"key": "priority",
+													"value": "normal",
+													"description": "normal, urgent",
+													"type": "text"
+												},
+												{
+													"key": "attachments[0]",
+													"type": "file",
+													"src": []
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/customers/tickets",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"customers",
+												"tickets"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "engineer",
+					"item": [
+						{
+							"name": "ticket",
+							"item": [
+								{
+									"name": "index",
+									"request": {
+										"method": "GET",
+										"header": [],
+										"url": {
+											"raw": "{{staging_url}}/engineers/tickets",
+											"host": [
+												"{{staging_url}}"
+											],
+											"path": [
+												"engineers",
+												"tickets"
+											]
+										}
+									},
+									"response": []
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "Auth",
+					"item": [
+						{
+							"name": "otp",
+							"item": [
+								{
+									"name": "reset|forget password otp",
+									"item": [
+										{
+											"name": "request",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "formdata",
+													"formdata": [
+														{
+															"key": "channel",
+															"value": "whatsapp",
+															"description": "email, whatsapp",
+															"type": "text"
+														},
+														{
+															"key": "purpose",
+															"value": "forgot_password",
+															"description": "forgot_password, change_password",
+															"type": "text"
+														},
+														{
+															"key": "email",
+															"value": "",
+															"type": "text",
+															"disabled": true
+														},
+														{
+															"key": "phone",
+															"value": "01033466955",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/request",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"request"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "verify",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "formdata",
+													"formdata": [
+														{
+															"key": "channel",
+															"value": "whatsapp",
+															"description": "email, whatsapp",
+															"type": "text"
+														},
+														{
+															"key": "code",
+															"value": "555474",
+															"type": "text"
+														},
+														{
+															"key": "purpose",
+															"value": "forgot_password",
+															"description": "forgot_password, change_password",
+															"type": "text"
+														},
+														{
+															"key": "session_token",
+															"value": "uh3whGPv8iq7oHkHbinzGgYn1rUKZAvtc13xW6n7lExOSCoxxhTY5OVnv48nQIvY",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/verify",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"verify"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "reset",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "formdata",
+													"formdata": [
+														{
+															"key": "otp_token",
+															"value": "o4ZwPMhtD5wQk4R4xQsEo9YDIm7m4PaC6bg8Qymje3SyDHVvhEARWHGA30Knsi60",
+															"description": "this will get from verify response ",
+															"type": "text"
+														},
+														{
+															"key": "password",
+															"value": "password",
+															"type": "text"
+														},
+														{
+															"key": "password_confirmation",
+															"value": "password",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/reset",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"reset"
+													]
+												}
+											},
+											"response": []
+										}
+									]
+								},
+								{
+									"name": "change password otp",
+									"item": [
+										{
+											"name": "request",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "formdata",
+													"formdata": [
+														{
+															"key": "channel",
+															"value": "whatsapp",
+															"description": "email, whatsapp",
+															"type": "text"
+														},
+														{
+															"key": "purpose",
+															"value": "change_password",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/request-auth",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"request-auth"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "verify",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "formdata",
+													"formdata": [
+														{
+															"key": "channel",
+															"value": "whatsapp",
+															"description": "email, whatsapp",
+															"type": "text"
+														},
+														{
+															"key": "code",
+															"value": "340442",
+															"description": "get it from channel",
+															"type": "text"
+														},
+														{
+															"key": "purpose",
+															"value": "change_password",
+															"type": "text"
+														},
+														{
+															"key": "session_token",
+															"value": "Y6ZQsr3KywI2PEnK2XMfquzhEJ3uIFrjcym0w1AMPLbSKLRenn9CPNAPveSGoQdT",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/verify-auth",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"verify-auth"
+													]
+												}
+											},
+											"response": []
+										},
+										{
+											"name": "change",
+											"request": {
+												"method": "POST",
+												"header": [],
+												"body": {
+													"mode": "urlencoded",
+													"urlencoded": [
+														{
+															"key": "otp_token",
+															"value": "Pq4Az1IxsGjDxg6ELBy06ZZ7cjSe3FjEIdYH5Cf7bKrB7aQXAq9NUAgvAoaqJXwC",
+															"description": "get it from verify",
+															"type": "text"
+														},
+														{
+															"key": "password",
+															"value": "password111",
+															"type": "text"
+														},
+														{
+															"key": "password_confirmation",
+															"value": "password111",
+															"type": "text"
+														}
+													]
+												},
+												"url": {
+													"raw": "{{staging_url}}/otp/change",
+													"host": [
+														"{{staging_url}}"
+													],
+													"path": [
+														"otp",
+														"change"
+													]
+												}
+											},
+											"response": []
+										}
+									],
+									"description": "must be Authenticated"
+								}
+							]
+						},
+						{
+							"name": "login",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											"pm.environment.set('token', pm.response.json().data?.token);"
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"protocolProfileBehavior": {
+								"disabledSystemHeaders": {
+									"content-type": true
+								}
+							},
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "urlencoded",
+									"urlencoded": [
+										{
+											"key": "login",
+											"value": "hesham.hanafi911@gmail.com",
+											"type": "text"
+										},
+										{
+											"key": "password",
+											"value": "password",
+											"type": "text"
+										}
+									]
+								},
+								"url": {
+									"raw": "{{staging_url}}/auth/login",
+									"host": [
+										"{{staging_url}}"
+									],
+									"path": [
+										"auth",
+										"login"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "logout",
+							"event": [
+								{
+									"listen": "test",
+									"script": {
+										"exec": [
+											""
+										],
+										"type": "text/javascript",
+										"packages": {},
+										"requests": {}
+									}
+								}
+							],
+							"protocolProfileBehavior": {
+								"disabledSystemHeaders": {
+									"content-type": true
+								}
+							},
+							"request": {
+								"method": "POST",
+								"header": [
+									{
+										"key": "Content-Type",
+										"value": "",
+										"type": "text"
+									}
+								],
+								"body": {
+									"mode": "urlencoded",
+									"urlencoded": []
+								},
+								"url": {
+									"raw": "{{url}}/auth/logout",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"auth",
+										"logout"
+									]
+								}
+							},
+							"response": []
+						},
+						{
+							"name": "me",
+							"protocolProfileBehavior": {
+								"disabledSystemHeaders": {
+									"content-type": true
+								}
+							},
+							"request": {
+								"auth": {
+									"type": "bearer",
+									"bearer": [
+										{
+											"key": "token",
+											"value": "{{token}}",
+											"type": "string"
+										}
+									]
+								},
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{staging_url}}/auth/me",
+									"host": [
+										"{{staging_url}}"
+									],
+									"path": [
+										"auth",
+										"me"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				},
+				{
+					"name": "Sliders",
+					"item": [
+						{
+							"name": "index",
+							"request": {
+								"method": "GET",
+								"header": [],
+								"url": {
+									"raw": "{{url}}/sliders",
+									"host": [
+										"{{url}}"
+									],
+									"path": [
+										"sliders"
+									]
+								}
+							},
+							"response": []
+						}
+					]
+				}
+			]
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": [
+			{
+				"key": "token",
+				"value": "{{token}}",
+				"type": "string"
+			}
+		]
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "url",
+			"value": "http://api.biolab.test/api"
+		}
+	]
+}
