@@ -73,8 +73,6 @@ class TicketsController extends Controller
      */
     public function show(Ticket $ticket): JsonResponse
     {
-        $this->authorize('view', $ticket);
-
         $ticket->load([
             'customer.employee',
             'productSerial.product',
@@ -101,8 +99,6 @@ class TicketsController extends Controller
      */
     public function assign(AssignTicketRequest $request, Ticket $ticket): JsonResponse
     {
-        $this->authorize('assign', $ticket);
-
         $data = $request->validated();
         $user = $request->user();
 

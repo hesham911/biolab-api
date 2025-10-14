@@ -10,6 +10,8 @@ use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
+use App\Models\ProductSerial;
+use App\Services\V1\VendorBranchResolver;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -67,6 +69,11 @@ class TicketsController extends Controller
 
         $customer = $user->employable;
 
+        // Resolve vendor branch based on the product serial's customer branch
+        $serial = ProductSerial::with('branch')->findOrFail($data['product_serial_id']);
+        $vendorBranch = app(VendorBranchResolver::class)
+            ->resolveForCustomerBranch($serial->branch);
+
         // Create ticket
         $ticket = Ticket::create([
             'customer_id' => $customer->id,
@@ -75,6 +82,7 @@ class TicketsController extends Controller
             'status' => TicketStatusEnum::REQUESTED,
             'priority' => $data['priority'] ?? 'normal',
             'requested_at' => now(),
+            'assigned_branch_id' => $vendorBranch?->id,
         ]);
 
         // Create client request details

@@ -18,6 +18,11 @@ class BranchResource extends JsonResource
         $data['city_name'] = $this->city->name;
         $data['state_name'] = $this->state->name;
 
+        // Provide a generic 'name' key for frontend selects
+        $locale = app()->getLocale();
+        $preferred = $locale === 'ar' ? ($this->name_ar ?: $this->name_en) : ($this->name_en ?: $this->name_ar);
+        $data['name'] = $preferred ?: ($this->name_en ?? $this->name_ar ?? '');
+
         return  $data;
     }
 }

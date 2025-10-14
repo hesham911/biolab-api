@@ -11,7 +11,7 @@ class AssignTicketRequest extends FormRequest
      */
     public function authorize(): bool
     {
-        return $this->user()->hasAnyRole(['super_admin', 'branch_admin']);
+        return true;
     }
 
     /**

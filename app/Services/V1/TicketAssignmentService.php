@@ -76,8 +76,13 @@ class TicketAssignmentService
             $query->where('branch_id', $branchId);
         })
         ->where('is_active', true)
-        ->with(['employee.user'])
-        ->get();
+        ->with(['employee'])
+        ->get()
+        ->map(function (Engineer $engineer) {
+            // Attach a flat 'name' for frontend selects
+            $engineer->setAttribute('name', $engineer->employee->name ?? null);
+            return $engineer;
+        });
     }
 
     public function getBranchesForCustomer(int $customerId): \Illuminate\Database\Eloquent\Collection

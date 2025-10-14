@@ -10,6 +10,7 @@ use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
+use App\Services\V1\VendorBranchResolver;
 use Illuminate\Support\Facades\DB;
 
 class PeriodicTicketService
@@ -23,6 +24,11 @@ class PeriodicTicketService
             // Validate customer and product serial belong to engineer's branch
             $this->validateBranchAccess($engineer, $customerId, $productSerialId);
 
+            // Resolve vendor branch considering engineer context and customer branch location
+            $resolver = app(VendorBranchResolver::class);
+            $serial = ProductSerial::with('branch')->findOrFail($productSerialId);
+            $vendorBranch = $resolver->resolveForPeriodic($engineer, $serial->branch);
+
             // Create ticket
             $ticket = Ticket::create([
                 'customer_id' => $customerId,
@@ -30,7 +36,7 @@ class PeriodicTicketService
                 'type' => TicketTypeEnum::PERIODIC,
                 'status' => TicketStatusEnum::ASSIGNED,
                 'priority' => $additionalData['priority'] ?? 'normal',
-                'assigned_branch_id' => $engineer->branches()->first()->id,
+                'assigned_branch_id' => $vendorBranch?->id,
                 'assigned_engineer_id' => $engineerId,
                 'assigned_at' => now(),
                 'notes' => $additionalData['notes'] ?? null,
