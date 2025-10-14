@@ -16,13 +16,11 @@ class SendsnefruProvider implements WhatsAppProviderInterface
 
     public function send(string $toE164, string $text): void
     {
-        Log::info('WA.sendsnefru.send.start', [
-            'to' => $toE164,
-            'len' => strlen($text)
-        ]);
-        $this->service->sendMessage($toE164, $text);
-        Log::info('WA.sendsnefru.send.end', [
-            'to' => $toE164
-        ]);
+        $ok = $this->service->sendMessage($toE164, $text);
+        if (!$ok) {
+            Log::error('WA.sendsnefru.send.failed', [
+                'to' => $toE164,
+            ]);
+        }
     }
 }

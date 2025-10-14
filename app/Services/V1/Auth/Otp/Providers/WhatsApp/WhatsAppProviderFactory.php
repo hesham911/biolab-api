@@ -10,7 +10,7 @@ class WhatsAppProviderFactory
     {
         $provider = config('auth_otp.whatsapp.provider', 'sendsnefru');
 
-        Log::info('WA.provider.selected', ['provider' => $provider]);
+        // Keep only error-level logs elsewhere; selection here is fine to omit
 
         return match ($provider) {
             'sendsnefru' => new SendsnefruProvider(),
