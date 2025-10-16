@@ -24,7 +24,7 @@ class StoreOrganizationRequest extends FormRequest
     {
         return [
             // Organization
-            'name_en'   => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'   => ['required', 'string', 'max:255'],
             'name_ar'   => ['required', 'string', 'max:255'],
             'type_id'   => [
                 'required', 'integer',
