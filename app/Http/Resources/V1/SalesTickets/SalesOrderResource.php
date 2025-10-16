@@ -14,7 +14,9 @@ class SalesOrderResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'source' => $this->source,
+            'source_label' => trans('sales_orders.source.' . $this->source),
             'status' => $this->status->value,
+            'status_label' => trans('sales_orders.status.' . $this->status->value),
             'priority' => $this->priority,
             'notes' => $this->notes,
             'timestamps' => [
@@ -26,10 +28,20 @@ class SalesOrderResource extends JsonResource
                 'delivered_at' => optional($this->delivered_at)?->toDateTimeString(),
             ],
             'customer' => $this->whenLoaded('customer', function () {
-                return [ 'id' => $this->customer->id, 'name' => $this->customer->name ?? null ];
+                return [
+                    'id' => $this->customer->id,
+                    'name' => $this->customer->employee->name ?? null,
+                ];
             }),
             'branch' => $this->whenLoaded('branch', function () {
-                return [ 'id' => $this->branch->id, 'name' => $this->branch->name ?? null ];
+                $locale = app()->getLocale();
+                $name = $locale === 'ar'
+                    ? ($this->branch->name_ar ?: $this->branch->name_en)
+                    : ($this->branch->name_en ?: $this->branch->name_ar);
+                return [
+                    'id' => $this->branch->id,
+                    'name' => $name,
+                ];
             }),
             'seller' => $this->whenLoaded('seller', fn() => [ 'id' => $this->seller->id, 'name' => $this->seller->employee->name ?? null ]),
             'exhibition' => $this->whenLoaded('exhibition', fn() => [ 'id' => $this->exhibition->id, 'name' => $this->exhibition->employee->name ?? null ]),

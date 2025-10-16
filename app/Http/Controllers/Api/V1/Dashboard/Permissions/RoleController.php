@@ -17,13 +17,38 @@ class RoleController extends Controller
 {
     public function getAllPermissions(): JsonResponse
     {
-        $permissions = Permission::get();
+        $permissions = Permission::all();
+
+        // تجميع الصلاحيات حسب الـ group
+        $grouped = [];
+        foreach ($permissions as $permission) {
+            $groupKey = $permission->group ?? 'other';
+            
+            if (!isset($grouped[$groupKey])) {
+                $grouped[$groupKey] = [
+                    'group' => $groupKey,
+                    'group_label_ar' => $permission->group_label_ar ?? 'أخرى',
+                    'group_label_en' => $permission->group_label_en ?? 'Other',
+                    'permissions' => []
+                ];
+            }
+            
+            $grouped[$groupKey]['permissions'][] = [
+                'id' => $permission->id,
+                'name' => $permission->name,
+                'slug_ar' => $permission->slug_ar,
+                'slug_en' => $permission->slug_en,
+            ];
+        }
+
+        // تحويل إلى مصفوفة مرتبة
+        $groups = array_values($grouped);
 
         return $this->apiResponse(
-            'success Data return',
+            'success',
             __('roles.responses.index'),
             null,
-            PermissionResource::collection($permissions),
+            $groups,
             200
         );
     }

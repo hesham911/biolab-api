@@ -1067,6 +1067,59 @@
 										}
 									},
 									"response": []
+								},
+								{
+									"name": "add signature to ticket visit",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "formdata",
+											"formdata": [
+												{
+													"key": "role",
+													"value": "instrument_user",
+													"description": "engineer|instrument_user",
+													"type": "text"
+												},
+												{
+													"key": "name",
+													"value": "Customer Name",
+													"type": "text"
+												},
+												{
+													"key": "signature",
+													"type": "file",
+													"src": []
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/customers/tickets/:ticket/visits/:visit/signature",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"customers",
+												"tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"signature"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
 								}
 							]
 						}
@@ -1276,33 +1329,6 @@
 												"tickets",
 												":ticket",
 												"reject"
-											],
-											"variable": [
-												{
-													"key": "ticket",
-													"value": "1"
-												}
-											]
-										}
-									},
-									"response": []
-								},
-								{
-									"name": "start visit",
-									"request": {
-										"method": "POST",
-										"header": [],
-										"url": {
-											"raw": "{{url}}/engineers/tickets/:ticket/visits/start",
-											"host": [
-												"{{url}}"
-											],
-											"path": [
-												"engineers",
-												"tickets",
-												":ticket",
-												"visits",
-												"start"
 											],
 											"variable": [
 												{
@@ -1696,13 +1722,13 @@
 									"response": []
 								},
 								{
-									"name": "create periodic ticket",
+									"name": "create periodic ticket with report",
 									"request": {
 										"method": "POST",
 										"header": [],
 										"body": {
-											"mode": "urlencoded",
-											"urlencoded": [
+											"mode": "formdata",
+											"formdata": [
 												{
 													"key": "customer_id",
 													"value": "1",
@@ -1717,20 +1743,70 @@
 													"key": "priority",
 													"value": "normal",
 													"description": "normal|urgent",
-													"type": "text",
-													"disabled": true
+													"type": "text"
 												},
 												{
 													"key": "scheduled_for",
 													"value": "2025-10-20 10:00:00",
-													"type": "text",
-													"disabled": true
+													"type": "text"
 												},
 												{
 													"key": "notes",
 													"value": "Regular maintenance",
+													"type": "text"
+												},
+												{
+													"key": "received_by[0]",
+													"value": "1",
 													"type": "text",
-													"disabled": true
+													"description": "Array of received_by_option IDs"
+												},
+												{
+													"key": "job_completed",
+													"value": "1",
+													"type": "text",
+													"description": "0 or 1"
+												},
+												{
+													"key": "instrument_working",
+													"value": "1",
+													"type": "text",
+													"description": "0 or 1"
+												},
+												{
+													"key": "mat_no",
+													"value": "MAT-12345",
+													"type": "text"
+												},
+												{
+													"key": "description",
+													"value": "Replaced sensor",
+													"type": "text"
+												},
+												{
+													"key": "quantity",
+													"value": "1",
+													"type": "text"
+												},
+												{
+													"key": "alarm_code",
+													"value": "E001",
+													"type": "text"
+												},
+												{
+													"key": "alarm_description",
+													"value": "Sensor malfunction",
+													"type": "text"
+												},
+												{
+													"key": "action",
+													"value": "Sensor replacement",
+													"type": "text"
+												},
+												{
+													"key": "note",
+													"value": "All systems working",
+													"type": "text"
 												}
 											]
 										},
@@ -1814,6 +1890,91 @@
 												{
 													"key": "to",
 													"value": "2025-10-31"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "add signature to periodic ticket",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"body": {
+											"mode": "formdata",
+											"formdata": [
+												{
+													"key": "role",
+													"value": "engineer",
+													"description": "engineer|instrument_user",
+													"type": "text"
+												},
+												{
+													"key": "name",
+													"value": "John Doe",
+													"type": "text"
+												},
+												{
+													"key": "signature",
+													"type": "file",
+													"src": []
+												}
+											]
+										},
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets/:ticket/visits/:visit/signature",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"signature"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
+												}
+											]
+										}
+									},
+									"response": []
+								},
+								{
+									"name": "finish periodic ticket visit",
+									"request": {
+										"method": "POST",
+										"header": [],
+										"url": {
+											"raw": "{{url}}/engineers/periodic-tickets/:ticket/visits/:visit/finish",
+											"host": [
+												"{{url}}"
+											],
+											"path": [
+												"engineers",
+												"periodic-tickets",
+												":ticket",
+												"visits",
+												":visit",
+												"finish"
+											],
+											"variable": [
+												{
+													"key": "ticket",
+													"value": "1"
+												},
+												{
+													"key": "visit",
+													"value": "1"
 												}
 											]
 										}

@@ -48,9 +48,45 @@ class AuthController extends Controller
         // 6) اصنع توكن Sanctum
         $token = $user->createToken('dashboard')->plainTextToken;
 
+        // تحميل الأدوار والصلاحيات
+        $user->load(['roles.permissions', 'media']);
+
+        // استخراج الصلاحيات
+        $permissions = $user->getAllPermissions()->map(function ($permission) {
+            return [
+                'id' => $permission->id,
+                'name' => $permission->name,
+                'slug_ar' => $permission->slug_ar,
+                'slug_en' => $permission->slug_en,
+                'group' => $permission->group,
+                'group_label_ar' => $permission->group_label_ar,
+                'group_label_en' => $permission->group_label_en,
+            ];
+        });
+
+        // استخراج الأدوار
+        $roles = $user->roles->map(function ($role) {
+            return [
+                'id' => $role->id,
+                'name' => $role->name,
+                'slug_ar' => $role->slug_ar,
+                'slug_en' => $role->slug_en,
+            ];
+        });
+
         return response()->json([
             'token' => $token,
-            'user'  => $user, // أو Resource لو حابب
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'username' => $user->username,
+                'email' => $user->email,
+                'is_active' => $user->is_active,
+                'type' => $user->type,
+                'avatar' => $user->getFirstMediaUrl('images', 'thumb-webp') ?: $user->getFirstMediaUrl('images', 'thumb-jpg'),
+                'roles' => $roles,
+                'permissions' => $permissions,
+            ],
         ]);
     }
 

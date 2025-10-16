@@ -19,6 +19,10 @@ class PermissionResource extends JsonResource
             'name'      => $this->name,
             'slug_en'   => $this->slug_en,
             'slug_ar'   => $this->slug_ar,
+            'type'      => $this->type,
+            'group'     => $this->group ?? null,
+            'group_label_ar' => $this->group_label_ar ?? null,
+            'group_label_en' => $this->group_label_en ?? null,
         ];
     }
 }
