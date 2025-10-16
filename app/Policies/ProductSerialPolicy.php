@@ -15,8 +15,8 @@ class ProductSerialPolicy
      */
     public function viewAny(User $user): bool
     {
-        // Allow super admin and branch admin to view product serials
-        return $user->hasAnyRole(['super-admin', 'super_admin', 'branch-admin', 'branch_admin']);
+        // User (admin) can view product serials
+        return true;
     }
 
     /**
@@ -24,18 +24,14 @@ class ProductSerialPolicy
      */
     public function view(User $user, ProductSerial $productSerial): bool
     {
-        // Super admin can view all product serials
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
+        // If user has no branches, they can view all product serials (super admin)
+        $userBranchIds = $user->branches()->pluck('id');
+        if ($userBranchIds->isEmpty()) {
             return true;
         }
-
-        // Branch admin can view product serials for their branches
-        if ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
-            $userBranchIds = $user->branches()->pluck('branch_id');
-            return $userBranchIds->contains($productSerial->branch_id);
-        }
-
-        return false;
+        
+        // Otherwise, check if product serial belongs to user's branches
+        return $userBranchIds->contains($productSerial->branch_id);
     }
 
     /**
@@ -43,8 +39,8 @@ class ProductSerialPolicy
      */
     public function create(User $user): bool
     {
-        // Only super admin and branch admin can create product serials
-        return $user->hasAnyRole(['super-admin', 'super_admin', 'branch-admin', 'branch_admin']);
+        // User (admin) can create product serials
+        return true;
     }
 
     /**
@@ -52,18 +48,14 @@ class ProductSerialPolicy
      */
     public function update(User $user, ProductSerial $productSerial): bool
     {
-        // Super admin can update all product serials
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
+        // If user has no branches, they can update all product serials (super admin)
+        $userBranchIds = $user->branches()->pluck('id');
+        if ($userBranchIds->isEmpty()) {
             return true;
         }
-
-        // Branch admin can update product serials for their branches
-        if ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
-            $userBranchIds = $user->branches()->pluck('branch_id');
-            return $userBranchIds->contains($productSerial->branch_id);
-        }
-
-        return false;
+        
+        // Otherwise, check if product serial belongs to user's branches
+        return $userBranchIds->contains($productSerial->branch_id);
     }
 
     /**
@@ -71,7 +63,13 @@ class ProductSerialPolicy
      */
     public function delete(User $user, ProductSerial $productSerial): bool
     {
-        // Only super admin can delete product serials
-        return $user->hasRole('super-admin') || $user->hasRole('super_admin');
+        // If user has no branches, they can delete all product serials (super admin)
+        $userBranchIds = $user->branches()->pluck('id');
+        if ($userBranchIds->isEmpty()) {
+            return true;
+        }
+        
+        // Otherwise, check if product serial belongs to user's branches
+        return $userBranchIds->contains($productSerial->branch_id);
     }
 }

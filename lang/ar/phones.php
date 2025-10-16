@@ -53,5 +53,6 @@ return [
 
         'phones.*.type.in'               => 'نوع الهاتف غير صحيح. القيم المسموحة: :values.',
         'phones.*.is_primary.boolean'    => 'حقل الهاتف الأساسي يجب أن يكون قيمة منطقية.',
+        'number_invalid'                 => 'الرقم غير صحيح'
     ],
 ];

@@ -9,39 +9,66 @@ use Illuminate\Auth\Access\Response;
 class TicketPolicy
 {
     /**
+     * Check if the authenticated user is a User model (admin)
+     */
+    private function isUser($user): bool
+    {
+        return $user instanceof \App\Models\User;
+    }
+
+    /**
+     * Check if the authenticated user is an Employee model (customer/engineer/etc)
+     */
+    private function isEmployee($user): bool
+    {
+        return $user instanceof \App\Models\Employee;
+    }
+
+    /**
      * Determine whether the user can view any tickets.
      */
-    public function viewAny(User $user): bool
+    public function viewAny($user): bool
     {
-        return $user->hasAnyRole(['super-admin', 'super_admin', 'branch-admin', 'branch_admin', 'engineer', 'customer']);
+        // User (admin) can view all tickets
+        if ($this->isUser($user)) {
+            return true;
+        }
+
+        // Employee (customer/engineer) can view tickets
+        if ($this->isEmployee($user)) {
+            return $user->isCustomer() || $user->isEngineer();
+        }
+
+        return false;
     }
 
     /**
      * Determine whether the user can view the ticket.
      */
-    public function view(User $user, Ticket $ticket): bool
+    public function view($user, Ticket $ticket): bool
     {
-        // Super admin can view all tickets
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
-            return true;
-        }
-
-        // Branch admin can view tickets for their branches
-        if ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
+        // User (admin) can view all tickets or tickets for their branches
+        if ($this->isUser($user)) {
+            // If user has no branches, they can view all tickets (super admin)
             $userBranchIds = $user->branches()->pluck('branch_id');
+            if ($userBranchIds->isEmpty()) {
+                return true;
+            }
+            
+            // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
 
-        // Engineer can view assigned tickets
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Employee (engineer) can view assigned tickets
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $ticket->assigned_engineer_id === $engineer->id;
         }
 
-        // Customer can view their own tickets
-        if ($user->hasRole('customer')) {
-            $customer = $user->employee?->employable;
+        // Employee (customer) can view their own tickets
+        if ($this->isEmployee($user) && $user->isCustomer()) {
+            $customer = $user->employable;
             if (!$customer) return false;
             return $ticket->customer_id === $customer->id;
         }
@@ -52,23 +79,27 @@ class TicketPolicy
     /**
      * Determine whether the user can create tickets.
      */
-    public function create(User $user): bool
+    public function create($user): bool
     {
-        return $user->hasRole('customer');
+        // Customer can create client_request tickets
+        // Engineer can create periodic tickets
+        return $this->isEmployee($user) && ($user->isCustomer() || $user->isEngineer());
     }
 
     /**
      * Determine whether the user can update the ticket.
      */
-    public function update(User $user, Ticket $ticket): bool
+    public function update($user, Ticket $ticket): bool
     {
-        // Only super admin and branch admin can update tickets
-        if ($user->hasRole('super-admin') || $user->hasRole('super_admin')) {
-            return true;
-        }
-
-        if ($user->hasRole('branch-admin') || $user->hasRole('branch_admin')) {
+        // Only User (admin) can update tickets
+        if ($this->isUser($user)) {
+            // If user has no branches, they can update all tickets (super admin)
             $userBranchIds = $user->branches()->pluck('branch_id');
+            if ($userBranchIds->isEmpty()) {
+                return true;
+            }
+            
+            // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
 
@@ -78,25 +109,35 @@ class TicketPolicy
     /**
      * Determine whether the user can delete the ticket.
      */
-    public function delete(User $user, Ticket $ticket): bool
+    public function delete($user, Ticket $ticket): bool
     {
-        // Only super admin can delete tickets
-        return $user->hasRole('super-admin') || $user->hasRole('super_admin');
+        // Only User (admin) can delete tickets
+        if ($this->isUser($user)) {
+            // If user has no branches, they can delete all tickets (super admin)
+            $userBranchIds = $user->branches()->pluck('branch_id');
+            if ($userBranchIds->isEmpty()) {
+                return true;
+            }
+            
+            // Otherwise, check if ticket belongs to user's branches
+            return $userBranchIds->contains($ticket->assigned_branch_id);
+        }
+
+        return false;
     }
 
     /**
      * Determine whether the user can assign the ticket.
      */
-    public function assign(User $user, Ticket $ticket): bool
+    public function assign($user, Ticket $ticket): bool
     {
-        // Super admin and branch admin can assign tickets
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        if ($user->hasRole('branch_admin')) {
-            // Branch admin can only assign tickets that are visible to their branches
+        // Only User (admin) can assign tickets
+        if ($this->isUser($user)) {
+            // If user has no branches, they can assign all tickets (super admin)
             $userBranchIds = $user->branches()->pluck('branch_id');
+            if ($userBranchIds->isEmpty()) {
+                return true;
+            }
             
             // If ticket is not assigned yet, check if customer belongs to user's branches
             if (!$ticket->assigned_branch_id) {
@@ -104,6 +145,7 @@ class TicketPolicy
                 return $userBranchIds->intersect($customerBranchIds)->isNotEmpty();
             }
             
+            // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
 
@@ -113,15 +155,17 @@ class TicketPolicy
     /**
      * Determine whether the user can transfer the ticket.
      */
-    public function transfer(User $user, Ticket $ticket): bool
+    public function transfer($user, Ticket $ticket): bool
     {
-        // Super admin and branch admin can transfer tickets
-        if ($user->hasRole('super_admin')) {
-            return true;
-        }
-
-        if ($user->hasRole('branch_admin')) {
+        // Only User (admin) can transfer tickets
+        if ($this->isUser($user)) {
+            // If user has no branches, they can transfer all tickets (super admin)
             $userBranchIds = $user->branches()->pluck('branch_id');
+            if ($userBranchIds->isEmpty()) {
+                return true;
+            }
+            
+            // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
 
@@ -131,11 +175,11 @@ class TicketPolicy
     /**
      * Determine whether the user can accept the ticket.
      */
-    public function accept(User $user, Ticket $ticket): bool
+    public function accept($user, Ticket $ticket): bool
     {
-        // Only assigned engineer can accept tickets
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Only Employee (engineer) can accept tickets
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $ticket->assigned_engineer_id === $engineer->id;
         }
@@ -146,11 +190,11 @@ class TicketPolicy
     /**
      * Determine whether the user can reject the ticket.
      */
-    public function reject(User $user, Ticket $ticket): bool
+    public function reject($user, Ticket $ticket): bool
     {
-        // Only assigned engineer can reject tickets
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Only Employee (engineer) can reject tickets
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $ticket->assigned_engineer_id === $engineer->id;
         }
@@ -158,29 +202,15 @@ class TicketPolicy
         return false;
     }
 
-    /**
-     * Determine whether the user can start a visit for the ticket.
-     */
-    public function startVisit(User $user, Ticket $ticket): bool
-    {
-        // Only assigned engineer can start visits
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
-            if (!$engineer) return false;
-            return $ticket->assigned_engineer_id === $engineer->id;
-        }
-
-        return false;
-    }
 
     /**
      * Determine whether the user can submit a report for the visit.
      */
-    public function submitReport(User $user, \App\Models\TicketVisit $visit): bool
+    public function submitReport($user, \App\Models\TicketVisit $visit): bool
     {
-        // Only assigned engineer can submit reports
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Only Employee (engineer) can submit reports
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $visit->engineer_id === $engineer->id;
         }
@@ -191,13 +221,20 @@ class TicketPolicy
     /**
      * Determine whether the user can add signatures to the visit.
      */
-    public function addSignature(User $user, \App\Models\TicketVisit $visit): bool
+    public function addSignature($user, \App\Models\TicketVisit $visit): bool
     {
-        // Only assigned engineer can add signatures
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Employee (engineer) can add signatures for their visits
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $visit->engineer_id === $engineer->id;
+        }
+
+        // Employee (customer) can add signatures for their tickets
+        if ($this->isEmployee($user) && $user->isCustomer()) {
+            $customer = $user->employable;
+            if (!$customer) return false;
+            return $visit->ticket->customer_id === $customer->id;
         }
 
         return false;
@@ -206,11 +243,11 @@ class TicketPolicy
     /**
      * Determine whether the user can finish the visit.
      */
-    public function finishVisit(User $user, \App\Models\TicketVisit $visit): bool
+    public function finishVisit($user, \App\Models\TicketVisit $visit): bool
     {
-        // Only assigned engineer can finish visits
-        if ($user->hasRole('engineer')) {
-            $engineer = $user->employee?->employable;
+        // Only Employee (engineer) can finish visits
+        if ($this->isEmployee($user) && $user->isEngineer()) {
+            $engineer = $user->employable;
             if (!$engineer) return false;
             return $visit->engineer_id === $engineer->id;
         }

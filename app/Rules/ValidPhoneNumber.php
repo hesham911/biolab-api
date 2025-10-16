@@ -53,6 +53,7 @@ class ValidPhoneNumber implements Rule, DataAwareRule
 
         try {
             $proto = $util->parse($value, $region);
+
             if (!$util->isValidNumber($proto)) {
                 $this->message = trans('phones.validation.number_invalid');
                 return false;

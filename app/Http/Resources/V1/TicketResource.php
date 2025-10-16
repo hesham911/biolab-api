@@ -23,7 +23,6 @@ class TicketResource extends JsonResource
             'queued_at' => $this->queued_at?->toISOString(),
             'assigned_at' => $this->assigned_at?->toISOString(),
             'accepted_at' => $this->accepted_at?->toISOString(),
-            'visit_started_at' => $this->visit_started_at?->toISOString(),
             'report_submitted_at' => $this->report_submitted_at?->toISOString(),
             'completed_at' => $this->completed_at?->toISOString(),
             'rejected_at' => $this->rejected_at?->toISOString(),
@@ -37,8 +36,8 @@ class TicketResource extends JsonResource
             'customer' => $this->whenLoaded('customer', function () {
                 return [
                     'id' => $this->customer->id,
-                    'name' => $this->customer->employee->user->name ?? null,
-                    'email' => $this->customer->employee->user->email ?? null,
+                    'name' => $this->customer->employee->name ?? null,
+                    'email' => $this->customer->employee->email ?? null,
                     'organization' => $this->customer->organization->name ?? null,
                 ];
             }),
@@ -66,8 +65,8 @@ class TicketResource extends JsonResource
             'assigned_engineer' => $this->whenLoaded('assignedEngineer', function () {
                 return [
                     'id' => $this->assignedEngineer->id,
-                    'name' => $this->assignedEngineer->employee->user->name ?? null,
-                    'email' => $this->assignedEngineer->employee->user->email ?? null,
+                    'name' => $this->assignedEngineer->employee->name ?? null,
+                    'email' => $this->assignedEngineer->employee->email ?? null,
                 ];
             }),
 
@@ -90,7 +89,7 @@ class TicketResource extends JsonResource
                         'ended_at' => $visit->ended_at?->toISOString(),
                         'is_final' => $visit->is_final,
                         'duration_minutes' => $visit->getDurationInMinutes(),
-                        'engineer' => $visit->engineer->employee->user->name ?? null,
+                        'engineer' => $visit->engineer->employee->name ?? null,
                         'report_form' => $visit->reportForm ? [
                             'is_complete' => $visit->reportForm->isComplete(),
                             'job_completed' => $visit->reportForm->job_completed,

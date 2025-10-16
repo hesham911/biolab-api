@@ -53,5 +53,6 @@ return [
 
         'phones.*.type.in'               => 'The phone type is invalid. Allowed values: :values.',
         'phones.*.is_primary.boolean'    => 'The primary phone field must be true or false.',
+        'number_invalid'                 => 'Number is not correct'
     ],
 ];

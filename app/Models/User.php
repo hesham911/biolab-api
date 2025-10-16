@@ -61,15 +61,43 @@ class User extends Authenticatable implements HasMedia
         ];
     }
 
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('images')
+            ->useDisk('storage')
+            ->withResponsiveImages();
+    }
+
+
     public function registerMediaConversions(?Media $media = null): void
     {
-        $this->addMediaConversion('thumb')
+        $this->addMediaConversion('thumb-webp')
+            ->performOnCollections('images')
+            ->fit(Fit::Crop, 300, 300)         // قص مركزي مع تحجيم
+            ->format('webp')
+            ->quality(82)
+            ->queued();
+
+        $this->addMediaConversion('thumb-jpg') // Fallback
+        ->performOnCollections('images')
             ->fit(Fit::Crop, 300, 300)
-            ->format('webp');
+            ->format('jpg')
+            ->quality(85)
+            ->queued();
 
+        $this->addMediaConversion('square-400-webp')
+            ->performOnCollections('images')
+            ->fit(Fit::Crop, 400, 400)
+            ->format('webp')
+            ->quality(85)
+            ->queued();
 
-        $this->addMediaConversion('square-center')
-            ->crop(400, 400, CropPosition::Center);
+        $this->addMediaConversion('square-400-jpg') // Fallback
+        ->performOnCollections('images')
+            ->fit(Fit::Crop, 400, 400)
+            ->format('jpg')
+            ->quality(87)
+            ->queued();
     }
 
     public function loginUrl(): string

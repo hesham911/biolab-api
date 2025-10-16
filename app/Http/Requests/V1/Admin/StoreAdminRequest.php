@@ -22,7 +22,7 @@ class StoreAdminRequest extends FormRequest
             'name'       => ['required', 'string', 'max:255'],
             'email'      => ['required', 'email:rfc,dns','unique:users'],
             'role'       => ['sometimes', 'exists:roles,name'],
-            'image'      => ['required', new StrictImage()],
+            'image'      => ['nullable', new StrictImage()],
         ];
     }
 

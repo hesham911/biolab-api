@@ -26,7 +26,6 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/{ticket}/reject', [TicketReportsController::class, 'reject']);
 
             // Visit management
-            Route::post('/{ticket}/visits/start', [TicketReportsController::class, 'startVisit']);
             Route::post('/{ticket}/visits/{visit}/report', [TicketReportsController::class, 'submitReportForm']);
             Route::post('/{ticket}/visits/{visit}/signature', [TicketReportsController::class, 'addSignature']);
             Route::post('/{ticket}/visits/{visit}/finish', [TicketReportsController::class, 'finishVisit']);

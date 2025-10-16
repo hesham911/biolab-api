@@ -16,37 +16,6 @@ use Illuminate\Support\Facades\Storage;
 
 class TicketReportService
 {
-    public function startVisit(Ticket $ticket, int $engineerId): TicketVisit
-    {
-        return DB::transaction(function () use ($ticket, $engineerId) {
-            // Validate engineer assignment
-            if ($ticket->assigned_engineer_id !== $engineerId) {
-                throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
-            }
-
-            if (!$ticket->canBeAccepted()) {
-                throw new \InvalidArgumentException('Ticket cannot be started in current status');
-            }
-
-            // Update ticket status
-            $ticket->update([
-                'status' => TicketStatusEnum::IN_VISIT,
-                'accepted_at' => now(),
-                'visit_started_at' => now(),
-            ]);
-
-            // Create or update visit
-            $visit = $ticket->visits()->firstOrCreate([
-                'visit_no' => 1,
-                'engineer_id' => $engineerId,
-                'source' => $ticket->isClientRequest() ? VisitSourceEnum::CLIENT_REQUEST : VisitSourceEnum::PERIODIC,
-            ], [
-                'started_at' => now(),
-            ]);
-
-            return $visit;
-        });
-    }
 
     public function submitReportForm(TicketVisit $visit, array $formData): TicketReportForm
     {
@@ -180,6 +149,17 @@ class TicketReportService
                 'status' => TicketStatusEnum::ACCEPTED,
                 'accepted_at' => now(),
             ]);
+
+            // Create TicketVisit for client_request tickets only
+            if ($ticket->isClientRequest()) {
+                TicketVisit::create([
+                    'ticket_id' => $ticket->id,
+                    'visit_no' => 1,
+                    'engineer_id' => $engineerId,
+                    'source' => VisitSourceEnum::CLIENT_REQUEST,
+                    'started_at' => now(),
+                ]);
+            }
 
             return $ticket->fresh();
         });

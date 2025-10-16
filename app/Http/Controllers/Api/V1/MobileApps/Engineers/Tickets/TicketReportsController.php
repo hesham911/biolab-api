@@ -6,7 +6,6 @@ use App\Enum\SignatureRoleEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AcceptTicketRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\RejectTicketRequest;
-use App\Http\Requests\V1\MobileApps\Engineers\Tickets\StartVisitRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\SubmitReportFormRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AddSignatureRequest;
 use App\Http\Resources\V1\TicketResource;
@@ -33,12 +32,14 @@ class TicketReportsController extends Controller
      */
     public function accept(AcceptTicketRequest $request, Ticket $ticket): JsonResponse
     {
-        $this->authorize('accept', $ticket);
 
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
 
         $acceptedTicket = $this->reportService->acceptTicket($ticket, $engineer->id);
+        
+        // Load visits to include newly created visit
+        $acceptedTicket->load(['visits.reportForm', 'visits.signatures']);
 
         return $this->apiResponse(
             'success',
@@ -53,10 +54,9 @@ class TicketReportsController extends Controller
      */
     public function reject(RejectTicketRequest $request, Ticket $ticket): JsonResponse
     {
-        $this->authorize('reject', $ticket);
 
         $user = $request->user();
-        $engineer = $user->employee->employable;
+        $engineer = $user->employable;
         $data = $request->validated();
 
         $rejectedTicket = $this->reportService->rejectTicket(
@@ -73,36 +73,12 @@ class TicketReportsController extends Controller
         );
     }
 
-    /**
-     * Start a visit for a ticket.
-     */
-    public function startVisit(StartVisitRequest $request, Ticket $ticket): JsonResponse
-    {
-        $this->authorize('startVisit', $ticket);
-
-        $user = $request->user();
-        $engineer = $user->employee->employable;
-
-        $visit = $this->reportService->startVisit($ticket, $engineer->id);
-
-        return $this->apiResponse(
-            'success',
-            'Visit started successfully',
-            null,
-            [
-                'visit_id' => $visit->id,
-                'ticket' => new TicketResource($ticket->fresh()),
-            ]
-        );
-    }
 
     /**
      * Submit report form for a visit.
      */
     public function submitReportForm(SubmitReportFormRequest $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
-        $this->authorize('submitReport', $visit);
-
         $data = $request->validated();
         $reportForm = $this->reportService->submitReportForm($visit, $data);
 
