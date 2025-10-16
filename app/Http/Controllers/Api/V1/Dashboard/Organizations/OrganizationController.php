@@ -107,14 +107,19 @@ class OrganizationController extends Controller
                 /** @var Customer $owner */
                 $owner = Customer::query()->create([
                     'organization_id' => $org->id,
-                    'name'            => $data['manager']['name'],
-                    'email'           => $data['manager']['email'],
-                    'password'        => bcrypt(Str::random(8)),
                     'type'            => 'owner',
                     'is_active'       => true,
                 ]);
 
-                // أرقام المالك
+                $employee = $owner->employee()->create([
+                    'name' => $data['manager']['name'],
+                    'username' => $data['manager']['email'],
+                    'email' => $data['manager']['email'],
+                    'password' => bcrypt(Str::random(8)),
+                    'type' => 'customer',
+                    'is_active' => true,
+                ]);
+
                 $phones->addMany($owner, $data['manager']['phones'] ?? []);
             }
 
