@@ -20,7 +20,7 @@ class StoreRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'slug_en'     => 'required|string|regex:/^[A-Za-z ]+$/|max:255',
+            'slug_en'     => 'required|string|max:255',
             'slug_ar'     => 'required|string|max:240',
             'permissions' => 'required|array',
             'permissions.*'=> 'required|exists:permissions,name',

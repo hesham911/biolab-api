@@ -18,7 +18,7 @@ class UpdateRoleRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'slug_en'      => ['sometimes', 'required', 'string', 'regex:/^[A-Za-z ]+$/', 'max:255'],
+            'slug_en'      => ['sometimes', 'required', 'string', 'max:255'],
             'slug_ar'      => ['sometimes', 'required', 'string', 'max:240'],
             'permissions'  => ['sometimes', 'array'],
             'permissions.*'=> ['required_with:permissions', 'exists:permissions,name'],

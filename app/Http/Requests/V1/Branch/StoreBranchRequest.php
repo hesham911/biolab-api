@@ -21,10 +21,10 @@ class StoreBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'                => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'                => ['required', 'string', 'max:255'],
             'name_ar'                => ['required', 'string', 'max:255'],
 
-            'address_en'             => ['required', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'address_en'             => ['required', 'string'],
             'address_ar'             => ['required', 'string'],
 
             'latitude'               => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],

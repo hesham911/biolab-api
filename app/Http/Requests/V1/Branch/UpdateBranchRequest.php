@@ -18,10 +18,10 @@ class UpdateBranchRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'           => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'           => ['sometimes', 'string', 'max:255'],
             'name_ar'           => ['sometimes', 'string', 'max:255'],
 
-            'address_en'        => ['sometimes', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'address_en'        => ['sometimes', 'string'],
             'address_ar'        => ['sometimes', 'string'],
 
             'latitude'          => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],

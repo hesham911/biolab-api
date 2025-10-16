@@ -18,7 +18,7 @@ class UpdateOrganizationTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'   => ['sometimes', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'   => ['sometimes', 'string', 'max:255'],
             'name_ar'   => ['sometimes', 'string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
         ];

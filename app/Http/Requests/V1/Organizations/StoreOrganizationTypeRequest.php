@@ -18,7 +18,7 @@ class StoreOrganizationTypeRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'   => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'   => ['required', 'string', 'max:255'],
             'name_ar'   => ['required', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
         ];

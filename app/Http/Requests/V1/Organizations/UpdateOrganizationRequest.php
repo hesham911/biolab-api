@@ -25,7 +25,7 @@ class UpdateOrganizationRequest extends FormRequest
 
         return [
             // Organization
-            'name_en'   => ['sometimes','string','max:255','regex:/^[A-Za-z ]+$/'],
+            'name_en'   => ['sometimes','string','max:255'],
             'name_ar'   => ['sometimes','string','max:255'],
             'type_id'   => ['sometimes','integer','exists:organization_types,id'],
             'is_active' => ['sometimes','boolean'],

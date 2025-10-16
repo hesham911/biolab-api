@@ -23,10 +23,10 @@ class StoreProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'         => ['required', 'string', 'max:255', 'regex:/^[A-Za-z ]+$/'],
+            'name_en'         => ['required', 'string', 'max:255'],
             'name_ar'         => ['required', 'string', 'max:255'],
 
-            'description_en'  => ['required', 'string', 'regex:/^[A-Za-z ]+$/'],
+            'description_en'  => ['required', 'string'],
             'description_ar'  => ['required', 'string'],
             'price'           =>['required','min:1'],
             'is_active'       =>['nullable','boolean'],
