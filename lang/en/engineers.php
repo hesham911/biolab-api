@@ -25,13 +25,13 @@ return [
     ],
 
     'responses' => [
-        'create'             => 'Customer created successfully.',
-        'update'             => 'Customer updated successfully.',
-        'delete'             => 'Customer deleted successfully.',
-        'index'              => 'Customers fetched successfully.',
-        'show'               => 'Customer fetched successfully.',
-        'un-send-password'   => 'Fail sent password to Customer',
-        'send-password'      => 'success sent password to Customer',
+        'create'             => 'Engineer created successfully.',
+        'update'             => 'Engineer updated successfully.',
+        'delete'             => 'Engineer deleted successfully.',
+        'index'              => 'Engineer fetched successfully.',
+        'show'               => 'Engineer fetched successfully.',
+        'un-send-password'   => 'Fail sent password to Engineer',
+        'send-password'      => 'success sent password to Engineer',
     ],
 
     'mail'       => [

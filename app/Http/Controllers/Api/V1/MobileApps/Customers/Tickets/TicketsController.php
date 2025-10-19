@@ -70,9 +70,9 @@ class TicketsController extends Controller
         $customer = $user->employable;
 
         // Resolve vendor branch based on the product serial's customer branch
-        $serial = ProductSerial::with('branch')->findOrFail($data['product_serial_id']);
+        //$serial = ProductSerial::with('branch')->findOrFail($data['product_serial_id']);
         $vendorBranch = app(VendorBranchResolver::class)
-            ->resolveForCustomerBranch($serial->branch);
+            ->resolveForCustomerBranch($customer->branch);
 
         // Create ticket
         $ticket = Ticket::create([
