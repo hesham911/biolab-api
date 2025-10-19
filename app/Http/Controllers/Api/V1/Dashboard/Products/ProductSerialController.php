@@ -105,6 +105,9 @@ class ProductSerialController extends Controller
             if ($request->has('operating_date')){
                 $data['operating_date'] = $request->operating_date;
             }
+            if ($request->has('status')){
+                $data['status'] = $request->status;
+            }
 
             /** @var ProductSerial $productSerial */
             $productSerial = ProductSerial::query()->create($data);
