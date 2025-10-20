@@ -45,7 +45,9 @@ class OrganizationController extends Controller
     {
         $data = $organization->load([
             'media',
-            'branches',
+            'branches.city',
+            'branches.state',
+            'branches.country',
             'type',
             'customers' => fn($q) => $q->where('type','owner')->with(['phones','employee']),
 
@@ -81,24 +83,22 @@ class OrganizationController extends Controller
                 );
             }
 
-            // 2) إنشاء الفروع (هنستعمل الهيلبر لاحقًا)
-            foreach ($data['branches'] as $b) {
-                $territory = TerritoryResolver::byCityIdOrFail($b['city_id']);
+            // 2) إنشاء الفرع الرئيسي تلقائياً
+            $territory = TerritoryResolver::byCityIdOrFail($data['city_id']);
 
-                Branch::query()->create([
-                    'organization_id' => $org->id,
-                    'name_en'         => $b['name_en'],
-                    'name_ar'         => $b['name_ar'],
-                    'address_en'      => $b['address_en'] ?? null,
-                    'address_ar'      => $b['address_ar'] ?? null,
-                    'latitude'        => $b['latitude'] ?? null,
-                    'longitude'       => $b['longitude'] ?? null,
-                    'city_id'         => $b['city_id'],
-                    'state_id'        => $territory['state_id'] ?? null,
-                    'country_id'      => $territory['country_id'] ?? null,
-                    'is_active'       => $b['is_active'] ?? true,
-                ]);
-            }
+            Branch::query()->create([
+                'organization_id' => $org->id,
+                'name_en'         => 'Main Branch',
+                'name_ar'         => 'الفرع الرئيسي',
+                'address_en'      =>  'Main Branch',
+                'address_ar'      => 'الفرع الرئيسي',
+                'latitude'        => null,
+                'longitude'       => null,
+                'city_id'         => $data['city_id'],
+                'state_id'        => $territory['state_id'] ?? null,
+                'country_id'      => $territory['country_id'] ?? null,
+                'is_active'       => true,
+            ]);
 
             // 3) إنشاء الـ owner (مدير الجهة) + هواتفه (اختياري)
             if (!empty($data['manager']) &&

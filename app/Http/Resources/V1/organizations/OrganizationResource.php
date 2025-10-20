@@ -14,6 +14,24 @@ class OrganizationResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        return parent::toArray($request);
+        $data = parent::toArray($request);
+        
+        // Add city and state names for each branch
+        if (isset($data['branches']) && is_array($data['branches'])) {
+            $data['branches'] = array_map(function ($branch) {
+                if (isset($branch['city'])) {
+                    $branch['city_name'] = $branch['city']['name'] ?? ($branch['city']['name_ar'] ?? $branch['city']['name_en'] ?? '');
+                }
+                if (isset($branch['state'])) {
+                    $branch['state_name'] = $branch['state']['name'] ?? ($branch['state']['name_ar'] ?? $branch['state']['name_en'] ?? '');
+                }
+                if (isset($branch['country'])) {
+                    $branch['country_name'] = $branch['country']['name'] ?? ($branch['country']['name_ar'] ?? $branch['country']['name_en'] ?? '');
+                }
+                return $branch;
+            }, $data['branches']);
+        }
+        
+        return $data;
     }
 }
