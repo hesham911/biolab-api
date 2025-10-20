@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Customers\UpdateCustomerRequest;
 use App\Http\Resources\V1\Customers\CustomerResource;
 use App\Models\Branch;
 use App\Models\Customer;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -51,19 +52,28 @@ class CustomerController extends Controller
     public function storeBarBranch(Branch $branch, StoreCustomerRequest $request, PhoneService $phones): JsonResponse
     {
         $customer = DB::transaction(function () use ($branch, $request, $phones) {
+            $password = Str::password(8);
             $customer = Customer::create([
                 'organization_id' => $branch->organization_id,
                 'is_active' => true,
             ]);
 
-            $customer->employee()->create([
+            $employee = $customer->employee()->create([
                 'name' => $request->string('name'),
                 'username' => $request->string('email'),
                 'email' => $request->string('email'),
-                'password' => bcrypt(Str::password(8)),
+                'password' => bcrypt($password),
                 'type' => 'customer',
                 'is_active' => true,
             ]);
+
+            // Send temporary password notification
+            $employee->notify(new TempPasswordNotification(
+                plainPassword: $password,
+                subject: __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
+                bladeView: 'emails.auth.temp-password',
+                extra: ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل']
+            ));
 
             $phones->addMany($customer, $request->phones ?? []);
             $branch->customers()->syncWithoutDetaching([$customer->id]);
