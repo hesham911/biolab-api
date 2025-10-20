@@ -223,31 +223,37 @@
     <table>
         <tr>
             <td style="width:50%; text-align:center; padding:10px;">
-                <strong>مستخدم الجهاز والمختبر</strong>
-                <div class="sig-line"></div>
+                <strong>العميل</strong>
                 @if(isset($signatures['instrument_user']) && $signatures['instrument_user'])
-                    <div style="font-size:9pt; margin-top:10px;"><strong>الاسم:</strong> {{ $signatures['instrument_user']->name }}</div>
+                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['instrument_user']->name }}</div>
                     <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['instrument_user']->signed_at->format('Y-m-d') }}</div>
-                    <div style="border:1px solid #4da6d6; margin:10px 20px 5px 20px; padding:8px; background:#e8f4f8; text-align:center;">
-                        <strong style="font-size:10pt; color:#4da6d6;">✓ موقع</strong>
+                @else
+                    <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>
+                    <div style="font-size:8pt;">التاريخ: ________________</div>
+                @endif
+                @if(isset($customerSigImage) && $customerSigImage && file_exists($customerSigImage))
+                    <div style="margin-top:15px; text-align:center;">
+                        <img src="{{ $customerSigImage }}" style="max-width:120px; max-height:50px; border:1px solid #ccc; padding:3px;" />
                     </div>
                 @else
-                    <div style="font-size:8pt; margin-top:10px;">الاسم: ________________</div>
-                    <div style="font-size:8pt;">التاريخ: ________________</div>
+                    <div class="sig-line" style="margin-top:15px;"></div>
                 @endif
             </td>
             <td style="width:50%; text-align:center; padding:10px;">
                 <strong>مهندس الخدمة</strong>
-                <div class="sig-line"></div>
                 @if(isset($signatures['engineer']) && $signatures['engineer'])
-                    <div style="font-size:9pt; margin-top:10px;"><strong>الاسم:</strong> {{ $signatures['engineer']->name }}</div>
+                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['engineer']->name }}</div>
                     <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['engineer']->signed_at->format('Y-m-d') }}</div>
-                    <div style="border:1px solid #4da6d6; margin:10px 20px 5px 20px; padding:8px; background:#e8f4f8; text-align:center;">
-                        <strong style="font-size:10pt; color:#4da6d6;">✓ موقع</strong>
+                @else
+                    <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>
+                    <div style="font-size:8pt;">التاريخ: ________________</div>
+                @endif
+                @if(isset($engineerSigImage) && $engineerSigImage && file_exists($engineerSigImage))
+                    <div style="margin-top:15px; text-align:center;">
+                        <img src="{{ $engineerSigImage }}" style="max-width:120px; max-height:50px; border:1px solid #ccc; padding:3px;" />
                     </div>
                 @else
-                    <div style="font-size:8pt; margin-top:10px;">الاسم: ________________</div>
-                    <div style="font-size:8pt;">التاريخ: ________________</div>
+                    <div class="sig-line" style="margin-top:15px;"></div>
                 @endif
             </td>
         </tr>

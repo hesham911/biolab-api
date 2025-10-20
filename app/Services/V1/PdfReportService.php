@@ -7,11 +7,42 @@ use App\Models\TicketVisit;
 use misterspelik\LaravelPdf\Facades\Pdf;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Intervention\Image\Laravel\Facades\Image;
 
 class PdfReportService
 {
     public function generateTicketReport(Ticket $ticket, TicketVisit $visit): string
     {
+        // Process signature images to make them compatible with mPDF
+        $engineerSigData = null;
+        $customerSigData = null;
+        
+        $engineerSig = $visit->getEngineerSignature();
+        if ($engineerSig) {
+            $sigPath = $engineerSig->getSignaturePath();
+            if ($sigPath && file_exists($sigPath)) {
+                // Resize and convert to JPEG
+                $img = Image::read($sigPath);
+                $img->scale(width: 200);
+                $tempJpg = storage_path('app/public/tmp/eng_sig_' . $visit->id . '.jpg');
+                $img->toJpeg(90)->save($tempJpg);
+                $engineerSigData = $tempJpg;
+            }
+        }
+        
+        $customerSig = $visit->getInstrumentUserSignature();
+        if ($customerSig) {
+            $sigPath = $customerSig->getSignaturePath();
+            if ($sigPath && file_exists($sigPath)) {
+                // Resize and convert to JPEG
+                $img = Image::read($sigPath);
+                $img->scale(width: 200);
+                $tempJpg = storage_path('app/public/tmp/cust_sig_' . $visit->id . '.jpg');
+                $img->toJpeg(90)->save($tempJpg);
+                $customerSigData = $tempJpg;
+            }
+        }
+        
         $data = [
             'ticket' => $ticket->load([
                 'customer.employee',
@@ -30,6 +61,8 @@ class PdfReportService
                 'engineer' => $visit->getEngineerSignature(),
                 'instrument_user' => $visit->getInstrumentUserSignature(),
             ],
+            'engineerSigImage' => $engineerSigData,
+            'customerSigImage' => $customerSigData,
         ];
 
         $pdf = Pdf::loadView('reports.ticket-report', $data);
