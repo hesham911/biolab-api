@@ -41,7 +41,7 @@ class TempPasswordNotification extends Notification implements ShouldQueue
 
         $roleLabel = method_exists($notifiable, 'roleLabel')
             ? $notifiable->roleLabel()
-            : __('users.labels.user');
+            : __('auth.labels.user');
 
         $subject = $this->subject
             ?? __('auth.temp_password.subject', ['role' => $roleLabel])
@@ -62,7 +62,7 @@ class TempPasswordNotification extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject($subject)
             ->greeting("مرحبًا {$displayName}")
-            ->line("تم إنشاء حساب {$roleLabel} لك بنجاح.")
+            ->line("تم إنشاء حسابك بنجاح.")
             ->line("كلمة المرور المؤقتة: **{$this->plainPassword}**")
             ->action('تسجيل الدخول', $loginUrl)
             ->line('يُفضّل تغيير كلمة المرور بعد أول تسجيل دخول.');

@@ -25,7 +25,7 @@
                         </h1>
 
                         <p style="margin:0 0 18px 0;line-height:1.8;">
-                            تم إنشاء حساب {{ $roleLabel }} الخاص بك بنجاح.
+                            تم إنشاء حسابك بنجاح.
                         </p>
 
                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0"

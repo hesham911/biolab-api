@@ -10,6 +10,7 @@ use App\Http\Resources\V1\organizations\OrganizationResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Organization;
+use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
@@ -110,15 +111,22 @@ class OrganizationController extends Controller
                     'type'            => 'owner',
                     'is_active'       => true,
                 ]);
-
+                $password = Str::password(8);
                 $employee = $owner->employee()->create([
                     'name' => $data['manager']['name'],
                     'username' => $data['manager']['email'],
                     'email' => $data['manager']['email'],
-                    'password' => bcrypt(Str::random(8)),
+                    'password' => $password,
                     'type' => 'customer',
                     'is_active' => true,
                 ]);
+
+                $employee->notify(new TempPasswordNotification(
+                    plainPassword: $password,
+                    subject: __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
+                    bladeView: 'emails.auth.temp-password',
+                    extra: ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل']
+                ));
 
                 $phones->addMany($owner, $data['manager']['phones'] ?? []);
             }
