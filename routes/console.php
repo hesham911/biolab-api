@@ -19,7 +19,7 @@ Artisan::command('queue:tick', function () {
 })->purpose('Process the queue once and exit');
 
 Schedule::command('queue:tick')
-    ->everyThirtySeconds()
+    ->everyMinute()
     ->withoutOverlapping()
     ->runInBackground();
 
