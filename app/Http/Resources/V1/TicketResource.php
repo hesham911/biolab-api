@@ -27,6 +27,7 @@ class TicketResource extends JsonResource
             'completed_at' => $this->completed_at?->toISOString(),
             'rejected_at' => $this->rejected_at?->toISOString(),
             'transferred_at' => $this->transferred_at?->toISOString(),
+            'archived_at' => $this->archived_at?->toISOString(),
             'reject_reason' => $this->reject_reason,
             'notes' => $this->notes,
             'created_at' => $this->created_at->toISOString(),
@@ -139,12 +140,23 @@ class TicketResource extends JsonResource
             'can_be_transferred' => $this->canBeTransferred(),
             'is_client_request' => $this->isClientRequest(),
             'is_periodic' => $this->isPeriodic(),
+            'is_archived' => $this->isArchived(),
+            'has_open_visit' => $this->hasOpenVisit(),
             'current_visit' => $this->when($this->relationLoaded('visits'), function () {
                 $currentVisit = $this->getCurrentVisit();
                 return $currentVisit ? [
                     'id' => $currentVisit->id,
                     'visit_no' => $currentVisit->visit_no,
                     'started_at' => $currentVisit->started_at?->toISOString(),
+                ] : null;
+            }),
+            'open_visit' => $this->when($this->relationLoaded('visits'), function () {
+                $openVisit = $this->getOpenVisit();
+                return $openVisit ? [
+                    'id' => $openVisit->id,
+                    'visit_no' => $openVisit->visit_no,
+                    'source' => $openVisit->source->value,
+                    'started_at' => $openVisit->started_at?->toISOString(),
                 ] : null;
             }),
         ];

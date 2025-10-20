@@ -32,6 +32,7 @@ class Ticket extends Model implements HasMedia
         'completed_at',
         'rejected_at',
         'transferred_at',
+        'archived_at',
         'assigned_branch_id',
         'assigned_engineer_id',
         'reject_reason',
@@ -51,6 +52,7 @@ class Ticket extends Model implements HasMedia
         'completed_at' => 'datetime',
         'rejected_at' => 'datetime',
         'transferred_at' => 'datetime',
+        'archived_at' => 'datetime',
     ];
 
     public function registerMediaCollections(): void
@@ -108,6 +110,21 @@ class Ticket extends Model implements HasMedia
         return $this->hasOne(EquipmentHistoryCache::class, 'product_serial_id', 'product_serial_id');
     }
 
+    public function statusLogs(): HasMany
+    {
+        return $this->hasMany(TicketStatusLog::class);
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(TicketMessage::class);
+    }
+
+    public function pendingTransfers(): HasMany
+    {
+        return $this->hasMany(PendingTransfer::class);
+    }
+
     // Scopes
     public function scopeForBranch($query, $branchId)
     {
@@ -137,6 +154,13 @@ class Ticket extends Model implements HasMedia
     public function scopeByPriority($query, $priority)
     {
         return $query->where('priority', $priority);
+    }
+
+    public function scopeArchived($query, $archived = true)
+    {
+        return $archived 
+            ? $query->whereNotNull('archived_at')
+            : $query->whereNull('archived_at');
     }
 
     // Helper methods
@@ -185,6 +209,21 @@ class Ticket extends Model implements HasMedia
     public function getFinalVisit(): ?TicketVisit
     {
         return $this->visits()->where('is_final', true)->latest()->first();
+    }
+
+    public function getOpenVisit(): ?TicketVisit
+    {
+        return $this->visits()->whereNull('ended_at')->first();
+    }
+
+    public function hasOpenVisit(): bool
+    {
+        return $this->getOpenVisit() !== null;
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
     }
 
     /**

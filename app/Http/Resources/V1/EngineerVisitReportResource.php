@@ -59,11 +59,28 @@ class EngineerVisitReportResource extends JsonResource
                 ->where('signed_by_role', SignatureRoleEnum::INSTRUMENT_USER)
                 ->exists(),
             
-            // Report form completion status
+            // Report form completion status and extended data
             'report_form_complete' => $this->reportForm ? $this->reportForm->isComplete() : false,
+            'report_form' => $this->when($this->reportForm, function () {
+                return [
+                    'job_completed' => $this->reportForm->job_completed,
+                    'instrument_working' => $this->reportForm->instrument_working,
+                    'work_summary' => $this->reportForm->work_summary,
+                    'materials' => $this->reportForm->getMaterialsSummary(),
+                    'actions' => $this->reportForm->getActionsList(),
+                    'revisit_required' => $this->reportForm->revisit_required,
+                    'revisit_reason' => $this->reportForm->revisit_reason,
+                    'awaiting_spares' => $this->reportForm->awaiting_spares,
+                    'spares_list' => $this->reportForm->spares_list,
+                    'completion_outcome' => $this->reportForm->completion_outcome,
+                    'service_rating' => $this->reportForm->service_rating,
+                    'customer_feedback' => $this->reportForm->customer_feedback,
+                ];
+            }),
             
             // PDF download URL
             'download_url' => $this->getFirstMedia('report_pdf')?->getUrl(),
+            'pdf_available' => (bool) $this->getFirstMedia('report_pdf'),
             
             // Timestamps
             'created_at' => $this->created_at->toISOString(),

@@ -19,6 +19,16 @@ class TicketReportForm extends Model
         'alarm_description',
         'action',
         'note',
+        'work_summary',
+        'actions_taken',
+        'materials_used',
+        'revisit_required',
+        'revisit_reason',
+        'awaiting_spares',
+        'spares_list',
+        'completion_outcome',
+        'service_rating',
+        'customer_feedback',
     ];
 
     protected $casts = [
@@ -26,6 +36,12 @@ class TicketReportForm extends Model
         'job_completed' => 'boolean',
         'instrument_working' => 'boolean',
         'quantity' => 'integer',
+        'actions_taken' => 'array',
+        'materials_used' => 'array',
+        'revisit_required' => 'boolean',
+        'awaiting_spares' => 'boolean',
+        'spares_list' => 'array',
+        'service_rating' => 'integer',
     ];
 
     public function ticketVisit(): BelongsTo
@@ -70,5 +86,76 @@ class TicketReportForm extends Model
     public function isComplete(): bool
     {
         return $this->isStep1Complete() && $this->isStep2Complete() && $this->isStep3Complete();
+    }
+
+    // Material helpers - map legacy fields and new fields
+    public function getMaterialsSummary(): array
+    {
+        $materials = [];
+
+        // Add from legacy fields if present
+        if ($this->mat_no || $this->description) {
+            $materials[] = [
+                'part_no' => $this->mat_no,
+                'description' => $this->description,
+                'qty' => $this->quantity ?? 1,
+            ];
+        }
+
+        // Add from JSON field
+        if ($this->materials_used && is_array($this->materials_used)) {
+            foreach ($this->materials_used as $material) {
+                $materials[] = $material;
+            }
+        }
+
+        return $materials;
+    }
+
+    public function setMaterialsFromArray(array $materials): void
+    {
+        // Store in JSON field
+        $this->materials_used = $materials;
+
+        // Also set first material to legacy fields for backward compatibility
+        if (!empty($materials)) {
+            $first = $materials[0];
+            $this->mat_no = $first['part_no'] ?? null;
+            $this->description = $first['description'] ?? null;
+            $this->quantity = $first['qty'] ?? 1;
+        }
+    }
+
+    // Actions helpers
+    public function getActionsList(): array
+    {
+        $actions = [];
+
+        // Add from legacy field
+        if ($this->action) {
+            $actions[] = $this->action;
+        }
+
+        // Add from JSON field
+        if ($this->actions_taken && is_array($this->actions_taken)) {
+            foreach ($this->actions_taken as $action) {
+                if (!in_array($action, $actions)) {
+                    $actions[] = $action;
+                }
+            }
+        }
+
+        return $actions;
+    }
+
+    public function setActionsFromArray(array $actions): void
+    {
+        // Store in JSON field
+        $this->actions_taken = $actions;
+
+        // Also set first action to legacy field for backward compatibility
+        if (!empty($actions)) {
+            $this->action = $actions[0];
+        }
     }
 }

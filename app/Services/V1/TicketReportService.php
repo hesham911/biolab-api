@@ -13,9 +13,16 @@ use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Auth;
 
 class TicketReportService
 {
+    public function __construct(
+        private TicketStateService $stateService,
+        private VisitService $visitService,
+        private PdfReportService $pdfService
+    ) {
+    }
 
     public function submitReportForm(TicketVisit $visit, array $formData): TicketReportForm
     {
@@ -81,28 +88,38 @@ class TicketReportService
                 throw new \InvalidArgumentException('Report form must be complete before finishing visit');
             }
 
-            // Update visit
+            $report = $visit->reportForm;
+            $ticket = $visit->ticket;
+
+            // Update visit - mark as final if job is completed and no revisit needed
+            $isFinal = $report->job_completed && !$report->revisit_required && !$report->awaiting_spares;
+            
             $visit->update([
                 'ended_at' => now(),
-                'is_final' => true,
+                'is_final' => $isFinal,
             ]);
 
-            // Update ticket status
-            $ticket = $visit->ticket;
-            $ticket->update([
-                'status' => TicketStatusEnum::COMPLETED,
-                'report_submitted_at' => now(),
-                'completed_at' => now(),
-            ]);
+            // Generate PDF report always (before state transition)
+            $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
+            
+            // Store PDF in media collection
+            $visit->addMedia($pdfPath)
+                ->usingName("Ticket {$ticket->id} Visit {$visit->visit_no} Report")
+                ->usingFileName("ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf")
+                ->toMediaCollection('report_pdf');
 
-            // Generate PDF report
-            $this->generatePdfReport($visit);
+            // Use TicketStateService to compute and transition to next status
+            $actor = Auth::user();
+            $actor = $actor instanceof \App\Models\User ? $actor : null;
+            $ticket = $this->stateService->onFinishVisit($ticket, $visit, $report, $actor);
 
             // Update equipment history cache
             $this->updateEquipmentHistory($ticket);
 
-            // Fire completion event
-            event(new TicketCompleted($ticket, $visit));
+            // Fire completion event ONLY if ticket is now completed
+            if ($ticket->status === TicketStatusEnum::COMPLETED) {
+                event(new TicketCompleted($ticket, $visit));
+            }
 
             return $ticket->fresh();
         });
@@ -135,48 +152,23 @@ class TicketReportService
     public function acceptTicket(Ticket $ticket, int $engineerId): Ticket
     {
         return DB::transaction(function () use ($ticket, $engineerId) {
-            // Validate engineer assignment
-            if ($ticket->assigned_engineer_id !== $engineerId) {
-                throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
-            }
+            $engineer = \App\Models\Engineer::findOrFail($engineerId);
 
-            if (!$ticket->canBeAccepted()) {
-                throw new \InvalidArgumentException('Ticket cannot be accepted in current status');
-            }
-
-            // Update ticket
-            $ticket->update([
-                'status' => TicketStatusEnum::ACCEPTED,
-                'accepted_at' => now(),
-            ]);
+            // Use TicketStateService for state transition
+            $actor = Auth::user();
+            $actor = $actor instanceof \App\Models\User ? $actor : null;
+            $ticket = $this->stateService->onAccept($ticket, $engineerId, $actor);
 
             // Create TicketVisit for client_request tickets only
             if ($ticket->isClientRequest()) {
-                TicketVisit::create([
-                    'ticket_id' => $ticket->id,
-                    'visit_no' => 1,
-                    'engineer_id' => $engineerId,
-                    'source' => VisitSourceEnum::CLIENT_REQUEST,
-                    'started_at' => now(),
-                ]);
+                $source = VisitSourceEnum::CLIENT_REQUEST;
+                $this->visitService->createFirstVisit($ticket, $engineer, $source);
             }
 
             return $ticket->fresh();
         });
     }
 
-    protected function generatePdfReport(TicketVisit $visit): void
-    {
-        // This will be implemented when we create the PDF service
-        // For now, we'll create a placeholder
-        $pdfPath = "reports/ticket_{$visit->ticket_id}_visit_{$visit->id}.pdf";
-        
-        // Store PDF reference in media collection
-        $visit->addMediaFromString('PDF Report')
-            ->usingName("Ticket {$visit->ticket_id} Report")
-            ->usingFileName("ticket_{$visit->ticket_id}_visit_{$visit->id}.pdf")
-            ->toMediaCollection('report_pdf');
-    }
 
     protected function updateEquipmentHistory(Ticket $ticket): void
     {
