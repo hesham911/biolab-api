@@ -38,7 +38,7 @@ class ProductSerialController extends Controller
     {
         $productSerial = ProductSerial::query()
             ->where('organization_id', $request->organization_id)
-            ->with(['product'])
+            ->with(['product', 'branch'])
             ->paginate(10);
 
         return $this->apiResponse(
