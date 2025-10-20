@@ -70,22 +70,45 @@ class TicketReportService
             $signature->addMediaFromRequest('signature')
                 ->toMediaCollection('signature');
 
+            // Regenerate PDF if visit is ended and all signatures are present
+            if ($visit->ended_at && $visit->hasAllSignatures()) {
+                $this->regeneratePdfReport($visit);
+            }
+
             return $signature;
         });
+    }
+
+    /**
+     * Regenerate PDF report for a visit
+     */
+    private function regeneratePdfReport(TicketVisit $visit): void
+    {
+        $ticket = $visit->ticket;
+        
+        // Delete old PDF if exists
+        $visit->clearMediaCollection('report_pdf');
+        
+        // Generate new PDF with signatures
+        $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
+        
+        // Store new PDF in media collection
+        $visit->addMedia($pdfPath)
+            ->usingName("Ticket {$ticket->id} Visit {$visit->visit_no} Report")
+            ->usingFileName("ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf")
+            ->toMediaCollection('report_pdf');
     }
 
     public function finishVisit(TicketVisit $visit): Ticket
     {
         return DB::transaction(function () use ($visit) {
-            // Validate that all required signatures are present
-            if (!$visit->hasAllSignatures()) {
-                throw new \InvalidArgumentException('All required signatures must be provided before finishing visit');
-            }
-
             // Validate that report form is complete
             if (!$visit->reportForm || !$visit->reportForm->isComplete()) {
                 throw new \InvalidArgumentException('Report form must be complete before finishing visit');
             }
+            
+            // Note: Signatures are not required to finish visit anymore
+            // PDF will be regenerated when signatures are added later
 
             $report = $visit->reportForm;
             $ticket = $visit->ticket;

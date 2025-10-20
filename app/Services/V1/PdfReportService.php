@@ -17,7 +17,8 @@ class PdfReportService
                 'customer.employee',
                 'productSerial.product',
                 'assignedEngineer.employee',
-                'assignedBranch',
+                'assignedBranch.city',
+                'assignedBranch.state',
                 'clientRequestDetails'
             ]),
             'visit' => $visit->load([
@@ -33,16 +34,17 @@ class PdfReportService
 
         $pdf = Pdf::loadView('reports.ticket-report', $data);
 
-        $filename = "ticket_{$ticket->id}_visit_{$visit->id}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
-        $path = "reports/{$filename}";
+        $filename = "ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf";
+        $tempPath = "tmp/{$filename}";
 
-        // Ensure directory exists
-        if (!Storage::disk('public')->exists('reports')) {
-            Storage::disk('public')->makeDirectory('reports');
+        // Ensure tmp directory exists
+        if (!Storage::disk('public')->exists('tmp')) {
+            Storage::disk('public')->makeDirectory('tmp');
         }
 
-        $written = Storage::disk('public')->put($path, $pdf->output());
-        $absolutePath = storage_path("app/public/{$path}");
+        // Save to temp location first
+        $written = Storage::disk('public')->put($tempPath, $pdf->output());
+        $absolutePath = storage_path("app/public/{$tempPath}");
 
         if (!$written || !file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate ticket PDF report');

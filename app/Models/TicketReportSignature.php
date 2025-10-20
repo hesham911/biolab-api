@@ -50,4 +50,21 @@ class TicketReportSignature extends Model implements HasMedia
         $media = $this->getFirstMedia('signature');
         return $media ? $media->getUrl() : null;
     }
+
+    public function getSignaturePath(): ?string
+    {
+        $media = $this->getFirstMedia('signature');
+        return $media ? $media->getPath() : null;
+    }
+
+    public function getSignatureBase64(): ?string
+    {
+        $path = $this->getSignaturePath();
+        if ($path && file_exists($path)) {
+            $imageData = base64_encode(file_get_contents($path));
+            $mimeType = mime_content_type($path);
+            return "data:{$mimeType};base64,{$imageData}";
+        }
+        return null;
+    }
 }
