@@ -28,6 +28,7 @@ class TicketReportSignature extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('signature')
+            ->useDisk('public')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif']);
     }
 

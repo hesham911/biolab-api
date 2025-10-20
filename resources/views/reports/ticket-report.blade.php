@@ -142,11 +142,11 @@
         <div class="info-grid">
             <div class="info-item">
                 <div class="info-label">Customer Name:</div>
-                <div>{{ $ticket->customer->employee->user->name ?? 'N/A' }}</div>
+                <div>{{ $ticket->customer->employee->name ?? 'N/A' }}</div>
             </div>
             <div class="info-item">
                 <div class="info-label">Email:</div>
-                <div>{{ $ticket->customer->employee->user->email ?? 'N/A' }}</div>
+                <div>{{ $ticket->customer->employee->email ?? 'N/A' }}</div>
             </div>
             <div class="info-item">
                 <div class="info-label">Organization:</div>
@@ -180,7 +180,7 @@
         <div class="info-grid">
             <div class="info-item">
                 <div class="info-label">Engineer Name:</div>
-                <div>{{ $ticket->assignedEngineer->employee->user->name ?? 'N/A' }}</div>
+                <div>{{ $ticket->assignedEngineer->employee->name ?? 'N/A' }}</div>
             </div>
             <div class="info-item">
                 <div class="info-label">Branch:</div>
@@ -221,7 +221,7 @@
             @if($reportForm->received_by)
                 <ul>
                     @foreach($reportForm->getReceivedByOptions() as $option)
-                        <li>{{ $option }}</li>
+                        <li>{{ $option['en'] ?? $option['ar'] ?? 'N/A' }}</li>
                     @endforeach
                 </ul>
             @else

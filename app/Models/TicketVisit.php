@@ -38,9 +38,11 @@ class TicketVisit extends Model implements HasMedia
     public function registerMediaCollections(): void
     {
         $this->addMediaCollection('signatures')
+            ->useDisk('public')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif']);
             
         $this->addMediaCollection('report_pdf')
+            ->useDisk('public')
             ->acceptsMimeTypes(['application/pdf']);
     }
 
@@ -81,7 +83,7 @@ class TicketVisit extends Model implements HasMedia
 
     public function getInstrumentUserSignature(): ?TicketReportSignature
     {
-        return $this->signatures()->where('signed_by_role', SignatureRoleEnum::INSTRUMENT_USER)->first();
+        return $this->signatures()->where('signed_by_role', SignatureRoleEnum::CUSTOMER)->first();
     }
 
     public function hasAllSignatures(): bool

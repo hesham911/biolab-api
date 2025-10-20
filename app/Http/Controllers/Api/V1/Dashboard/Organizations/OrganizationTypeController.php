@@ -10,6 +10,8 @@ use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\organizations\OrganizationTypeResource;
 use App\Models\OrganizationType;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Str;
+
 class OrganizationTypeController extends Controller
 {
     public function index(): JsonResponse
@@ -29,7 +31,12 @@ class OrganizationTypeController extends Controller
 
     public function store(StoreOrganizationTypeRequest $request): JsonResponse
     {
-        $organizationType = OrganizationType::query()->create($request->validated());
+        $data = $request->validated();
+        $code = Str::of($request->name_en)
+            ->trim()
+            ->replace(' ', '_');
+        $data['code'] = $code;
+        $organizationType = OrganizationType::query()->create($data);
 
         return $this->apiResponse(
             'success Data return',
@@ -42,7 +49,7 @@ class OrganizationTypeController extends Controller
 
     public function update(UpdateOrganizationTypeRequest $request, OrganizationType $organizationType): JsonResponse
     {
-        $organizationType->update($request->safe());
+        $organizationType->update($request->validated());
 
         return $this->apiResponse(
             'success Data return',

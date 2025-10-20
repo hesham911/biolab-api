@@ -22,8 +22,8 @@ class AddSignatureRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => 'required|in:engineer,instrument_user',
-            'name' => 'required|string|max:255',
+            'role' => 'required|in:engineer,customer',
+            'name' => 'nullable|string|max:255',
             'signature' => 'required|file|mimes:jpeg,png,jpg,gif|max:5120', // 5MB max
         ];
     }
@@ -37,8 +37,7 @@ class AddSignatureRequest extends FormRequest
     {
         return [
             'role.required' => 'Please specify the signature role.',
-            'role.in' => 'Signature role must be either engineer or instrument_user.',
-            'name.required' => 'Please provide the signer\'s name.',
+            'role.in' => 'Signature role must be either engineer or customer.',
             'signature.required' => 'Please upload a signature image.',
             'signature.mimes' => 'Signature must be an image file (jpeg, png, jpg, gif).',
             'signature.max' => 'Signature image must not exceed 5MB.',

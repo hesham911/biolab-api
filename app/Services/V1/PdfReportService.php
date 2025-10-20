@@ -14,9 +14,9 @@ class PdfReportService
     {
         $data = [
             'ticket' => $ticket->load([
-                'customer.employee.user',
+                'customer.employee',
                 'productSerial.product',
-                'assignedEngineer.employee.user',
+                'assignedEngineer.employee',
                 'assignedBranch',
                 'clientRequestDetails'
             ]),
@@ -37,12 +37,12 @@ class PdfReportService
         $path = "reports/{$filename}";
 
         // Ensure directory exists
-        if (!Storage::disk('local')->exists('reports')) {
-            Storage::disk('local')->makeDirectory('reports');
+        if (!Storage::disk('public')->exists('reports')) {
+            Storage::disk('public')->makeDirectory('reports');
         }
 
-        $written = Storage::disk('local')->put($path, $pdf->output());
-        $absolutePath = storage_path("app/{$path}");
+        $written = Storage::disk('public')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/public/{$path}");
 
         if (!$written || !file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate ticket PDF report');
@@ -77,12 +77,12 @@ class PdfReportService
         $path = "reports/{$filename}";
 
         // Ensure directory exists
-        if (!Storage::disk('local')->exists('reports')) {
-            Storage::disk('local')->makeDirectory('reports');
+        if (!Storage::disk('public')->exists('reports')) {
+            Storage::disk('public')->makeDirectory('reports');
         }
 
-        $written = Storage::disk('local')->put($path, $pdf->output());
-        $absolutePath = storage_path("app/{$path}");
+        $written = Storage::disk('public')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/public/{$path}");
 
         if (!$written || !file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate equipment history PDF report');
@@ -110,12 +110,12 @@ class PdfReportService
         $path = "reports/{$filename}";
 
         // Ensure directory exists
-        if (!Storage::disk('local')->exists('reports')) {
-            Storage::disk('local')->makeDirectory('reports');
+        if (!Storage::disk('public')->exists('reports')) {
+            Storage::disk('public')->makeDirectory('reports');
         }
 
-        $written = Storage::disk('local')->put($path, $pdf->output());
-        $absolutePath = storage_path("app/{$path}");
+        $written = Storage::disk('public')->put($path, $pdf->output());
+        $absolutePath = storage_path("app/public/{$path}");
 
         if (!$written || !file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate branch metrics PDF report');

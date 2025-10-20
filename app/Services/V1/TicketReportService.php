@@ -54,9 +54,8 @@ class TicketReportService
         return DB::transaction(function () use ($visit, $role, $name, $signatureFile) {
             // Check if signature already exists for this role
             $existingSignature = $visit->signatures()->where('signed_by_role', $role)->first();
-            
             if ($existingSignature) {
-                throw new \InvalidArgumentException("Signature for {$role->value} already exists");
+                throw new \InvalidArgumentException('تم التوقيع سابقًا على هذه الزيارة لهذا الدور');
             }
 
             // Create signature record
@@ -93,7 +92,7 @@ class TicketReportService
 
             // Update visit - mark as final if job is completed and no revisit needed
             $isFinal = $report->job_completed && !$report->revisit_required && !$report->awaiting_spares;
-            
+
             $visit->update([
                 'ended_at' => now(),
                 'is_final' => $isFinal,
@@ -110,6 +109,7 @@ class TicketReportService
 
             // Use TicketStateService to compute and transition to next status
             $actor = Auth::user();
+
             $actor = $actor instanceof \App\Models\User ? $actor : null;
             $ticket = $this->stateService->onFinishVisit($ticket, $visit, $report, $actor);
 
@@ -210,7 +210,7 @@ class TicketReportService
             ],
             'signatures' => [
                 'engineer' => $visit->getEngineerSignature()?->getSignatureUrl(),
-                'instrument_user' => $visit->getInstrumentUserSignature()?->getSignatureUrl(),
+                'customer' => $visit->getInstrumentUserSignature()?->getSignatureUrl(),
             ],
         ];
     }

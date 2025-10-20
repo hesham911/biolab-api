@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\CustomerTicketReportsController;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\TicketsController;
 
 Route::prefix('v1/customers')->group(function () {
@@ -10,6 +11,11 @@ Route::prefix('v1/customers')->group(function () {
             Route::get('/', [TicketsController::class, 'index']); // Customer's own tickets
             Route::post('/', [TicketsController::class, 'store']); // Create client ticket
             Route::get('/{ticket}', [TicketsController::class, 'show']); // View own ticket
+
+            // Visit report and signatures (customer)
+            Route::post('/{ticket}/visits/{visit}/signature', [CustomerTicketReportsController::class, 'addSignature']);
+            Route::get('/{ticket}/visits/{visit}/report', [CustomerTicketReportsController::class, 'getReportForm']);
+            Route::get('/{ticket}/visits/{visit}/download', [CustomerTicketReportsController::class, 'downloadReport']);
         });
 
     });

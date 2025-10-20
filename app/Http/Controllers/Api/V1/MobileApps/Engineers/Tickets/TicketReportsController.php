@@ -102,25 +102,27 @@ class TicketReportsController extends Controller
      */
     public function addSignature(AddSignatureRequest $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
-        $this->authorize('addSignature', $visit);
-
         $data = $request->validated();
-        $signature = $this->reportService->addSignature(
-            $visit,
-            SignatureRoleEnum::from($data['role']),
-            $data['name'],
-            $request->file('signature')
-        );
+        try {
+            $signature = $this->reportService->addSignature(
+                $visit,
+                SignatureRoleEnum::from($data['role']),
+                $data['name'] ?? '',
+                $request->file('signature')
+            );
 
-        return $this->apiResponse(
-            'success',
-            'Signature added successfully',
-            null,
-            [
-                'signature' => $signature,
-                'has_all_signatures' => $visit->fresh()->hasAllSignatures(),
-            ]
-        );
+            return $this->apiResponse(
+                'success',
+                'Signature added successfully',
+                null,
+                [
+                    'signature' => $signature,
+                    'has_all_signatures' => $visit->fresh()->hasAllSignatures(),
+                ]
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->apiResponse('error', $e->getMessage(), null, null, 409);
+        }
     }
 
     /**
@@ -128,8 +130,6 @@ class TicketReportsController extends Controller
      */
     public function finishVisit(Request $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
-        //$this->authorize('finishVisit', $visit);
-
         $completedTicket = $this->reportService->finishVisit($visit);
 
         return $this->apiResponse(
@@ -302,7 +302,7 @@ class TicketReportsController extends Controller
 
         // Load visits summary
         $visits = $ticket->visits()
-            ->with(['engineer.employee.user', 'signatures', 'reportForm'])
+            ->with(['engineer.employee', 'signatures', 'reportForm'])
             ->orderBy('visit_no', 'asc')
             ->get()
             ->map(function ($visit) {
@@ -312,7 +312,7 @@ class TicketReportsController extends Controller
                     'source' => $visit->source->value,
                     'engineer' => [
                         'id' => $visit->engineer->id,
-                        'name' => $visit->engineer->employee->user->name ?? 'Unknown',
+                        'name' => $visit->engineer->employee->name ?? 'Unknown',
                     ],
                     'started_at' => $visit->started_at?->toISOString(),
                     'ended_at' => $visit->ended_at?->toISOString(),

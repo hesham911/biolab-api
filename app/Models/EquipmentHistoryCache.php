@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EquipmentHistoryCache extends Model
 {
+    protected $table = 'equipment_history_cache';
     protected $fillable = [
         'product_serial_id',
         'last_ticket_id',
