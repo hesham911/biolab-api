@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\MobileApps\Engineers\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerReportsController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerTicketsController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerWorkBranchController;
@@ -39,7 +40,9 @@ Route::prefix('v1/engineers')->group(function () {
             Route::get('/{ticket}/timeline', [TicketReportsController::class, 'timeline']);
             Route::patch('/{ticket}/archive', [TicketReportsController::class, 'archive']);
         });
-
+        Route::prefix('ReceivedByOption')->controller(ReceivedByOptionController::class)->group(function (){
+            Route::get('/','index');
+        });
         // Engineer reports listing
         Route::prefix('reports')->controller(EngineerReportsController::class)->group(function () {
             Route::get('/', 'index'); // List all PDF reports
