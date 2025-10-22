@@ -97,9 +97,9 @@ class TicketAssignmentService
     public function getTicketsForBranch(int $branchId, array $filters = []): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         $query = Ticket::with([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
-            'assignedEngineer.employee.user',
+            'assignedEngineer.employee',
             'clientRequestDetails'
         ])
         ->where('assigned_branch_id', $branchId);
@@ -136,7 +136,7 @@ class TicketAssignmentService
     public function getTicketsForEngineer(int $engineerId, array $filters = []): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         $query = Ticket::with([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
             'assignedBranch',
             'clientRequestDetails'

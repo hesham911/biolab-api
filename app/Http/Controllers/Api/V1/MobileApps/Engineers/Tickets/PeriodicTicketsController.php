@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\CreatePeriodicTicketRequest;
 use App\Http\Resources\V1\TicketResource;
+use App\Models\ProductSerial;
 use App\Services\V1\PeriodicTicketService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,7 @@ class PeriodicTicketsController extends Controller
     public function __construct(
         private PeriodicTicketService $periodicService
     ) {
-        $this->middleware('auth:api');
+        //$this->middleware('auth:api');
     }
 
     /**
@@ -43,6 +44,7 @@ class PeriodicTicketsController extends Controller
      */
     public function store(CreatePeriodicTicketRequest $request): JsonResponse
     {
+
         $user = $request->user();
         $engineer = $user->employable;
         $data = $request->validated();
@@ -86,12 +88,12 @@ class PeriodicTicketsController extends Controller
      */
     public function productSerials(Request $request): JsonResponse
     {
-        $user = $request->user();
-        $engineer = $user->employable;
-        $customerId = $request->query('customer_id');
-
-        $productSerials = $this->periodicService->getProductSerialsForEngineer($engineer->id, $customerId);
-
+        $productSerials = ProductSerial::query()
+            ->whereIn('branch_id',$request->branchs_ids)
+            ->select(['id','product_id','serial_number','status'])
+            ->with(['product:name_ar,name_en,id'])
+            ->get();
+        
         return $this->apiResponse(
             'success response',
             'success retrieve productSerials',

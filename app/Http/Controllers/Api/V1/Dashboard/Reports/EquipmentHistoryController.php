@@ -33,8 +33,8 @@ class EquipmentHistoryController extends Controller
         $this->authorize('view', ProductSerial::findOrFail($serialId));
 
         $tickets = \App\Models\Ticket::with([
-            'customer.employee.user',
-            'assignedEngineer.employee.user',
+            'customer.employee',
+            'assignedEngineer.employee',
             'assignedBranch',
             'visits.reportForm',
             'clientRequestDetails'

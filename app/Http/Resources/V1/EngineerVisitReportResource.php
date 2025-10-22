@@ -56,7 +56,7 @@ class EngineerVisitReportResource extends JsonResource
                 ->where('signed_by_role', SignatureRoleEnum::ENGINEER)
                 ->exists(),
             'has_client_signature' => (bool) $this->signatures()
-                ->where('signed_by_role', SignatureRoleEnum::INSTRUMENT_USER)
+                ->where('signed_by_role', SignatureRoleEnum::CUSTOMER)
                 ->exists(),
             
             // Report form completion status and extended data

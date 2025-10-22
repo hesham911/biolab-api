@@ -5,18 +5,25 @@ namespace App\Services\V1;
 use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
 use App\Enum\VisitSourceEnum;
+use App\Http\Resources\V1\Customers\CustomerResource;
+use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\VendorBranchResolver;
+use App\Trait\ApiResponse;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 class PeriodicTicketService
 {
+    use  ApiResponse;
     public function createPeriodicTicket(int $engineerId, int $customerId, int $productSerialId, array $additionalData = []): Ticket
     {
+
         return DB::transaction(function () use ($engineerId, $customerId, $productSerialId, $additionalData) {
             // Validate engineer
             $engineer = Engineer::findOrFail($engineerId);
@@ -52,49 +59,68 @@ class PeriodicTicketService
             ]);
 
             return $ticket->load([
-                'customer.employee.user',
+                'customer.employee',
                 'productSerial.product',
-                'assignedEngineer.employee.user',
+                'assignedEngineer.employee',
                 'assignedBranch'
             ]);
         });
     }
 
-    public function getCustomersForEngineer(int $engineerId): \Illuminate\Database\Eloquent\Collection
+    public function getCustomersForEngineer(int $engineerId)
     {
-        $engineer = Engineer::findOrFail($engineerId);
-        $branchIds = $engineer->branches()->pluck('branch_id');
+        $engineerCurrentBranch = Engineer::query()->findOrFail($engineerId)->currentBranch;
 
-        return Customer::whereHas('branches', function ($query) use ($branchIds) {
-            $query->whereIn('branch_id', $branchIds);
-        })
-        ->where('is_active', true)
-        ->with(['employee.user'])
-        ->get();
-    }
-
-    public function getProductSerialsForEngineer(int $engineerId, ?int $customerId = null): \Illuminate\Database\Eloquent\Collection
-    {
-        $engineer = Engineer::findOrFail($engineerId);
-        $branchIds = $engineer->branches()->pluck('branch_id');
-
-        $query = ProductSerial::whereIn('branch_id', $branchIds)
-            ->where('status', 'working'); // Only working equipment
-
-        if ($customerId) {
-            // Filter by customer's organization
-            $customer = Customer::findOrFail($customerId);
-            $query->where('organization_id', $customer->organization_id);
+        if (!$engineerCurrentBranch){
+            return $this->validationApiResponse(
+              statusMessage: 'not find current branch engineer',
+              errors: 'Not Find Current Branch Engineer',
+              status: 404
+            );
         }
 
-        return $query->with(['product', 'organization'])
-            ->get();
+        $customers = Customer::query()->whereHas('branches', function ($query) use ($engineerCurrentBranch) {
+            $query->where('city_id', $engineerCurrentBranch->city_id);
+        })
+        ->active()
+        ->with(['branches' => function ($q) use ($engineerCurrentBranch) {
+            $q->select('branches.id','branches.city_id')
+                ->where('city_id', $engineerCurrentBranch->city_id);
+        }])
+        ->select('id')
+        ->selectSub(function ($q) {
+                $q->from('employees')
+                    ->select('name')
+                    ->whereColumn('employees.employable_id', 'customers.id')
+                    ->where('employees.employable_type', Customer::class);
+            }, 'name')
+        ->get();
+
+        if ($customers->isEmpty()){
+            return $this->validationApiResponse(
+                statusMessage: 'not find clients',
+                errors: 'not find clients',
+                status: 404
+            );
+        }
+        $customers->each(fn($c) => $c->branches->each->makeHidden(['pivot']));
+        return $customers;
+    }
+
+    public function getProductSerialsForEngineer($branchId = null): Collection|JsonResponse
+    {
+
+        return ProductSerial::query()->where('branch_id',$branchId)
+            ->with(['product', 'organization'])
+        ->get();
+
+
     }
 
     public function getPeriodicTicketsForEngineer(int $engineerId, array $filters = []): \Illuminate\Contracts\Pagination\LengthAwarePaginator
     {
         $query = Ticket::with([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
             'assignedBranch',
             'visits'
@@ -130,7 +156,6 @@ class PeriodicTicketService
         // Validate customer belongs to engineer's branch
         $customer = Customer::findOrFail($customerId);
         $customerBranchIds = $customer->branches()->pluck('branch_id');
-        
         if (!$branchIds->intersect($customerBranchIds)->count()) {
             throw new \InvalidArgumentException('Customer does not belong to engineer\'s branch');
         }
@@ -170,13 +195,13 @@ class PeriodicTicketService
         return $scheduledTickets;
     }
 
-    public function getMaintenanceSchedule(int $engineerId, ?\DateTime $from = null, ?\DateTime $to = null): \Illuminate\Database\Eloquent\Collection
+    public function getMaintenanceSchedule(int $engineerId, ?\DateTime $from = null, ?\DateTime $to = null): Collection
     {
         $from = $from ?? now();
         $to = $to ?? now()->addDays(30);
 
         return Ticket::with([
-            'customer.employee.user',
+            'customer.employee',
             'productSerial.product',
             'visits'
         ])

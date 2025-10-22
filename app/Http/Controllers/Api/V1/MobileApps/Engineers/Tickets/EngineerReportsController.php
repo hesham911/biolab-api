@@ -105,7 +105,7 @@ class EngineerReportsController extends Controller
                     $q->where('signed_by_role', SignatureRoleEnum::ENGINEER);
                 })
                 ->whereHas('signatures', function ($q) {
-                    $q->where('signed_by_role', SignatureRoleEnum::INSTRUMENT_USER);
+                    $q->where('signed_by_role', SignatureRoleEnum::CUSTOMER);
                 });
             }
         }
