@@ -28,8 +28,8 @@ class PeriodicTicketService
             // Validate engineer
             $engineer = Engineer::findOrFail($engineerId);
             
-            // Validate customer and product serial belong to engineer's branch
-            $this->validateBranchAccess($engineer, $customerId, $productSerialId);
+//            // Validate customer and product serial belong to engineer's branch
+//            $this->validateBranchAccess($engineer, $customerId, $productSerialId);
 
             // Resolve vendor branch considering engineer context and customer branch location
             $resolver = app(VendorBranchResolver::class);
