@@ -71,7 +71,7 @@ class TicketReportService
                 ->toMediaCollection('signature');
 
             // Regenerate PDF if visit is ended and all signatures are present
-            if ($visit->ended_at && $visit->hasAllSignatures()) {
+            if ($visit->ended_at) {
                 $this->regeneratePdfReport($visit);
             }
 

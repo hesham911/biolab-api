@@ -206,27 +206,27 @@
     <div class="blue">ملاحظة<br>Note</div>
     <div class="text-box">{{ $reportForm?->note ?? '' }}</div>
 
-    <table style="margin-top:10px;">
-        <tr>
-            <td class="label">اسم المهندس</td>
-            <td>{{ $ticket->assignedEngineer?->employee?->name ?? 'غير محدد' }}</td>
-            <td class="label">الرمز/رقم</td>
-            <td>QR-MD-05-02</td>
-            <td class="label">تاريخ الإصدار</td>
-            <td>{{ $ticket->requested_at?->format('Y/m/d') ?? now()->format('Y/m/d') }}</td>
-            <td class="label">تاريخ الانتهاء</td>
-            <td>{{ $ticket->completed_at?->format('d/m/Y') ?? now()->format('d/m/Y') }}</td>
-        </tr>
-    </table>
+{{--    <table style="margin-top:10px;">--}}
+{{--        <tr>--}}
+{{--            <td class="label">اسم المهندس</td>--}}
+{{--            <td>{{ $ticket->assignedEngineer?->employee?->name ?? 'غير محدد' }}</td>--}}
+{{--            <td class="label">الرمز/رقم</td>--}}
+{{--            <td>QR-MD-05-02</td>--}}
+{{--            <td class="label">تاريخ الإصدار</td>--}}
+{{--            <td>{{ $ticket->requested_at?->format('Y/m/d') ?? now()->format('Y/m/d') }}</td>--}}
+{{--            <td class="label">تاريخ الانتهاء</td>--}}
+{{--            <td>{{ $ticket->completed_at?->format('d/m/Y') ?? now()->format('d/m/Y') }}</td>--}}
+{{--        </tr>--}}
+{{--    </table>--}}
 
-    <div class="blue">INSTRUMENT USER / LAB Sensor &nbsp;&nbsp;&nbsp; SERVICE ENGINEER</div>
+    <div class="blue">Customer / LAB Sensor &nbsp;&nbsp;&nbsp; </div>
     <table>
         <tr>
-            <td style="width:50%; text-align:center; padding:10px;">
+            <td style="width:100%; text-align:center; padding:10px;">
                 <strong>العميل</strong>
-                @if(isset($signatures['instrument_user']) && $signatures['instrument_user'])
-                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['instrument_user']->name }}</div>
-                    <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['instrument_user']->signed_at->format('Y-m-d') }}</div>
+                @if(isset($signatures['customer']) && $signatures['customer'])
+                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['customer']->name }}</div>
+                    <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['customer']->signed_at->format('Y-m-d') }}</div>
                 @else
                     <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>
                     <div style="font-size:8pt;">التاريخ: ________________</div>
@@ -239,23 +239,23 @@
                     <div class="sig-line" style="margin-top:15px;"></div>
                 @endif
             </td>
-            <td style="width:50%; text-align:center; padding:10px;">
-                <strong>مهندس الخدمة</strong>
-                @if(isset($signatures['engineer']) && $signatures['engineer'])
-                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['engineer']->name }}</div>
-                    <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['engineer']->signed_at->format('Y-m-d') }}</div>
-                @else
-                    <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>
-                    <div style="font-size:8pt;">التاريخ: ________________</div>
-                @endif
-                @if(isset($engineerSigImage) && $engineerSigImage && file_exists($engineerSigImage))
-                    <div style="margin-top:15px; text-align:center;">
-                        <img src="{{ $engineerSigImage }}" style="max-width:120px; max-height:50px; border:1px solid #ccc; padding:3px;" />
-                    </div>
-                @else
-                    <div class="sig-line" style="margin-top:15px;"></div>
-                @endif
-            </td>
+{{--            <td style="width:50%; text-align:center; padding:10px;">--}}
+{{--                <strong>مهندس الخدمة</strong>--}}
+{{--                @if(isset($signatures['engineer']) && $signatures['engineer'])--}}
+{{--                    <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['engineer']->name }}</div>--}}
+{{--                    <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['engineer']->signed_at->format('Y-m-d') }}</div>--}}
+{{--                @else--}}
+{{--                    <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>--}}
+{{--                    <div style="font-size:8pt;">التاريخ: ________________</div>--}}
+{{--                @endif--}}
+{{--                @if(isset($engineerSigImage) && $engineerSigImage && file_exists($engineerSigImage))--}}
+{{--                    <div style="margin-top:15px; text-align:center;">--}}
+{{--                        <img src="{{ $engineerSigImage }}" style="max-width:120px; max-height:50px; border:1px solid #ccc; padding:3px;" />--}}
+{{--                    </div>--}}
+{{--                @else--}}
+{{--                    <div class="sig-line" style="margin-top:15px;"></div>--}}
+{{--                @endif--}}
+{{--            </td>--}}
         </tr>
     </table>
 

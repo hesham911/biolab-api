@@ -17,18 +17,18 @@ class PdfReportService
         $engineerSigData = null;
         $customerSigData = null;
         
-        $engineerSig = $visit->getEngineerSignature();
-        if ($engineerSig) {
-            $sigPath = $engineerSig->getSignaturePath();
-            if ($sigPath && file_exists($sigPath)) {
-                // Resize and convert to JPEG
-                $img = Image::read($sigPath);
-                $img->scale(width: 200);
-                $tempJpg = storage_path('app/public/tmp/eng_sig_' . $visit->id . '.jpg');
-                $img->toJpeg(90)->save($tempJpg);
-                $engineerSigData = $tempJpg;
-            }
-        }
+//        $engineerSig = $visit->getEngineerSignature();
+//        if ($engineerSig) {
+//            $sigPath = $engineerSig->getSignaturePath();
+//            if ($sigPath && file_exists($sigPath)) {
+//                // Resize and convert to JPEG
+//                $img = Image::read($sigPath);
+//                $img->scale(width: 200);
+//                $tempJpg = storage_path('app/public/tmp/eng_sig_' . $visit->id . '.jpg');
+//                $img->toJpeg(90)->save($tempJpg);
+//                $engineerSigData = $tempJpg;
+//            }
+//        }
         
         $customerSig = $visit->getInstrumentUserSignature();
         if ($customerSig) {
@@ -59,9 +59,9 @@ class PdfReportService
             'reportForm' => $visit->reportForm,
             'signatures' => [
                 'engineer' => $visit->getEngineerSignature(),
-                'instrument_user' => $visit->getInstrumentUserSignature(),
+                'customer' => $visit->getInstrumentUserSignature(),
             ],
-            'engineerSigImage' => $engineerSigData,
+            //'engineerSigImage' => $engineerSigData,
             'customerSigImage' => $customerSigData,
         ];
 

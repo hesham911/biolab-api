@@ -88,7 +88,7 @@ class TicketVisit extends Model implements HasMedia
 
     public function hasAllSignatures(): bool
     {
-        return $this->signatures()->count() >= 2;
+        return $this->signatures()->count() >= 1;
     }
 
     public function getDurationInMinutes(): ?int

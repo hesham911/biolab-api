@@ -22,7 +22,7 @@ class AddSignatureRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'role' => 'required|in:engineer,customer',
+            'role' => 'nullable|in:engineer,customer',
             'name' => 'nullable|string|max:255',
             'signature' => 'required|file|mimes:jpeg,png,jpg,gif|max:5120', // 5MB max
         ];

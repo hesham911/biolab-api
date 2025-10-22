@@ -106,7 +106,7 @@ class TicketReportsController extends Controller
         try {
             $signature = $this->reportService->addSignature(
                 $visit,
-                SignatureRoleEnum::from($data['role']),
+                SignatureRoleEnum::CUSTOMER,
                 $data['name'] ?? '',
                 $request->file('signature')
             );
