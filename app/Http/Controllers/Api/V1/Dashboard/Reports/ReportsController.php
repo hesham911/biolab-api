@@ -315,4 +315,87 @@ class ReportsController extends Controller
             $stats
         );
     }
+
+    /**
+     * Dashboard overview with KPIs.
+     */
+    public function overview(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', \App\Models\Ticket::class);
+
+        $filters = $request->only(['date_from', 'date_to', 'branch_id', 'engineer_id', 'customer_id', 'type', 'status']);
+
+        $query = \App\Models\Ticket::query();
+
+        // Apply filters
+        if (isset($filters['date_from']) && $filters['date_from']) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if (isset($filters['date_to']) && $filters['date_to']) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+        if (isset($filters['branch_id']) && $filters['branch_id']) {
+            $query->where('assigned_branch_id', $filters['branch_id']);
+        }
+        if (isset($filters['engineer_id']) && $filters['engineer_id']) {
+            $query->where('assigned_engineer_id', $filters['engineer_id']);
+        }
+        if (isset($filters['customer_id']) && $filters['customer_id']) {
+            $query->where('customer_id', $filters['customer_id']);
+        }
+        if (isset($filters['type']) && $filters['type']) {
+            $query->where('type', $filters['type']);
+        }
+        if (isset($filters['status']) && $filters['status']) {
+            $query->where('status', $filters['status']);
+        }
+
+        $tickets = $query->get();
+
+        // Calculate metrics
+        $stats = [
+            'total_tickets' => $tickets->count(),
+            'tickets_by_status' => [
+                'requested' => $tickets->where('status', \App\Enum\TicketStatusEnum::REQUESTED)->count(),
+                'assign' => $tickets->where('status', \App\Enum\TicketStatusEnum::ASSIGN)->count(),
+                'accept' => $tickets->where('status', \App\Enum\TicketStatusEnum::ACCEPT)->count(),
+                'reject' => $tickets->where('status', \App\Enum\TicketStatusEnum::REJECT)->count(),
+                'transfer' => $tickets->where('status', \App\Enum\TicketStatusEnum::TRANSFER)->count(),
+                'need_signature' => $tickets->where('status', \App\Enum\TicketStatusEnum::NEED_SIGNATURE)->count(),
+                'complete' => $tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE)->count(),
+                'incomplete' => $tickets->where('status', \App\Enum\TicketStatusEnum::INCOMPLETE)->count(),
+            ],
+            'complete_rate' => $tickets->count() > 0 
+                ? round(($tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE)->count() / $tickets->count()) * 100, 2)
+                : 0,
+            'avg_time_to_assign' => $this->calculateAvgTime($tickets, 'requested_at', 'assigned_at'),
+            'avg_time_to_accept' => $this->calculateAvgTime($tickets, 'assigned_at', 'accepted_at'),
+            'avg_time_to_close' => $this->calculateAvgTime($tickets, 'requested_at', 'completed_at'),
+            'awaiting_signature_count' => $tickets->where('status', \App\Enum\TicketStatusEnum::NEED_SIGNATURE)->count(),
+            'incomplete_count' => $tickets->where('status', \App\Enum\TicketStatusEnum::INCOMPLETE)->count(),
+            'urgent_count' => $tickets->where('priority', \App\Enum\TicketPriorityEnum::URGENT)->count(),
+        ];
+
+        return $this->apiResponse('success', null, null, $stats);
+    }
+
+    /**
+     * Helper to calculate average time between two dates.
+     */
+    private function calculateAvgTime($tickets, $fromField, $toField): ?float
+    {
+        $validTickets = $tickets->filter(function ($ticket) use ($fromField, $toField) {
+            return $ticket->$fromField && $ticket->$toField;
+        });
+
+        if ($validTickets->isEmpty()) {
+            return null;
+        }
+
+        $totalMinutes = $validTickets->sum(function ($ticket) use ($fromField, $toField) {
+            return $ticket->$fromField->diffInMinutes($ticket->$toField);
+        });
+
+        return round($totalMinutes / $validTickets->count() / 60, 2); // Return hours
+    }
 }
