@@ -353,10 +353,13 @@ class TicketReportsController extends Controller
                 ];
             });
 
-        // Merge and sort by timestamp
-        $allEvents = $timeline->merge($visits)->merge($actions)->sortBy(function ($item) {
-            return $item['timestamp'] ?? $item['started_at'] ?? null;
-        })->values();
+        // Merge and sort by timestamp (convert to collections first)
+        $allEvents = $timeline
+            ->merge(collect($visits))
+            ->merge(collect($actions))
+            ->sortBy(function ($item) {
+                return $item['timestamp'] ?? $item['started_at'] ?? null;
+            })->values();
 
         return $this->apiResponse(
             'success',
