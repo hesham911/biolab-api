@@ -239,21 +239,21 @@ class ReportsController extends Controller
 
         // Get maintenance statistics
         $stats = [
-            'total_maintenance_requests' => \App\Models\Ticket::when($filters['date_from'], function ($query, $date) {
-                return $query->whereDate('created_at', '>=', $date);
-            })->when($filters['date_to'], function ($query, $date) {
-                return $query->whereDate('created_at', '<=', $date);
-            })->when($filters['branch_id'], function ($query, $branchId) {
-                return $query->where('assigned_branch_id', $branchId);
+            'total_maintenance_requests' => \App\Models\Ticket::when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
+                return $query->whereDate('created_at', '>=', $filters['date_from']);
+            })->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
+                return $query->whereDate('created_at', '<=', $filters['date_to']);
+            })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                return $query->where('assigned_branch_id', $filters['branch_id']);
             })->count(),
 
             'completed_maintenance' => \App\Models\Ticket::where('status', \App\Enum\TicketStatusEnum::COMPLETE)
-                ->when($filters['date_from'], function ($query, $date) {
-                    return $query->whereDate('completed_at', '>=', $date);
-                })->when($filters['date_to'], function ($query, $date) {
-                    return $query->whereDate('completed_at', '<=', $date);
-                })->when($filters['branch_id'], function ($query, $branchId) {
-                    return $query->where('assigned_branch_id', $branchId);
+                ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
+                    return $query->whereDate('completed_at', '>=', $filters['date_from']);
+                })->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
+                    return $query->whereDate('completed_at', '<=', $filters['date_to']);
+                })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                    return $query->where('assigned_branch_id', $filters['branch_id']);
                 })->count(),
 
             'pending_maintenance' => \App\Models\Ticket::whereIn('status', [
@@ -261,8 +261,8 @@ class ReportsController extends Controller
                 \App\Enum\TicketStatusEnum::ASSIGN,
                 \App\Enum\TicketStatusEnum::ACCEPT,
                 \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
-            ])->when($filters['branch_id'], function ($query, $branchId) {
-                return $query->where('assigned_branch_id', $branchId);
+            ])->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                return $query->where('assigned_branch_id', $filters['branch_id']);
             })->count(),
 
             'urgent_tickets' => \App\Models\Ticket::where('priority', \App\Enum\TicketPriorityEnum::URGENT)
@@ -271,8 +271,8 @@ class ReportsController extends Controller
                     \App\Enum\TicketStatusEnum::ASSIGN,
                     \App\Enum\TicketStatusEnum::ACCEPT,
                     \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
-                ])->when($filters['branch_id'], function ($query, $branchId) {
-                    return $query->where('assigned_branch_id', $branchId);
+                ])->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                    return $query->where('assigned_branch_id', $filters['branch_id']);
                 })->count(),
 
             'average_response_time_hours' => $this->metricsService->getTicketMetrics($filters)['response_time_minutes'] 
@@ -282,23 +282,23 @@ class ReportsController extends Controller
             'mttr_hours' => $this->metricsService->getTicketMetrics($filters)['mttr_hours'],
 
             'average_rating' => \App\Models\TicketReportSignature::whereHas('ticketVisit.ticket', function ($query) use ($filters) {
-                $query->when($filters['date_from'], function ($q, $date) {
-                    return $q->whereDate('completed_at', '>=', $date);
-                })->when($filters['date_to'], function ($q, $date) {
-                    return $q->whereDate('completed_at', '<=', $date);
-                })->when($filters['branch_id'], function ($q, $branchId) {
-                    return $q->where('assigned_branch_id', $branchId);
+                $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
+                    return $q->whereDate('completed_at', '>=', $filters['date_from']);
+                })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
+                    return $q->whereDate('completed_at', '<=', $filters['date_to']);
+                })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
+                    return $q->where('assigned_branch_id', $filters['branch_id']);
                 });
             })->avg('rating'),
 
             'rating_distribution' => \App\Models\TicketReportSignature::selectRaw('rating, COUNT(*) as count')
                 ->whereHas('ticketVisit.ticket', function ($query) use ($filters) {
-                    $query->when($filters['date_from'], function ($q, $date) {
-                        return $q->whereDate('completed_at', '>=', $date);
-                    })->when($filters['date_to'], function ($q, $date) {
-                        return $q->whereDate('completed_at', '<=', $date);
-                    })->when($filters['branch_id'], function ($q, $branchId) {
-                        return $q->where('assigned_branch_id', $branchId);
+                    $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
+                        return $q->whereDate('completed_at', '>=', $filters['date_from']);
+                    })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
+                        return $q->whereDate('completed_at', '<=', $filters['date_to']);
+                    })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_branch_id', $filters['branch_id']);
                     });
                 })
                 ->groupBy('rating')
