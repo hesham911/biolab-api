@@ -283,91 +283,114 @@ class TicketReportsController extends Controller
     /**
      * Get timeline (status logs + visits summary) for a ticket
      */
-    public function timeline(Request $request, Ticket $ticket): JsonResponse
+    public function timeline(Request $request, Ticket $ticket): \Illuminate\Http\JsonResponse
     {
+        // 1) Auth
         $this->authorize('view', $ticket);
 
-        // Load timeline entries
-        $timeline = $ticket->timeline()
+        // 2) Status changes -> أحداث تغيير الحالة
+        $statusEvents = $ticket->timeline()
             ->with('actionBy')
             ->orderBy('created_at', 'asc')
             ->get()
             ->map(function ($entry) {
                 return [
-                    'type' => 'status_change',
+                    'id'          => (string) $entry->getKey(),
+                    'type'        => 'status_change',
                     'status_from' => $entry->status_from,
-                    'status_to' => $entry->status_to,
-                    'action_by' => $entry->actionBy ? [
+                    'status_to'   => $entry->status_to,
+                    'action_by'   => $entry->actionBy ? [
                         'type' => class_basename($entry->action_by_type),
-                        'id' => $entry->action_by_id,
+                        'id'   => $entry->action_by_id,
                         'name' => $entry->actionBy->name ?? 'Unknown',
                     ] : null,
-                    'notes' => $entry->notes,
-                    'timestamp' => $entry->created_at->toISOString(),
+                    'notes'       => $entry->notes,
+                    // مفتاح زمني موحّد لكل الأحداث
+                    'occurred_at' => $entry->created_at?->toISOString(),
                 ];
-            });
+            })
+            ->values();
 
-        // Load visits summary
-        $visits = $ticket->visits()
-            ->with(['engineer.employee', 'signatures', 'reportForm'])
+        // 3) Visits -> الزيارات + التقرير + التوقيع + PDF
+        $visitEvents = $ticket->visits()
+            ->with([
+                'engineer.employee',
+                // مبدئياً signatures hasMany — بنستعمل أول توقيع
+                'signatures',
+                'reportForm',
+                // لو Spatie Media Library: حمّل media لتفادي N+1 على getFirstMedia
+                'media',
+            ])
             ->orderBy('visit_no', 'asc')
             ->get()
             ->map(function ($visit) {
-                return [
-                    'type' => 'visit',
-                    'visit_no' => $visit->visit_no,
-                    'source' => $visit->source->value,
-                    'engineer' => [
-                        'id' => $visit->engineer->id,
-                        'name' => $visit->engineer->employee->name ?? 'Unknown',
-                    ],
-                    'started_at' => $visit->started_at?->toISOString(),
-                    'ended_at' => $visit->ended_at?->toISOString(),
-                    'is_final' => $visit->is_final,
-                    'has_report' => $visit->reportForm !== null,
-                    'signature' => $visit->signatures->first() ? [
-                        'name' => $visit->signatures->first()->name,
-                        'rating' => $visit->signatures->first()->rating,
-                        'rating_note' => $visit->signatures->first()->rating_note,
-                        'signed_at' => $visit->signatures->first()->signed_at->toISOString(),
-                    ] : null,
-                    'pdf_url' => $visit->getFirstMedia('report_pdf')?->getUrl(),
-                ];
-            });
+                $sig = $visit->signatures->first(); // إن حوّلتها hasOne لاحقاً استبدلها بـ $visit->signature
+                $pdf = $visit->getFirstMedia('report_pdf');
 
-        // Load actions (reject/transfer)
-        $actions = $ticket->actions()
+                return [
+                    'id'          => (string) $visit->getKey(),
+                    'type'        => 'visit',
+                    'visit_no'    => $visit->visit_no,
+                    'source'      => $visit->source->value ?? (string) $visit->source,
+                    'engineer'    => [
+                        'id'   => $visit->engineer?->id,
+                        'name' => $visit->engineer?->employee?->name ?? 'Unknown',
+                    ],
+                    'started_at'  => $visit->started_at?->toISOString(),
+                    'ended_at'    => $visit->ended_at?->toISOString(),
+                    'is_final'    => (bool) $visit->is_final,
+                    'has_report'  => !is_null($visit->reportForm),
+                    'signature'   => $sig ? [
+                        'name'        => $sig->name,
+                        'rating'      => $sig->rating,
+                        'rating_note' => $sig->rating_note,
+                        'signed_at'   => $sig->signed_at?->toISOString(),
+                    ] : null,
+                    'pdf_url'     => $pdf?->getUrl(),
+                    // موحّد للفرز الزمني
+                    'occurred_at' => $visit->started_at?->toISOString() ?? $visit->created_at?->toISOString(),
+                ];
+            })
+            ->values();
+
+        // 4) Actions -> إجراءات الرفض/النقل
+        $actionEvents = $ticket->actions()
             ->with('creator')
             ->orderBy('created_at', 'asc')
             ->get()
             ->map(function ($action) {
                 return [
-                    'type' => 'action',
+                    'id'          => (string) $action->getKey(),
+                    'type'        => 'action',
                     'action_type' => $action->type,
-                    'reason' => $action->reason,
-                    'created_by' => [
-                        'id' => $action->creator->id,
-                        'name' => $action->creator->name ?? 'Unknown',
+                    'reason'      => $action->reason,
+                    'created_by'  => [
+                        'id'   => $action->creator?->id,
+                        'name' => $action->creator?->name ?? 'Unknown',
                     ],
-                    'timestamp' => $action->created_at->toISOString(),
+                    'occurred_at' => $action->created_at?->toISOString(),
                 ];
-            });
+            })
+            ->values();
 
-        // Merge and sort by timestamp (convert to collections first)
-        $allEvents = $timeline
-            ->merge(collect($visits))
-            ->merge(collect($actions))
-            ->sortBy(function ($item) {
-                return $item['timestamp'] ?? $item['started_at'] ?? null;
-            })->values();
+        // 5) Merge + sort (استخدم Support\Collection لتفادي getKey على arrays)
+        $events = collect()
+            ->merge($statusEvents)
+            ->merge($visitEvents)
+            ->merge($actionEvents)
+            ->filter(fn ($e) => !empty($e['occurred_at'])) // ضمان وجود وقت
+            ->sortBy('occurred_at')
+            ->values();
 
+        // 6) Unified response
         return $this->apiResponse(
-            'success',
-            null,
-            null,
-            ['timeline' => $allEvents]
+            statusMessage: 'success',
+            message: null,
+            errors: null,
+            data: ['timeline' => $events]
         );
     }
+
 
     /**
      * Archive or unarchive a ticket
