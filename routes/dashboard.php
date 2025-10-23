@@ -35,7 +35,7 @@ Route::prefix('v1/dashboard')->group(function () {
         //Start Roles routes
         Route::prefix('roles')->controller(RoleController::class)->group(function (){
             Route::get('/', 'getAllRoles')->name('roles.index');
-            Route::get('/permissions', 'getAllpermissions')->name('roles.index');
+            Route::get('/permissions', 'getAllpermissions')->name('roles.permissions');
             Route::get('{role}', 'showRole')->name('roles.show');
             Route::post('/', 'storeRole')->name('roles.store');
             Route::put('{role}', 'update')->name('roles.update');
