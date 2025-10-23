@@ -214,7 +214,7 @@ class ReportsController extends Controller
                 ->map(function ($item) {
                     return [
                         'engineer_id' => $item->created_by,
-                        'name' => $item->creator->employee->name ?? 'Unknown',
+                        'name' => $item->creator?->employee?->name ?? 'Unknown',
                         'count' => $item->count,
                     ];
                 }),
@@ -467,7 +467,7 @@ class ReportsController extends Controller
 
         $filters = $request->only(['date_from', 'date_to', 'branch_id']);
 
-        $query = \App\Models\Engineer::with(['employee', 'visits.ticket' => function ($query) use ($filters) {
+        $query = \App\Models\Engineer::with(['employee', 'tickets' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
                 return $q->whereDate('created_at', '>=', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
@@ -485,7 +485,7 @@ class ReportsController extends Controller
             
             return [
                 'id' => $engineer->id,
-                'name' => $engineer->employee->name,
+                'name' => $engineer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_tickets' => $engineer->tickets->count(),
                     'completed_tickets' => $completedTickets->count(),
@@ -536,7 +536,7 @@ class ReportsController extends Controller
 
             return [
                 'id' => $branch->id,
-                'name' => $branch->name,
+                'name' => $branch->name ?? 'Unknown',
                 'metrics' => [
                     'total_tickets' => $branch->tickets->count(),
                     'active_tickets' => $activeTickets->count(),
@@ -587,7 +587,7 @@ class ReportsController extends Controller
             
             return [
                 'id' => $customer->id,
-                'name' => $customer->employee->name,
+                'name' => $customer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_tickets' => $customer->tickets->count(),
                     'completed_tickets' => $completedTickets->count(),
@@ -598,7 +598,9 @@ class ReportsController extends Controller
                         \App\Enum\TicketStatusEnum::NEED_SIGNATURE
                     ])->count(),
                     'equipment_count' => $customer->productSerials->count(),
-                    'avg_monthly_tickets' => round($customer->tickets->count() / max(1, $customer->tickets->max('created_at')->diffInMonths($customer->tickets->min('created_at'))), 2),
+                    'avg_monthly_tickets' => $customer->tickets->count() > 0 
+                        ? round($customer->tickets->count() / max(1, $customer->tickets->max('created_at')?->diffInMonths($customer->tickets->min('created_at')) ?? 1), 2)
+                        : 0,
                     'avg_rating_given' => round($completedTickets->avg('rating') ?? 0, 2),
                     'most_serviced_equipment' => $customer->tickets
                         ->groupBy('product_serial_id')
@@ -606,7 +608,7 @@ class ReportsController extends Controller
                             $serial = $customer->productSerials->firstWhere('id', $tickets->first()->product_serial_id);
                             return [
                                 'serial_number' => $serial->serial_number,
-                                'product_name' => $serial->product->name,
+                                'product_name' => $serial->product?->name ?? 'Unknown',
                                 'ticket_count' => $tickets->count()
                             ];
                         })
@@ -654,7 +656,7 @@ class ReportsController extends Controller
             return [
                 'id' => $serial->id,
                 'serial_number' => $serial->serial_number,
-                'product_name' => $serial->product->name,
+                'product_name' => $serial->product?->name ?? 'Unknown',
                 'metrics' => [
                     'total_tickets' => $serial->tickets->count(),
                     'completed_tickets' => $completedTickets->count(),
@@ -665,12 +667,12 @@ class ReportsController extends Controller
                         \App\Enum\TicketStatusEnum::NEED_SIGNATURE
                     ])->count(),
                     'avg_monthly_tickets' => $serial->tickets->count() > 0
-                        ? round($serial->tickets->count() / max(1, $serial->tickets->max('created_at')->diffInMonths($serial->tickets->min('created_at'))), 2)
+                        ? round($serial->tickets->count() / max(1, $serial->tickets->max('created_at')?->diffInMonths($serial->tickets->min('created_at')) ?? 1), 2)
                         : 0,
                     'avg_time_between_tickets' => $serial->tickets->count() > 1
                         ? round($serial->tickets->sortBy('created_at')->zip($serial->tickets->sortBy('created_at')->skip(1))
                             ->avg(function ($pair) {
-                                return $pair[0]->created_at->diffInDays($pair[1]->created_at);
+                                return $pair[0]->created_at?->diffInDays($pair[1]?->created_at) ?? 0;
                             }), 2)
                         : null,
                     'avg_repair_time' => $this->calculateAvgTime($completedTickets, 'created_at', 'completed_at'),
@@ -730,52 +732,47 @@ class ReportsController extends Controller
         // Define SLA thresholds (in hours)
         $slaThresholds = [
             'assignment' => [
-                \App\Enum\TicketPriorityEnum::URGENT => 1,
-                \App\Enum\TicketPriorityEnum::HIGH => 4,
-                \App\Enum\TicketPriorityEnum::MEDIUM => 8,
-                \App\Enum\TicketPriorityEnum::LOW => 24,
+                \App\Enum\TicketPriorityEnum::URGENT->value => 1,
+                \App\Enum\TicketPriorityEnum::NORMAL->value => 4,
             ],
             'acceptance' => [
-                \App\Enum\TicketPriorityEnum::URGENT => 0.5,
-                \App\Enum\TicketPriorityEnum::HIGH => 2,
-                \App\Enum\TicketPriorityEnum::MEDIUM => 4,
-                \App\Enum\TicketPriorityEnum::LOW => 8,
+                \App\Enum\TicketPriorityEnum::URGENT->value => 0.5,
+                \App\Enum\TicketPriorityEnum::NORMAL->value => 2,
             ],
             'completion' => [
-                \App\Enum\TicketPriorityEnum::URGENT => 4,
-                \App\Enum\TicketPriorityEnum::HIGH => 24,
-                \App\Enum\TicketPriorityEnum::MEDIUM => 48,
-                \App\Enum\TicketPriorityEnum::LOW => 72,
+                \App\Enum\TicketPriorityEnum::URGENT->value => 4,
+                \App\Enum\TicketPriorityEnum::NORMAL->value => 24,
             ],
         ];
 
         // Calculate SLA metrics for each priority
         $slaMetrics = collect(\App\Enum\TicketPriorityEnum::cases())->mapWithKeys(function ($priority) use ($tickets, $completedTickets, $slaThresholds) {
+            $priorityValue = $priority->value;
             $priorityTickets = $tickets->where('priority', $priority);
             $completedPriorityTickets = $completedTickets->where('priority', $priority);
 
-            $assignmentCompliance = $priorityTickets->filter(function ($ticket) use ($slaThresholds, $priority) {
+            $assignmentCompliance = $priorityTickets->filter(function ($ticket) use ($slaThresholds, $priorityValue) {
                 return $ticket->assigned_at && 
-                    $ticket->created_at->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$priority];
+                    $ticket->created_at?->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$priorityValue];
             })->count();
 
-            $acceptanceCompliance = $priorityTickets->filter(function ($ticket) use ($slaThresholds, $priority) {
+            $acceptanceCompliance = $priorityTickets->filter(function ($ticket) use ($slaThresholds, $priorityValue) {
                 return $ticket->accepted_at && $ticket->assigned_at &&
-                    $ticket->assigned_at->diffInHours($ticket->accepted_at) <= $slaThresholds['acceptance'][$priority];
+                    $ticket->assigned_at->diffInHours($ticket->accepted_at) <= $slaThresholds['acceptance'][$priorityValue];
             })->count();
 
-            $completionCompliance = $completedPriorityTickets->filter(function ($ticket) use ($slaThresholds, $priority) {
+            $completionCompliance = $completedPriorityTickets->filter(function ($ticket) use ($slaThresholds, $priorityValue) {
                 return $ticket->completed_at && $ticket->created_at &&
-                    $ticket->created_at->diffInHours($ticket->completed_at) <= $slaThresholds['completion'][$priority];
+                    $ticket->created_at?->diffInHours($ticket->completed_at) <= $slaThresholds['completion'][$priorityValue];
             })->count();
 
-            return [$priority => [
+            return [$priorityValue => [
                 'total_tickets' => $priorityTickets->count(),
                 'completed_tickets' => $completedPriorityTickets->count(),
                 'sla_thresholds' => [
-                    'assignment_hours' => $slaThresholds['assignment'][$priority],
-                    'acceptance_hours' => $slaThresholds['acceptance'][$priority],
-                    'completion_hours' => $slaThresholds['completion'][$priority],
+                    'assignment_hours' => $slaThresholds['assignment'][$priorityValue] ?? 0,
+                    'acceptance_hours' => $slaThresholds['acceptance'][$priorityValue] ?? 0,
+                    'completion_hours' => $slaThresholds['completion'][$priorityValue] ?? 0,
                 ],
                 'compliance_rates' => [
                     'assignment' => $priorityTickets->count() > 0
@@ -804,19 +801,19 @@ class ReportsController extends Controller
                 'assignment' => $tickets->count() > 0
                     ? round(($tickets->filter(function ($ticket) use ($slaThresholds) {
                         return $ticket->assigned_at && 
-                            $ticket->created_at->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$ticket->priority];
+                            $ticket->created_at?->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$ticket->priority->value];
                     })->count() / $tickets->count()) * 100, 2)
                     : 0,
                 'acceptance' => $tickets->count() > 0
                     ? round(($tickets->filter(function ($ticket) use ($slaThresholds) {
                         return $ticket->accepted_at && $ticket->assigned_at &&
-                            $ticket->assigned_at->diffInHours($ticket->accepted_at) <= $slaThresholds['acceptance'][$ticket->priority];
+                            $ticket->assigned_at->diffInHours($ticket->accepted_at) <= $slaThresholds['acceptance'][$ticket->priority->value];
                     })->count() / $tickets->count()) * 100, 2)
                     : 0,
                 'completion' => $completedTickets->count() > 0
                     ? round(($completedTickets->filter(function ($ticket) use ($slaThresholds) {
                         return $ticket->completed_at && $ticket->created_at &&
-                            $ticket->created_at->diffInHours($ticket->completed_at) <= $slaThresholds['completion'][$ticket->priority];
+                            $ticket->created_at?->diffInHours($ticket->completed_at) <= $slaThresholds['completion'][$ticket->priority->value];
                     })->count() / $completedTickets->count()) * 100, 2)
                     : 0,
             ],
@@ -880,7 +877,7 @@ class ReportsController extends Controller
                 
                 return [
                     'engineer_id' => $engineer->id,
-                    'name' => $engineer->employee->name,
+                    'name' => $engineer->employee?->name ?? 'Unknown',
                     'metrics' => [
                         'total_assigned' => $engineerTickets->count(),
                         'completed' => $engineerCompleted->count(),
@@ -905,7 +902,7 @@ class ReportsController extends Controller
                 
                 return [
                     'branch_id' => $branch->id,
-                    'name' => $branch->name,
+                    'name' => $branch->name ?? 'Unknown',
                     'metrics' => [
                         'total_assigned' => $branchTickets->count(),
                         'completed' => $branchCompleted->count(),
@@ -985,7 +982,7 @@ class ReportsController extends Controller
             
             return [
                 'customer_id' => $customer->id,
-                'name' => $customer->employee->name,
+                'name' => $customer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_equipment' => $customerSerials->count(),
                     'equipment_with_maintenance' => $customerSerials->filter(function ($serial) use ($tickets) {
@@ -1001,7 +998,7 @@ class ReportsController extends Controller
                         $serialTickets = $tickets->where('product_serial_id', $serial->id);
                         return [
                             'serial_number' => $serial->serial_number,
-                            'product_name' => $serial->product->name,
+                            'product_name' => $serial->product?->name ?? 'Unknown',
                             'has_maintenance' => $serialTickets->count() > 0,
                             'last_maintenance' => $serialTickets->sortByDesc('created_at')->first()?->created_at,
                             'total_visits' => $serialTickets->sum(function ($ticket) {
@@ -1093,19 +1090,19 @@ class ReportsController extends Controller
                 'report_submitted_at' => $visit->report_submitted_at,
                 'customer' => [
                     'id' => $ticket->customer->id,
-                    'name' => $ticket->customer->employee->name,
+                    'name' => $ticket->customer?->employee?->name ?? 'Unknown',
                 ],
                 'equipment' => [
                     'serial_number' => $ticket->productSerial->serial_number,
-                    'product_name' => $ticket->productSerial->product->name,
+                    'product_name' => $ticket->productSerial?->product?->name ?? 'Unknown',
                 ],
                 'engineer' => [
                     'id' => $ticket->assignedEngineer->id,
-                    'name' => $ticket->assignedEngineer->employee->name,
+                    'name' => $ticket->assignedEngineer?->employee?->name ?? 'Unknown',
                 ],
                 'branch' => [
                     'id' => $ticket->assignedBranch->id,
-                    'name' => $ticket->assignedBranch->name,
+                    'name' => $ticket->assignedBranch?->name ?? 'Unknown',
                 ],
                 'ticket_details' => [
                     'type' => $ticket->type,
@@ -1176,16 +1173,16 @@ class ReportsController extends Controller
             })->all(),
             'completion_time_distribution' => [
                 'within_1_day' => $tickets->filter(function ($ticket) {
-                    return $ticket->created_at->diffInDays($ticket->completed_at) <= 1;
+                    return $ticket->created_at?->diffInDays($ticket->completed_at) <= 1;
                 })->count(),
                 'within_3_days' => $tickets->filter(function ($ticket) {
-                    return $ticket->created_at->diffInDays($ticket->completed_at) <= 3;
+                    return $ticket->created_at?->diffInDays($ticket->completed_at) <= 3;
                 })->count(),
                 'within_7_days' => $tickets->filter(function ($ticket) {
-                    return $ticket->created_at->diffInDays($ticket->completed_at) <= 7;
+                    return $ticket->created_at?->diffInDays($ticket->completed_at) <= 7;
                 })->count(),
                 'over_7_days' => $tickets->filter(function ($ticket) {
-                    return $ticket->created_at->diffInDays($ticket->completed_at) > 7;
+                    return $ticket->created_at?->diffInDays($ticket->completed_at) > 7;
                 })->count(),
             ],
             'revisit_rate' => $tickets->count() > 0
@@ -1290,11 +1287,11 @@ class ReportsController extends Controller
                 'ticket_details' => [
                     'customer' => [
                         'id' => $ticket->customer->id,
-                        'name' => $ticket->customer->employee->name,
+                        'name' => $ticket->customer?->employee?->name ?? 'Unknown',
                     ],
                     'equipment' => [
                         'serial_number' => $ticket->productSerial->serial_number,
-                        'product_name' => $ticket->productSerial->product->name,
+                        'product_name' => $ticket->productSerial?->product?->name ?? 'Unknown',
                     ],
                     'type' => $ticket->type,
                     'priority' => $ticket->priority,
@@ -1422,7 +1419,7 @@ class ReportsController extends Controller
             $engineer = $engineerTickets->first()->assignedEngineer;
             return [
                 'engineer_id' => $engineer->id,
-                'name' => $engineer->employee->name,
+                'name' => $engineer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_assignments' => $engineerTickets->count(),
                     'accepted' => $engineerTickets->where('status', \App\Enum\TicketStatusEnum::ACCEPT)->count(),
@@ -1454,7 +1451,7 @@ class ReportsController extends Controller
             $branch = $branchTickets->first()->assignedBranch;
             return [
                 'branch_id' => $branch->id,
-                'name' => $branch->name,
+                'name' => $branch->name ?? 'Unknown',
                 'metrics' => [
                     'total_assignments' => $branchTickets->count(),
                     'accepted' => $branchTickets->where('status', \App\Enum\TicketStatusEnum::ACCEPT)->count(),
@@ -1546,7 +1543,7 @@ class ReportsController extends Controller
                 return [$rating => $signatures->where('rating', $rating)->count()];
             })->all(),
             'trend' => $signatures->groupBy(function ($signature) {
-                return $signature->created_at->format('Y-m');
+                return $signature->created_at?->format('Y-m');
             })->map(function ($monthSignatures) {
                 return [
                     'count' => $monthSignatures->count(),
@@ -1560,7 +1557,7 @@ class ReportsController extends Controller
             $customer = $customerSignatures->first()->ticketVisit->ticket->customer;
             return [
                 'customer_id' => $customer->id,
-                'name' => $customer->employee->name,
+                'name' => $customer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_ratings' => $customerSignatures->count(),
                     'avg_rating' => round($customerSignatures->avg('rating'), 2),
@@ -1568,7 +1565,7 @@ class ReportsController extends Controller
                         return [$rating => $customerSignatures->where('rating', $rating)->count()];
                     })->all(),
                     'trend' => $customerSignatures->groupBy(function ($signature) {
-                        return $signature->created_at->format('Y-m');
+                        return $signature->created_at?->format('Y-m');
                     })->map(function ($monthSignatures) {
                         return [
                             'count' => $monthSignatures->count(),
@@ -1593,7 +1590,7 @@ class ReportsController extends Controller
             $engineer = $engineerSignatures->first()->ticketVisit->ticket->assignedEngineer;
             return [
                 'engineer_id' => $engineer->id,
-                'name' => $engineer->employee->name,
+                'name' => $engineer->employee?->name ?? 'Unknown',
                 'metrics' => [
                     'total_ratings' => $engineerSignatures->count(),
                     'avg_rating' => round($engineerSignatures->avg('rating'), 2),
@@ -1601,7 +1598,7 @@ class ReportsController extends Controller
                         return [$rating => $engineerSignatures->where('rating', $rating)->count()];
                     })->all(),
                     'trend' => $engineerSignatures->groupBy(function ($signature) {
-                        return $signature->created_at->format('Y-m');
+                        return $signature->created_at?->format('Y-m');
                     })->map(function ($monthSignatures) {
                         return [
                             'count' => $monthSignatures->count(),
@@ -1626,7 +1623,7 @@ class ReportsController extends Controller
             $branch = $branchSignatures->first()->ticketVisit->ticket->assignedBranch;
             return [
                 'branch_id' => $branch->id,
-                'name' => $branch->name,
+                'name' => $branch->name ?? 'Unknown',
                 'metrics' => [
                     'total_ratings' => $branchSignatures->count(),
                     'avg_rating' => round($branchSignatures->avg('rating'), 2),
@@ -1634,7 +1631,7 @@ class ReportsController extends Controller
                         return [$rating => $branchSignatures->where('rating', $rating)->count()];
                     })->all(),
                     'trend' => $branchSignatures->groupBy(function ($signature) {
-                        return $signature->created_at->format('Y-m');
+                        return $signature->created_at?->format('Y-m');
                     })->map(function ($monthSignatures) {
                         return [
                             'count' => $monthSignatures->count(),
@@ -1659,7 +1656,7 @@ class ReportsController extends Controller
             $product = $productSignatures->first()->ticketVisit->ticket->productSerial->product;
             return [
                 'product_id' => $product->id,
-                'name' => $product->name,
+                'name' => $product->name ?? 'Unknown',
                 'metrics' => [
                     'total_ratings' => $productSignatures->count(),
                     'avg_rating' => round($productSignatures->avg('rating'), 2),
@@ -1667,7 +1664,7 @@ class ReportsController extends Controller
                         return [$rating => $productSignatures->where('rating', $rating)->count()];
                     })->all(),
                     'trend' => $productSignatures->groupBy(function ($signature) {
-                        return $signature->created_at->format('Y-m');
+                        return $signature->created_at?->format('Y-m');
                     })->map(function ($monthSignatures) {
                         return [
                             'count' => $monthSignatures->count(),

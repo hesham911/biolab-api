@@ -45,4 +45,9 @@ class Customer extends Model
         return $this->hasMany(Ticket::class);
     }
 
+    public function productSerials(): HasMany
+    {
+        return $this->hasMany(ProductSerial::class, 'organization_id');
+    }
+
 }

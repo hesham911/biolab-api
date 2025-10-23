@@ -15,8 +15,10 @@ class BranchResource extends JsonResource
     public function toArray(Request $request): array
     {
         $data = parent::toArray($request);
-        $data['city_name'] = $this->city->name;
-        $data['state_name'] = $this->state->name;
+        
+        // Safely access city and state names
+        $data['city_name'] = $this->city?->name ?? '';
+        $data['state_name'] = $this->state?->name ?? '';
 
         // Provide a generic 'name' key for frontend selects
         $locale = app()->getLocale();

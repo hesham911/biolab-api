@@ -8,6 +8,7 @@ use App\Enum\TicketTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -128,6 +129,11 @@ class Ticket extends Model implements HasMedia
     public function messages(): HasMany
     {
         return $this->hasMany(TicketMessage::class)->orderBy('created_at');
+    }
+
+    public function reportSignatures(): HasManyThrough
+    {
+        return $this->hasManyThrough(TicketReportSignature::class, TicketVisit::class, 'ticket_id', 'ticket_visit_id');
     }
 
     public function pendingTransfers(): HasMany

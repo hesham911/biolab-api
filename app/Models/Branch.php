@@ -105,6 +105,11 @@ class Branch extends Model implements HasMedia
         return $this->hasMany(Ticket::class, 'assigned_branch_id');
     }
 
+    public function tickets()
+    {
+        return $this->hasMany(Ticket::class, 'assigned_branch_id');
+    }
+
     public function ticketTransfersFrom()
     {
         return $this->hasMany(TicketTransfer::class, 'from_branch_id');
