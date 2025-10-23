@@ -128,14 +128,14 @@ class EquipmentHistoryController extends Controller
         // Get maintenance trends data
         $trends = \App\Models\Ticket::with(['productSerial.product'])
             ->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
-            ->when($filters['date_from'], function ($query, $date) {
-                return $query->whereDate('completed_at', '>=', $date);
+            ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
+                return $query->whereDate('completed_at', '>=', $filters['date_from']);
             })
-            ->when($filters['date_to'], function ($query, $date) {
-                return $query->whereDate('completed_at', '<=', $date);
+            ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
+                return $query->whereDate('completed_at', '<=', $filters['date_to']);
             })
-            ->when($filters['branch_id'], function ($query, $branchId) {
-                return $query->where('assigned_branch_id', $branchId);
+            ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                return $query->where('assigned_branch_id', $filters['branch_id']);
             })
             ->get()
             ->groupBy(function ($ticket) {
