@@ -240,6 +240,12 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/available-engineers/{branchId}', [TicketsController::class, 'availableEngineers']);
             Route::get('/customer-branches/{customerId}', [TicketsController::class, 'customerBranches']);
             
+            // Timeline (dashboard view uses same endpoint as engineer)
+            Route::get('/{ticket}/timeline', [\App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\TicketReportsController::class, 'timeline']);
+            
+            // Visit PDF download
+            Route::get('/{ticket}/visits/{visit}/download', [TicketsController::class, 'downloadVisitReport']);
+            
             // Conversations (dashboard view)
             Route::get('/{ticket}/conversations', [TicketConversationsController::class, 'index']);
             Route::post('/{ticket}/conversations/{conversation}/close', [TicketConversationsController::class, 'close']);

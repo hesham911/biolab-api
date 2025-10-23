@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
+use App\Models\TicketVisit;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -175,5 +176,21 @@ class TicketsController extends Controller
             errors: null,
             data: $branches
         );
+    }
+
+    /**
+     * Download PDF report for a visit.
+     */
+    public function downloadVisitReport(Request $request, Ticket $ticket, TicketVisit $visit): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $this->authorize('view', $ticket);
+
+        $media = $visit->getFirstMedia('report_pdf');
+        
+        if (!$media) {
+            abort(404, 'Report PDF not found for this visit');
+        }
+
+        return response()->download($media->getPath(), $media->file_name);
     }
 }
