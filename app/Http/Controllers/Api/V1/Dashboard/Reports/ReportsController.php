@@ -467,7 +467,7 @@ class ReportsController extends Controller
 
         $filters = $request->only(['date_from', 'date_to', 'branch_id']);
 
-        $query = \App\Models\Engineer::with(['employee', 'tickets' => function ($query) use ($filters) {
+        $query = \App\Models\Engineer::with(['employee', 'visits.ticket' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
                 return $q->whereDate('created_at', '>=', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
