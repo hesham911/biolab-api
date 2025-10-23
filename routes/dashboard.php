@@ -253,19 +253,23 @@ Route::prefix('v1/dashboard')->group(function () {
 
         // Dashboard Reports
         Route::prefix('reports')->group(function () {
-            // Metrics
-            Route::get('/ticket-metrics', [ReportsController::class, 'ticketMetrics']);
-            Route::get('/engineer-metrics/{engineerId}', [ReportsController::class, 'engineerMetrics']);
-            Route::get('/branch-metrics/{branchId}', [ReportsController::class, 'branchMetrics']);
-            Route::get('/dashboard-metrics', [ReportsController::class, 'dashboardMetrics']);
-            Route::get('/maintenance-stats', [ReportsController::class, 'maintenanceStats']);
-
-            // Downloads
-            Route::get('/branch-report/{branchId}', [ReportsController::class, 'downloadBranchReport']);
-
-            // Received by options management
-            Route::get('/received-by-options', [ReportsController::class, 'receivedByOptions']);
-            Route::post('/received-by-options', [ReportsController::class, 'updateReceivedByOptions']);
+            // Overview and KPIs
+            Route::get('/overview', [ReportsController::class, 'overview']);
+            Route::get('/tickets-over-time', [ReportsController::class, 'ticketsOverTime']);
+            Route::get('/awaiting-signature-queue', [ReportsController::class, 'awaitingSignatureQueue']);
+            Route::get('/engineer-performance', [ReportsController::class, 'engineerPerformance']);
+            Route::get('/branch-workload', [ReportsController::class, 'branchWorkload']);
+            Route::get('/customer-maintenance-summary', [ReportsController::class, 'customerMaintenanceSummary']);
+            Route::get('/equipment-history', [ReportsController::class, 'equipmentHistory']);
+            Route::get('/reject-transfer-analysis', [ReportsController::class, 'rejectTransferAnalysis']);
+            Route::get('/sla-compliance', [ReportsController::class, 'slaCompliance']);
+            Route::get('/urgent-tickets-performance', [ReportsController::class, 'urgentTicketsPerformance']);
+            Route::get('/periodic-coverage', [ReportsController::class, 'periodicCoverage']);
+            Route::get('/reports-archive', [ReportsController::class, 'reportsArchive']);
+            Route::get('/maintenance-quality', [ReportsController::class, 'maintenanceQuality']);
+            Route::get('/timeline-audit', [ReportsController::class, 'timelineAudit']);
+            Route::get('/assignment-effectiveness', [ReportsController::class, 'assignmentEffectiveness']);
+            Route::get('/customer-satisfaction-proxy', [ReportsController::class, 'customerSatisfactionProxy']);
         });
 
         // Equipment History (Dashboard)
