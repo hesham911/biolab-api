@@ -36,16 +36,16 @@ class MetricsService
 
         return [
             'total_tickets' => $tickets->count(),
-            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETED)->count(),
+            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETE)->count(),
             'pending_tickets' => $tickets->whereIn('status', [
                 TicketStatusEnum::REQUESTED,
-                TicketStatusEnum::QUEUED,
-                TicketStatusEnum::ASSIGNED,
-                TicketStatusEnum::ACCEPTED,
-                TicketStatusEnum::IN_VISIT
+                TicketStatusEnum::ASSIGN,
+                TicketStatusEnum::ACCEPT,
+                TicketStatusEnum::NEED_SIGNATURE,
+                TicketStatusEnum::INCOMPLETE,
             ])->count(),
-            'rejected_tickets' => $tickets->where('status', TicketStatusEnum::REJECTED)->count(),
-            'cancelled_tickets' => $tickets->where('status', TicketStatusEnum::CANCELLED)->count(),
+            'rejected_tickets' => $tickets->where('status', TicketStatusEnum::REJECT)->count(),
+            'cancelled_tickets' => $tickets->where('archived_at', '!=', null)->count(), // Cancelled are archived
             'mttr_minutes' => $this->calculateMTTR($tickets),
             'mttr_hours' => $this->calculateMTTR($tickets, 'hours'),
             'response_time_minutes' => $this->calculateResponseTime($tickets),
@@ -71,8 +71,8 @@ class MetricsService
 
         return [
             'assigned_tickets' => $tickets->count(),
-            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETED)->count(),
-            'rejected_tickets' => $tickets->where('status', TicketStatusEnum::REJECTED)->count(),
+            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETE)->count(),
+            'rejected_tickets' => $tickets->where('status', TicketStatusEnum::REJECT)->count(),
             'average_acceptance_time_minutes' => $this->calculateAverageAcceptanceTime($tickets),
             'average_completion_time_minutes' => $this->calculateAverageCompletionTime($tickets),
             'completion_rate' => $this->calculateCompletionRate($tickets),
@@ -97,13 +97,13 @@ class MetricsService
 
         return [
             'total_tickets' => $tickets->count(),
-            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETED)->count(),
+            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETE)->count(),
             'pending_tickets' => $tickets->whereIn('status', [
                 TicketStatusEnum::REQUESTED,
-                TicketStatusEnum::QUEUED,
-                TicketStatusEnum::ASSIGNED,
-                TicketStatusEnum::ACCEPTED,
-                TicketStatusEnum::IN_VISIT
+                TicketStatusEnum::ASSIGN,
+                TicketStatusEnum::ACCEPT,
+                TicketStatusEnum::NEED_SIGNATURE,
+                TicketStatusEnum::INCOMPLETE,
             ])->count(),
             'mttr_minutes' => $this->calculateMTTR($tickets),
             'mttr_hours' => $this->calculateMTTR($tickets, 'hours'),
@@ -119,7 +119,7 @@ class MetricsService
 
         return [
             'total_tickets' => $tickets->count(),
-            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETED)->count(),
+            'completed_tickets' => $tickets->where('status', TicketStatusEnum::COMPLETE)->count(),
             'last_maintenance_date' => $equipmentHistory?->last_completed_at,
             'total_visits' => $equipmentHistory?->total_visits ?? 0,
             'mttr_minutes' => $equipmentHistory?->mttr_minutes,
@@ -157,7 +157,7 @@ class MetricsService
 
     protected function calculateMTTR($tickets, string $unit = 'minutes'): ?float
     {
-        $completedTickets = $tickets->where('status', TicketStatusEnum::COMPLETED)
+        $completedTickets = $tickets->where('status', TicketStatusEnum::COMPLETE)
             ->whereNotNull('requested_at')
             ->whereNotNull('completed_at');
 
@@ -196,7 +196,7 @@ class MetricsService
             return 0;
         }
 
-        $completed = $tickets->where('status', TicketStatusEnum::COMPLETED)->count();
+        $completed = $tickets->where('status', TicketStatusEnum::COMPLETE)->count();
         return round(($completed / $tickets->count()) * 100, 2);
     }
 
@@ -206,7 +206,7 @@ class MetricsService
             return 0;
         }
 
-        $rejected = $tickets->where('status', TicketStatusEnum::REJECTED)->count();
+        $rejected = $tickets->where('status', TicketStatusEnum::REJECT)->count();
         return round(($rejected / $tickets->count()) * 100, 2);
     }
 
@@ -244,7 +244,7 @@ class MetricsService
 
     protected function calculateMaintenanceFrequency($tickets): ?float
     {
-        $completedTickets = $tickets->where('status', TicketStatusEnum::COMPLETED)
+        $completedTickets = $tickets->where('status', TicketStatusEnum::COMPLETE)
             ->sortBy('completed_at');
 
         if ($completedTickets->count() < 2) {

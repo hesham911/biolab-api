@@ -48,7 +48,7 @@ class EquipmentHistoryCache extends Model
     public function updateMetrics(): void
     {
         $tickets = Ticket::where('product_serial_id', $this->product_serial_id)
-            ->where('status', TicketStatusEnum::COMPLETED)
+            ->where('status', TicketStatusEnum::COMPLETE)
             ->orderBy('completed_at')
             ->get();
 

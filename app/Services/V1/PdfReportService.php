@@ -93,7 +93,7 @@ class PdfReportService
             'organization',
             'branch',
             'tickets' => function ($query) {
-                $query->where('status', \App\Enum\TicketStatusEnum::COMPLETED)
+                $query->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
                     ->orderBy('completed_at', 'desc');
             }
         ])->findOrFail($productSerialId);

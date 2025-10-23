@@ -135,8 +135,8 @@ class VendorBranchResolver
                 ->whereColumn('assigned_branch_id', 'branches.id')
                 ->whereIn('status', [
                     TicketStatusEnum::REQUESTED,
-                    TicketStatusEnum::QUEUED,
-                    TicketStatusEnum::ASSIGNED,
+                    TicketStatusEnum::ASSIGN,
+                    TicketStatusEnum::ASSIGN,
                 ])
         ]);
     }

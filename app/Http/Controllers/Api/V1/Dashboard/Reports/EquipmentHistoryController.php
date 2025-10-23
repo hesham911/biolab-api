@@ -81,7 +81,7 @@ class EquipmentHistoryController extends Controller
 
         // Get equipment that hasn't been maintained in the last 30 days
         $equipmentRequiringAttention = ProductSerial::whereHas('tickets', function ($query) {
-            $query->where('status', \App\Enum\TicketStatusEnum::COMPLETED);
+            $query->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
         })
         ->with(['product', 'organization', 'equipmentHistory'])
         ->get()
@@ -127,7 +127,7 @@ class EquipmentHistoryController extends Controller
 
         // Get maintenance trends data
         $trends = \App\Models\Ticket::with(['productSerial.product'])
-            ->where('status', \App\Enum\TicketStatusEnum::COMPLETED)
+            ->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
             ->when($filters['date_from'], function ($query, $date) {
                 return $query->whereDate('completed_at', '>=', $date);
             })
