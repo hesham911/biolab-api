@@ -27,7 +27,7 @@ class TicketAssignmentService
             $ticket->update([
                 'assigned_branch_id' => $branchId,
                 'assigned_engineer_id' => $engineerId,
-                'status' => TicketStatusEnum::ASSIGNED,
+                'status' => TicketStatusEnum::ASSIGN,
                 'assigned_at' => now(),
             ]);
 
@@ -59,7 +59,7 @@ class TicketAssignmentService
             $ticket->update([
                 'assigned_branch_id' => $toBranchId,
                 'assigned_engineer_id' => null, // Reset engineer assignment
-                'status' => TicketStatusEnum::QUEUED,
+                'status' => TicketStatusEnum::ASSIGN,
                 'transferred_at' => now(),
             ]);
 
@@ -70,19 +70,33 @@ class TicketAssignmentService
         });
     }
 
-    public function getAvailableEngineersForBranch(int $branchId): \Illuminate\Database\Eloquent\Collection
+    public function getAvailableEngineersForBranch(int $branchId, ?Ticket $ticket = null): \Illuminate\Database\Eloquent\Collection
     {
-        return Engineer::whereHas('branches', function ($query) use ($branchId) {
-            $query->where('branch_id', $branchId);
+        $query = Engineer::whereHas('branches', function ($query) use ($branchId) {
+            $query->where('branch_id', $branchId)
+                ->where('is_available', true); // Only available engineers in this branch
         })
-        ->where('is_active', true)
-        ->with(['employee'])
-        ->get()
-        ->map(function (Engineer $engineer) {
-            // Attach a flat 'name' for frontend selects
-            $engineer->setAttribute('name', $engineer->employee->name ?? null);
-            return $engineer;
-        });
+        ->where('is_active', true);
+
+        // Exclude engineers who previously rejected or transferred this ticket
+        if ($ticket) {
+            $excludedEngineers = $ticket->actions()
+                ->whereIn('type', ['reject', 'transfer'])
+                ->pluck('created_by')
+                ->unique();
+
+            if ($excludedEngineers->isNotEmpty()) {
+                $query->whereNotIn('id', $excludedEngineers);
+            }
+        }
+
+        return $query->with(['employee'])
+            ->get()
+            ->map(function (Engineer $engineer) {
+                // Attach a flat 'name' for frontend selects
+                $engineer->setAttribute('name', $engineer->employee->name ?? null);
+                return $engineer;
+            });
     }
 
     public function getBranchesForCustomer(int $customerId): \Illuminate\Database\Eloquent\Collection

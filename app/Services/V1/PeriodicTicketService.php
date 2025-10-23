@@ -12,6 +12,7 @@ use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
+use App\Services\V1\PdfReportService;
 use App\Services\V1\VendorBranchResolver;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,46 +24,71 @@ class PeriodicTicketService
     use  ApiResponse;
     public function createPeriodicTicket(int $engineerId, int $customerId, int $productSerialId, array $additionalData = []): Ticket
     {
-
         return DB::transaction(function () use ($engineerId, $customerId, $productSerialId, $additionalData) {
             // Validate engineer
             $engineer = Engineer::findOrFail($engineerId);
             
-//            // Validate customer and product serial belong to engineer's branch
-//            $this->validateBranchAccess($engineer, $customerId, $productSerialId);
-
             // Resolve vendor branch considering engineer context and customer branch location
             $resolver = app(VendorBranchResolver::class);
             $serial = ProductSerial::with('branch')->findOrFail($productSerialId);
             $vendorBranch = $resolver->resolveForPeriodic($engineer, $serial->branch);
 
-            // Create ticket
+            // Check for existing incomplete tickets for this serial
+            if (Ticket::where('product_serial_id', $productSerialId)
+                ->where('status', TicketStatusEnum::INCOMPLETE)
+                ->exists()) {
+                throw new \InvalidArgumentException('Cannot create periodic ticket - another incomplete ticket exists for this equipment');
+            }
+
+            // Create ticket in need_signature status (periodic tickets start with report)
             $ticket = Ticket::create([
                 'customer_id' => $customerId,
                 'product_serial_id' => $productSerialId,
                 'type' => TicketTypeEnum::PERIODIC,
-                'status' => TicketStatusEnum::ASSIGNED,
+                'status' => TicketStatusEnum::NEED_SIGNATURE,
                 'priority' => $additionalData['priority'] ?? 'normal',
                 'assigned_branch_id' => $vendorBranch?->id,
                 'assigned_engineer_id' => $engineerId,
                 'assigned_at' => now(),
+                'accepted_at' => now(),
+                'report_submitted_at' => now(),
                 'notes' => $additionalData['notes'] ?? null,
             ]);
 
-            // Create initial visit
-            TicketVisit::create([
+            // Create visit with report form
+            $visit = TicketVisit::create([
                 'ticket_id' => $ticket->id,
                 'visit_no' => 1,
                 'engineer_id' => $engineerId,
                 'source' => VisitSourceEnum::PERIODIC,
-                'scheduled_for' => $additionalData['scheduled_for'] ?? now(),
+                'started_at' => now(),
+                'ended_at' => now(),
+                'is_final' => true,
             ]);
+
+            // Create report form
+            $visit->reportForm()->create([
+                'job_completed' => $additionalData['job_completed'] ?? true,
+                'instrument_working' => $additionalData['instrument_working'] ?? true,
+                'mat_no' => $additionalData['mat_no'] ?? null,
+                'description' => $additionalData['description'] ?? null,
+                'quantity' => $additionalData['quantity'] ?? null,
+                'alarm_code' => $additionalData['alarm_code'] ?? null,
+                'alarm_description' => $additionalData['alarm_description'] ?? null,
+                'action' => $additionalData['action'] ?? null,
+                'note' => $additionalData['note'] ?? null,
+                'received_by' => $additionalData['received_by'] ?? [],
+            ]);
+
+            // Generate PDF report
+            app(PdfReportService::class)->generateTicketReport($ticket, $visit);
 
             return $ticket->load([
                 'customer.employee',
                 'productSerial.product',
                 'assignedEngineer.employee',
-                'assignedBranch'
+                'assignedBranch',
+                'visits.reportForm'
             ]);
         });
     }

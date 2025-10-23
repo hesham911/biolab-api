@@ -147,7 +147,12 @@ class TicketsController extends Controller
      */
     public function availableEngineers(Request $request, int $branchId): JsonResponse
     {
-        $engineers = $this->assignmentService->getAvailableEngineersForBranch($branchId);
+        $ticket = null;
+        if ($ticketId = $request->query('ticket_id')) {
+            $ticket = Ticket::findOrFail($ticketId);
+        }
+
+        $engineers = $this->assignmentService->getAvailableEngineersForBranch($branchId, $ticket);
 
         return $this->apiResponse(
             statusMessage: 'success',

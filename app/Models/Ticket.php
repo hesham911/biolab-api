@@ -110,14 +110,24 @@ class Ticket extends Model implements HasMedia
         return $this->hasOne(EquipmentHistoryCache::class, 'product_serial_id', 'product_serial_id');
     }
 
-    public function statusLogs(): HasMany
+    public function timeline(): HasMany
     {
-        return $this->hasMany(TicketStatusLog::class);
+        return $this->hasMany(TicketTimeline::class)->orderBy('created_at');
+    }
+
+    public function actions(): HasMany
+    {
+        return $this->hasMany(TicketAction::class)->orderBy('created_at');
+    }
+
+    public function conversations(): HasMany
+    {
+        return $this->hasMany(TicketConversation::class)->orderBy('created_at');
     }
 
     public function messages(): HasMany
     {
-        return $this->hasMany(TicketMessage::class);
+        return $this->hasMany(TicketMessage::class)->orderBy('created_at');
     }
 
     public function pendingTransfers(): HasMany
@@ -176,29 +186,53 @@ class Ticket extends Model implements HasMedia
 
     public function canBeAssigned(): bool
     {
-        return in_array($this->status, [
-            TicketStatusEnum::REQUESTED,
-            TicketStatusEnum::QUEUED
-        ]);
+        return $this->status === TicketStatusEnum::REQUESTED;
     }
 
     public function canBeAccepted(): bool
     {
-        return $this->status === TicketStatusEnum::ASSIGNED;
+        return $this->status === TicketStatusEnum::ASSIGN;
     }
 
     public function canBeRejected(): bool
     {
-        return $this->status === TicketStatusEnum::ASSIGNED;
+        return $this->status === TicketStatusEnum::ASSIGN;
     }
 
     public function canBeTransferred(): bool
     {
         return in_array($this->status, [
-            TicketStatusEnum::REQUESTED,
-            TicketStatusEnum::QUEUED,
-            TicketStatusEnum::ASSIGNED
+            TicketStatusEnum::ACCEPT,
+            TicketStatusEnum::INCOMPLETE
         ]);
+    }
+
+    public function needsSignature(): bool
+    {
+        return $this->status === TicketStatusEnum::NEED_SIGNATURE;
+    }
+
+    public function isComplete(): bool
+    {
+        return $this->status === TicketStatusEnum::COMPLETE;
+    }
+
+    public function isIncomplete(): bool
+    {
+        return $this->status === TicketStatusEnum::INCOMPLETE;
+    }
+
+    public function hasAnotherIncompleteForSerial(): bool
+    {
+        if (!$this->product_serial_id) {
+            return false;
+        }
+
+        return static::query()
+            ->where('product_serial_id', $this->product_serial_id)
+            ->where('status', TicketStatusEnum::INCOMPLETE)
+            ->where('id', '!=', $this->id)
+            ->exists();
     }
 
     public function getCurrentVisit(): ?TicketVisit

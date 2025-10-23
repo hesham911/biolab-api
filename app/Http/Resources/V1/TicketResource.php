@@ -76,6 +76,25 @@ class TicketResource extends JsonResource
                     'alarm_code' => $this->clientRequestDetails->alarm_code,
                     'alarm_message' => $this->clientRequestDetails->alarm_message,
                     'order_type' => $this->clientRequestDetails->order_type,
+                    'attachments' => $this->when($this->relationLoaded('media'), function () {
+                        return $this->getMedia('attachments')->map(function ($media) {
+                            $data = [
+                                'id' => $media->id,
+                                'name' => $media->name,
+                                'file_name' => $media->file_name,
+                                'mime_type' => $media->mime_type,
+                                'size' => $media->size,
+                                'url' => $media->getUrl(),
+                            ];
+
+                            // Add thumbnail URL for images
+                            if (str_starts_with($media->mime_type, 'image/')) {
+                                $data['thumbnail_url'] = $media->getUrl('thumb');
+                            }
+
+                            return $data;
+                        });
+                    }),
                 ];
             }),
 
@@ -122,7 +141,7 @@ class TicketResource extends JsonResource
 
             'attachments' => $this->when($this->relationLoaded('media'), function () {
                 return $this->getMedia('attachments')->map(function ($media) {
-                    return [
+                    $data = [
                         'id' => $media->id,
                         'name' => $media->name,
                         'file_name' => $media->file_name,
@@ -130,6 +149,13 @@ class TicketResource extends JsonResource
                         'size' => $media->size,
                         'url' => $media->getUrl(),
                     ];
+
+                    // Add thumbnail URL for images
+                    if (str_starts_with($media->mime_type, 'image/')) {
+                        $data['thumbnail_url'] = $media->getUrl('thumb');
+                    }
+
+                    return $data;
                 });
             }),
 

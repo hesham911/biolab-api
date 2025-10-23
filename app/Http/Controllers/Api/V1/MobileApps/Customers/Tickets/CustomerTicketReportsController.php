@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets;
 use App\Enum\SignatureRoleEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Customers\Tickets\AddCustomerSignatureRequest;
+use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\TicketReportService;
@@ -33,8 +34,11 @@ class CustomerTicketReportsController extends Controller
             $signature = $this->reportService->addSignature(
                 $visit,
                 SignatureRoleEnum::CUSTOMER,
-                $data['name'] ?? '',
-                $request->file('signature')
+                $data['name'],
+                $request->file('signature'),
+                'client_app',
+                $data['rating'],
+                $data['rating_note'] ?? null
             );
 
             return $this->apiResponse(
@@ -43,7 +47,7 @@ class CustomerTicketReportsController extends Controller
                 null,
                 [
                     'signature' => $signature,
-                    'has_all_signatures' => $visit->fresh()->hasAllSignatures(),
+                    'ticket' => new TicketResource($ticket->fresh()),
                 ]
             );
         } catch (\InvalidArgumentException $e) {

@@ -227,9 +227,19 @@
                 @if(isset($signatures['customer']) && $signatures['customer'])
                     <div style="font-size:9pt; margin-top:5px;"><strong>الاسم:</strong> {{ $signatures['customer']->name }}</div>
                     <div style="font-size:9pt;"><strong>التاريخ:</strong> {{ $signatures['customer']->signed_at->format('Y-m-d') }}</div>
+                    <div style="font-size:9pt; margin-top:5px;">
+                        <strong>التقييم:</strong>
+                        @for($i = 1; $i <= 5; $i++)
+                            <span style="color: {{ $i <= $signatures['customer']->rating ? '#f90' : '#ccc' }}">★</span>
+                        @endfor
+                    </div>
+                    @if($signatures['customer']->rating_note)
+                        <div style="font-size:9pt; margin-top:5px;"><strong>ملاحظات التقييم:</strong> {{ $signatures['customer']->rating_note }}</div>
+                    @endif
                 @else
                     <div style="font-size:8pt; margin-top:5px;">الاسم: ________________</div>
                     <div style="font-size:8pt;">التاريخ: ________________</div>
+                    <div style="font-size:8pt;">التقييم: ★★★★★</div>
                 @endif
                 @if(isset($customerSigImage) && $customerSigImage && file_exists($customerSigImage))
                     <div style="margin-top:15px; text-align:center;">

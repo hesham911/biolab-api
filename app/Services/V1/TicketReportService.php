@@ -6,6 +6,7 @@ use App\Enum\SignatureRoleEnum;
 use App\Enum\TicketStatusEnum;
 use App\Enum\VisitSourceEnum;
 use App\Events\TicketCompleted;
+use App\Jobs\SendWhatsAppOnEngineerSignatureJob;
 use App\Models\ReceivedByOption;
 use App\Models\Ticket;
 use App\Models\TicketReportForm;
@@ -49,13 +50,25 @@ class TicketReportService
         });
     }
 
-    public function addSignature(TicketVisit $visit, SignatureRoleEnum $role, string $name, $signatureFile): TicketReportSignature
-    {
-        return DB::transaction(function () use ($visit, $role, $name, $signatureFile) {
+    public function addSignature(
+        TicketVisit $visit,
+        SignatureRoleEnum $role,
+        string $name,
+        $signatureFile,
+        string $source,
+        int $rating,
+        ?string $ratingNote = null
+    ): TicketReportSignature {
+        return DB::transaction(function () use ($visit, $role, $name, $signatureFile, $source, $rating, $ratingNote) {
             // Check if signature already exists for this role
             $existingSignature = $visit->signatures()->where('signed_by_role', $role)->first();
             if ($existingSignature) {
                 throw new \InvalidArgumentException('تم التوقيع سابقًا على هذه الزيارة لهذا الدور');
+            }
+
+            // Validate rating range
+            if ($rating < 1 || $rating > 5) {
+                throw new \InvalidArgumentException('Rating must be between 1 and 5 stars');
             }
 
             // Create signature record
@@ -63,6 +76,9 @@ class TicketReportService
                 'ticket_visit_id' => $visit->id,
                 'signed_by_role' => $role,
                 'name' => $name,
+                'source' => $source,
+                'rating' => $rating,
+                'rating_note' => $ratingNote,
                 'signed_at' => now(),
             ]);
 
@@ -70,9 +86,24 @@ class TicketReportService
             $signature->addMediaFromRequest('signature')
                 ->toMediaCollection('signature');
 
-            // Regenerate PDF if visit is ended and all signatures are present
-            if ($visit->ended_at) {
-                $this->regeneratePdfReport($visit);
+            // Regenerate PDF with signature and rating
+            $this->regeneratePdfReport($visit);
+
+            // Get report form to determine next status
+            $report = $visit->reportForm;
+            if (!$report) {
+                throw new \InvalidArgumentException('Visit must have a report form before adding signature');
+            }
+
+            // Transition ticket status based on job completion
+            $actor = Auth::user();
+            $actor = $actor instanceof \App\Models\User ? $actor : null;
+            $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
+
+            // If signature came from engineer app and engineer has WhatsApp enabled,
+            // dispatch notification job
+            if ($source === 'engineer_app' && $visit->engineer->whatsapp_notifications) {
+                SendWhatsAppOnEngineerSignatureJob::dispatch($visit->ticket);
             }
 
             return $signature;
@@ -140,7 +171,7 @@ class TicketReportService
             $this->updateEquipmentHistory($ticket);
 
             // Fire completion event ONLY if ticket is now completed
-            if ($ticket->status === TicketStatusEnum::COMPLETED) {
+            if ($ticket->status === TicketStatusEnum::COMPLETE) {
                 event(new TicketCompleted($ticket, $visit));
             }
 
@@ -162,7 +193,7 @@ class TicketReportService
 
             // Update ticket - requeue and clear engineer for immediate reassignment
             $ticket->update([
-                'status' => TicketStatusEnum::QUEUED,
+                'status' => TicketStatusEnum::ASSIGN,
                 'rejected_at' => now(),
                 'reject_reason' => $reason,
                 'assigned_engineer_id' => null,

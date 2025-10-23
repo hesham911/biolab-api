@@ -9,10 +9,10 @@ use App\Http\Requests\V1\MobileApps\Engineers\Tickets\RejectTicketRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\SubmitReportFormRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AddSignatureRequest;
 use App\Http\Resources\V1\TicketResource;
-use App\Models\PendingTransfer;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\TicketReportService;
+use App\Services\V1\TicketStateService;
 use App\Services\V1\VisitService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -26,6 +26,7 @@ class TicketReportsController extends Controller
 
     public function __construct(
         private TicketReportService $reportService,
+        private TicketStateService $stateService,
         private VisitService $visitService
     ) {
         //
@@ -107,8 +108,11 @@ class TicketReportsController extends Controller
             $signature = $this->reportService->addSignature(
                 $visit,
                 SignatureRoleEnum::CUSTOMER,
-                $data['name'] ?? '',
-                $request->file('signature')
+                $data['name'],
+                $request->file('signature'),
+                'engineer_app',
+                $data['rating'],
+                $data['rating_note'] ?? null
             );
 
             return $this->apiResponse(
@@ -117,7 +121,7 @@ class TicketReportsController extends Controller
                 null,
                 [
                     'signature' => $signature,
-                    'has_all_signatures' => $visit->fresh()->hasAllSignatures(),
+                    'ticket' => new TicketResource($ticket->fresh()),
                 ]
             );
         } catch (\InvalidArgumentException $e) {
@@ -238,7 +242,6 @@ class TicketReportsController extends Controller
 
         $validator = Validator::make($request->all(), [
             'reason' => 'required|string|max:1000',
-            'to_engineer_id' => 'sometimes|exists:engineers,id',
         ]);
 
         if ($validator->fails()) {
@@ -256,23 +259,25 @@ class TicketReportsController extends Controller
             );
         }
 
-        // Create pending transfer request
-        $transfer = PendingTransfer::create([
-            'ticket_id' => $ticket->id,
-            'from_engineer_id' => $engineer->id,
-            'to_engineer_id' => $request->input('to_engineer_id'),
-            'reason' => $request->input('reason'),
-            'status' => 'pending',
-            'requested_by_user_id' => $user->id,
-        ]);
+        try {
+            // Transfer ticket back to dashboard
+            $ticket = $this->stateService->onTransfer(
+                $ticket,
+                $engineer->id,
+                $request->input('reason'),
+                $user
+            );
 
-        return $this->apiResponse(
-            'success',
-            'Transfer request submitted successfully',
-            null,
-            ['transfer' => $transfer],
-            201
-        );
+            return $this->apiResponse(
+                'success',
+                'Ticket transferred successfully',
+                null,
+                new TicketResource($ticket),
+                200
+            );
+        } catch (\InvalidArgumentException $e) {
+            return $this->apiResponse('error', $e->getMessage(), null, null, 409);
+        }
     }
 
     /**
@@ -282,21 +287,23 @@ class TicketReportsController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        // Load status logs
-        $statusLogs = $ticket->statusLogs()
-            ->with('changedBy')
-            ->orderBy('changed_at', 'asc')
+        // Load timeline entries
+        $timeline = $ticket->timeline()
+            ->with('actionBy')
+            ->orderBy('created_at', 'asc')
             ->get()
-            ->map(function ($log) {
+            ->map(function ($entry) {
                 return [
                     'type' => 'status_change',
-                    'old_status' => $log->old_status,
-                    'new_status' => $log->new_status,
-                    'changed_by' => $log->changedBy ? [
-                        'id' => $log->changedBy->id,
-                        'name' => $log->changedBy->name,
+                    'status_from' => $entry->status_from,
+                    'status_to' => $entry->status_to,
+                    'action_by' => $entry->actionBy ? [
+                        'type' => class_basename($entry->action_by_type),
+                        'id' => $entry->action_by_id,
+                        'name' => $entry->actionBy->name ?? 'Unknown',
                     ] : null,
-                    'timestamp' => $log->changed_at->toISOString(),
+                    'notes' => $entry->notes,
+                    'timestamp' => $entry->created_at->toISOString(),
                 ];
             });
 
@@ -318,13 +325,36 @@ class TicketReportsController extends Controller
                     'ended_at' => $visit->ended_at?->toISOString(),
                     'is_final' => $visit->is_final,
                     'has_report' => $visit->reportForm !== null,
-                    'signatures_count' => $visit->signatures->count(),
+                    'signature' => $visit->signatures->first() ? [
+                        'name' => $visit->signatures->first()->name,
+                        'rating' => $visit->signatures->first()->rating,
+                        'rating_note' => $visit->signatures->first()->rating_note,
+                        'signed_at' => $visit->signatures->first()->signed_at->toISOString(),
+                    ] : null,
                     'pdf_url' => $visit->getFirstMedia('report_pdf')?->getUrl(),
                 ];
             });
 
+        // Load actions (reject/transfer)
+        $actions = $ticket->actions()
+            ->with('creator')
+            ->orderBy('created_at', 'asc')
+            ->get()
+            ->map(function ($action) {
+                return [
+                    'type' => 'action',
+                    'action_type' => $action->type,
+                    'reason' => $action->reason,
+                    'created_by' => [
+                        'id' => $action->creator->id,
+                        'name' => $action->creator->name ?? 'Unknown',
+                    ],
+                    'timestamp' => $action->created_at->toISOString(),
+                ];
+            });
+
         // Merge and sort by timestamp
-        $timeline = $statusLogs->merge($visits)->sortBy(function ($item) {
+        $allEvents = $timeline->merge($visits)->merge($actions)->sortBy(function ($item) {
             return $item['timestamp'] ?? $item['started_at'] ?? null;
         })->values();
 
@@ -332,7 +362,7 @@ class TicketReportsController extends Controller
             'success',
             null,
             null,
-            ['timeline' => $timeline]
+            ['timeline' => $allEvents]
         );
     }
 

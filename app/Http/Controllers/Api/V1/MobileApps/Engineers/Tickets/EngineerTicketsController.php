@@ -61,6 +61,77 @@ class EngineerTicketsController extends Controller
      * Display the specified ticket.
      * Engineer must be assigned to the ticket.
      */
+    /**
+     * Get equipment history for a ticket.
+     */
+    public function equipmentHistory(Request $request, Ticket $ticket): JsonResponse
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        // Verify engineer is assigned to this ticket
+        abort_unless(
+            $ticket->assigned_engineer_id === $engineer->id,
+            403,
+            'You are not assigned to this ticket'
+        );
+
+        // Get filters
+        $filters = $request->only([
+            'date_from',
+            'date_to',
+            'sort_by',
+            'sort_order',
+            'per_page'
+        ]);
+
+        // Build query for tickets with same serial
+        $query = Ticket::with([
+            'customer.employee',
+            'productSerial.product',
+            'assignedEngineer.employee',
+            'assignedBranch',
+            'visits.reportForm',
+            'visits.signatures'
+        ])
+        ->where('product_serial_id', $ticket->product_serial_id)
+        ->where('id', '!=', $ticket->id); // Exclude current ticket
+
+        // Apply date filters
+        if (isset($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', $filters['date_from']);
+        }
+        if (isset($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', $filters['date_to']);
+        }
+
+        // Apply sorting
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
+
+        if ($sortBy === 'equipment') {
+            $query->join('product_serials', 'tickets.product_serial_id', '=', 'product_serials.id')
+                ->join('products', 'product_serials.product_id', '=', 'products.id')
+                ->orderBy('products.name_en', $sortOrder)
+                ->orderBy('product_serials.serial_number', $sortOrder);
+        } else {
+            $query->orderBy($sortBy, $sortOrder);
+        }
+
+        // Get paginated results
+        $history = $query->paginate($filters['per_page'] ?? 15);
+
+        return $this->apiResponse(
+            'success',
+            'Equipment history retrieved successfully',
+            null,
+            TicketResource::collection($history)
+        );
+    }
+
+    /**
+     * Display the specified ticket.
+     */
     public function show(Request $request, Ticket $ticket): JsonResponse
     {
         $user = $request->user();

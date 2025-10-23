@@ -123,6 +123,114 @@ class ReportsController extends Controller
     /**
      * Get maintenance statistics.
      */
+    /**
+     * Get tickets awaiting signature.
+     */
+    public function awaitingSignatureQueue(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', \App\Models\Ticket::class);
+
+        $filters = $request->only(['branch_id', 'per_page']);
+
+        $tickets = \App\Models\Ticket::with([
+            'customer.employee',
+            'productSerial.product',
+            'assignedEngineer.employee',
+            'assignedBranch',
+            'visits.reportForm',
+            'visits.signatures'
+        ])
+        ->where('status', \App\Enum\TicketStatusEnum::NEED_SIGNATURE)
+        ->when($filters['branch_id'], function ($query, $branchId) {
+            return $query->where('assigned_branch_id', $branchId);
+        })
+        ->orderBy('report_submitted_at', 'asc')
+        ->paginate($filters['per_page'] ?? 15);
+
+        return $this->apiResponse(
+            'success',
+            null,
+            null,
+            $tickets
+        );
+    }
+
+    /**
+     * Get reject/transfer analysis.
+     */
+    public function rejectTransferAnalysis(Request $request): JsonResponse
+    {
+        $this->authorize('viewAny', \App\Models\Ticket::class);
+
+        $filters = $request->only(['date_from', 'date_to', 'branch_id']);
+
+        $analysis = [
+            'reject_reasons' => \App\Models\TicketAction::where('type', 'reject')
+                ->when($filters['date_from'], function ($query, $date) {
+                    return $query->whereDate('created_at', '>=', $date);
+                })->when($filters['date_to'], function ($query, $date) {
+                    return $query->whereDate('created_at', '<=', $date);
+                })->whereHas('ticket', function ($query) use ($filters) {
+                    $query->when($filters['branch_id'], function ($q, $branchId) {
+                        return $q->where('assigned_branch_id', $branchId);
+                    });
+                })
+                ->selectRaw('reason, COUNT(*) as count')
+                ->groupBy('reason')
+                ->orderByDesc('count')
+                ->get(),
+
+            'transfer_reasons' => \App\Models\TicketAction::where('type', 'transfer')
+                ->when($filters['date_from'], function ($query, $date) {
+                    return $query->whereDate('created_at', '>=', $date);
+                })->when($filters['date_to'], function ($query, $date) {
+                    return $query->whereDate('created_at', '<=', $date);
+                })->whereHas('ticket', function ($query) use ($filters) {
+                    $query->when($filters['branch_id'], function ($q, $branchId) {
+                        return $q->where('assigned_branch_id', $branchId);
+                    });
+                })
+                ->selectRaw('reason, COUNT(*) as count')
+                ->groupBy('reason')
+                ->orderByDesc('count')
+                ->get(),
+
+            'engineers_with_most_rejects' => \App\Models\TicketAction::where('type', 'reject')
+                ->when($filters['date_from'], function ($query, $date) {
+                    return $query->whereDate('created_at', '>=', $date);
+                })->when($filters['date_to'], function ($query, $date) {
+                    return $query->whereDate('created_at', '<=', $date);
+                })->whereHas('ticket', function ($query) use ($filters) {
+                    $query->when($filters['branch_id'], function ($q, $branchId) {
+                        return $q->where('assigned_branch_id', $branchId);
+                    });
+                })
+                ->selectRaw('created_by, COUNT(*) as count')
+                ->groupBy('created_by')
+                ->orderByDesc('count')
+                ->limit(10)
+                ->with('creator.employee')
+                ->get()
+                ->map(function ($item) {
+                    return [
+                        'engineer_id' => $item->created_by,
+                        'name' => $item->creator->employee->name ?? 'Unknown',
+                        'count' => $item->count,
+                    ];
+                }),
+        ];
+
+        return $this->apiResponse(
+            'success',
+            null,
+            null,
+            $analysis
+        );
+    }
+
+    /**
+     * Get maintenance statistics.
+     */
     public function maintenanceStats(Request $request): JsonResponse
     {
         $this->authorize('viewAny', \App\Models\Ticket::class);
@@ -139,7 +247,7 @@ class ReportsController extends Controller
                 return $query->where('assigned_branch_id', $branchId);
             })->count(),
 
-            'completed_maintenance' => \App\Models\Ticket::where('status', \App\Enum\TicketStatusEnum::COMPLETED)
+            'completed_maintenance' => \App\Models\Ticket::where('status', \App\Enum\TicketStatusEnum::COMPLETE)
                 ->when($filters['date_from'], function ($query, $date) {
                     return $query->whereDate('completed_at', '>=', $date);
                 })->when($filters['date_to'], function ($query, $date) {
@@ -150,10 +258,9 @@ class ReportsController extends Controller
 
             'pending_maintenance' => \App\Models\Ticket::whereIn('status', [
                 \App\Enum\TicketStatusEnum::REQUESTED,
-                \App\Enum\TicketStatusEnum::QUEUED,
-                \App\Enum\TicketStatusEnum::ASSIGNED,
-                \App\Enum\TicketStatusEnum::ACCEPTED,
-                \App\Enum\TicketStatusEnum::IN_VISIT,
+                \App\Enum\TicketStatusEnum::ASSIGN,
+                \App\Enum\TicketStatusEnum::ACCEPT,
+                \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
             ])->when($filters['branch_id'], function ($query, $branchId) {
                 return $query->where('assigned_branch_id', $branchId);
             })->count(),
@@ -161,10 +268,9 @@ class ReportsController extends Controller
             'urgent_tickets' => \App\Models\Ticket::where('priority', \App\Enum\TicketPriorityEnum::URGENT)
                 ->whereIn('status', [
                     \App\Enum\TicketStatusEnum::REQUESTED,
-                    \App\Enum\TicketStatusEnum::QUEUED,
-                    \App\Enum\TicketStatusEnum::ASSIGNED,
-                    \App\Enum\TicketStatusEnum::ACCEPTED,
-                    \App\Enum\TicketStatusEnum::IN_VISIT,
+                    \App\Enum\TicketStatusEnum::ASSIGN,
+                    \App\Enum\TicketStatusEnum::ACCEPT,
+                    \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
                 ])->when($filters['branch_id'], function ($query, $branchId) {
                     return $query->where('assigned_branch_id', $branchId);
                 })->count(),
@@ -174,6 +280,32 @@ class ReportsController extends Controller
                 : null,
 
             'mttr_hours' => $this->metricsService->getTicketMetrics($filters)['mttr_hours'],
+
+            'average_rating' => \App\Models\TicketReportSignature::whereHas('ticketVisit.ticket', function ($query) use ($filters) {
+                $query->when($filters['date_from'], function ($q, $date) {
+                    return $q->whereDate('completed_at', '>=', $date);
+                })->when($filters['date_to'], function ($q, $date) {
+                    return $q->whereDate('completed_at', '<=', $date);
+                })->when($filters['branch_id'], function ($q, $branchId) {
+                    return $q->where('assigned_branch_id', $branchId);
+                });
+            })->avg('rating'),
+
+            'rating_distribution' => \App\Models\TicketReportSignature::selectRaw('rating, COUNT(*) as count')
+                ->whereHas('ticketVisit.ticket', function ($query) use ($filters) {
+                    $query->when($filters['date_from'], function ($q, $date) {
+                        return $q->whereDate('completed_at', '>=', $date);
+                    })->when($filters['date_to'], function ($q, $date) {
+                        return $q->whereDate('completed_at', '<=', $date);
+                    })->when($filters['branch_id'], function ($q, $branchId) {
+                        return $q->where('assigned_branch_id', $branchId);
+                    });
+                })
+                ->groupBy('rating')
+                ->orderBy('rating')
+                ->get()
+                ->pluck('count', 'rating')
+                ->toArray(),
         ];
 
         return $this->apiResponse(

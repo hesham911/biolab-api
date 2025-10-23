@@ -13,14 +13,17 @@ class TicketMessage extends Model implements HasMedia
 
     protected $fillable = [
         'ticket_id',
-        'user_id',
-        'sender_role',
+        'ticket_conversation_id',
+        'sender_type',
+        'sender_id',
         'message',
-        'attachments',
+        'created_at',
     ];
 
+    public $timestamps = false;
+
     protected $casts = [
-        'attachments' => 'array',
+        'created_at' => 'datetime',
     ];
 
     public function registerMediaCollections(): void
@@ -34,9 +37,14 @@ class TicketMessage extends Model implements HasMedia
         return $this->belongsTo(Ticket::class);
     }
 
-    public function user(): BelongsTo
+    public function conversation(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(TicketConversation::class, 'ticket_conversation_id');
+    }
+
+    public function sender()
+    {
+        return $this->morphTo();
     }
 
     public function getAttachmentUrls(): array
