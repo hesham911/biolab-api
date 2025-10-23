@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class TicketTimeline extends Model
 {
+    protected $table = 'ticket_timeline'; // Specify singular table name
+    
     public $timestamps = false;
 
     protected $fillable = [
