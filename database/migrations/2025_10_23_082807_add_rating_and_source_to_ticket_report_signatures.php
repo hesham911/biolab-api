@@ -21,10 +21,10 @@ return new class extends Migration
                 ->comment('Service rating 1-5 stars');
             $table->text('rating_note')->nullable()->after('rating')
                 ->comment('Optional note explaining the rating');
-
-            // Add check constraint for rating range
-            DB::statement('ALTER TABLE ticket_report_signatures ADD CONSTRAINT chk_rating_range CHECK (rating BETWEEN 1 AND 5)');
         });
+
+        // Add check constraint for rating range after columns are created
+        DB::statement('ALTER TABLE ticket_report_signatures ADD CONSTRAINT chk_rating_range CHECK (rating BETWEEN 1 AND 5)');
     }
 
     /**
@@ -32,10 +32,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        // Drop check constraint first
+        DB::statement('ALTER TABLE ticket_report_signatures DROP CONSTRAINT IF EXISTS chk_rating_range');
+        
         Schema::table('ticket_report_signatures', function (Blueprint $table) {
-            // Drop check constraint
-            DB::statement('ALTER TABLE ticket_report_signatures DROP CONSTRAINT IF EXISTS chk_rating_range');
-            
             // Drop columns
             $table->dropColumn(['source', 'rating', 'rating_note']);
         });

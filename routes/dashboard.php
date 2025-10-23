@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\Dashboard\Sliders\SliderController;
+use App\Http\Controllers\Api\V1\TicketConversationsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsController as DSalesTicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsReportsController as DSalesTicketsReportsController;
@@ -238,6 +239,10 @@ Route::prefix('v1/dashboard')->group(function () {
             // Helper routes
             Route::get('/available-engineers/{branchId}', [TicketsController::class, 'availableEngineers']);
             Route::get('/customer-branches/{customerId}', [TicketsController::class, 'customerBranches']);
+            
+            // Conversations (dashboard view)
+            Route::get('/{ticket}/conversations', [TicketConversationsController::class, 'index']);
+            Route::post('/{ticket}/conversations/{conversation}/close', [TicketConversationsController::class, 'close']);
         });
 
         // Dashboard Reports

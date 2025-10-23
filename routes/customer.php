@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\CustomerTicketReportsController;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\TicketsController;
+use App\Http\Controllers\Api\V1\TicketConversationsController;
 
 Route::prefix('v1/customers')->group(function () {
     Route::middleware(['auth:sanctum','abilities:customer'])->group(function () {
@@ -16,6 +17,11 @@ Route::prefix('v1/customers')->group(function () {
             Route::post('/{ticket}/visits/{visit}/signature', [CustomerTicketReportsController::class, 'addSignature']);
             Route::get('/{ticket}/visits/{visit}/report', [CustomerTicketReportsController::class, 'getReportForm']);
             Route::get('/{ticket}/visits/{visit}/download', [CustomerTicketReportsController::class, 'downloadReport']);
+            
+            // Conversations (customer)
+            Route::get('/{ticket}/conversations', [TicketConversationsController::class, 'index']);
+            Route::post('/{ticket}/conversations', [TicketConversationsController::class, 'store']);
+            Route::post('/{ticket}/conversations/{conversation}/messages', [TicketConversationsController::class, 'addMessage']);
         });
 
     });

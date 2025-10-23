@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerTicketsCont
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\EngineerWorkBranchController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\PeriodicTicketsController;
 use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\TicketReportsController;
+use App\Http\Controllers\Api\V1\TicketConversationsController;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/engineers')->group(function () {
@@ -39,6 +40,15 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/{ticket}/request-transfer', [TicketReportsController::class, 'requestTransfer']);
             Route::get('/{ticket}/timeline', [TicketReportsController::class, 'timeline']);
             Route::patch('/{ticket}/archive', [TicketReportsController::class, 'archive']);
+            
+            // Equipment history
+            Route::get('/{ticket}/equipment-history', [EngineerTicketsController::class, 'equipmentHistory']);
+            
+            // Conversations
+            Route::get('/{ticket}/conversations', [TicketConversationsController::class, 'index']);
+            Route::post('/{ticket}/conversations', [TicketConversationsController::class, 'store']);
+            Route::post('/{ticket}/conversations/{conversation}/messages', [TicketConversationsController::class, 'addMessage']);
+            Route::post('/{ticket}/conversations/{conversation}/close', [TicketConversationsController::class, 'close']);
         });
         Route::prefix('ReceivedByOption')->controller(ReceivedByOptionController::class)->group(function (){
             Route::get('/','index');
