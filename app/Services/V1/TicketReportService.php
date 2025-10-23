@@ -46,6 +46,15 @@ class TicketReportService
                 $formData
             );
 
+            // 1) Generate/refresh PDF immediately upon report submit (signatures will be embedded later)
+            $this->regeneratePdfReport($visit);
+
+            // 2) Transition ticket to need_signature regardless of completeness (signature is the only missing piece)
+            $ticket = $visit->ticket;
+            $actor = Auth::user();
+            $actor = $actor instanceof \App\Models\User ? $actor : null;
+            $this->stateService->onFinishVisit($ticket, $visit, $reportForm, $actor);
+
             return $reportForm;
         });
     }

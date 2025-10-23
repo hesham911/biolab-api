@@ -14,6 +14,7 @@ class SalesTicketsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+
         $tab = $request->string('tab')->toString();
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('seller_id', $request->user()?->employable?->id);

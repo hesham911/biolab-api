@@ -36,7 +36,7 @@ class TicketsController extends Controller
     {
         $user = $request->user();
 
-        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
+        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'search', 'per_page']);
 
         // Apply authorization filters based on user role
         if ($user->type == 'super-admin') {

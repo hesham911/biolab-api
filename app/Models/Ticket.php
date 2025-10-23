@@ -269,7 +269,7 @@ class Ticket extends Model implements HasMedia
     /**
      * Scope to filter tickets based on various criteria.
      */
-    public function scopeFilter($query, array $filters)
+public function scopeFilter($query, array $filters)
     {
         return $query->when($filters['status'] ?? null, function ($query, $status) {
             $query->where('status', $status);
@@ -291,6 +291,20 @@ class Ticket extends Model implements HasMedia
         })
         ->when($filters['date_to'] ?? null, function ($query, $date) {
             $query->whereDate('created_at', '<=', $date);
+        })
+        ->when($filters['search'] ?? null, function ($query, $search) {
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('customer.employee', function ($customerQuery) use ($search) {
+                    $customerQuery->where('name', 'like', "%{$search}%");
+                })
+                ->orWhereHas('productSerial.product', function ($productQuery) use ($search) {
+                    $productQuery->where('name', 'like', "%{$search}%")
+                                ->orWhere('model', 'like', "%{$search}%");
+                })
+                ->orWhereHas('productSerial', function ($serialQuery) use ($search) {
+                    $serialQuery->where('serial_number', 'like', "%{$search}%");
+                });
+            });
         });
     }
 }

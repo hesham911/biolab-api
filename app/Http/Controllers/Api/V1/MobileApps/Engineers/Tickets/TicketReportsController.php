@@ -94,6 +94,8 @@ class TicketReportsController extends Controller
             [
                 'report_form' => $reportForm,
                 'is_complete' => $reportForm->isComplete(),
+                // Return the fresh ticket reflecting the new need_signature status
+                'ticket' => new TicketResource($ticket->fresh()),
             ]
         );
     }
@@ -122,10 +124,10 @@ class TicketReportsController extends Controller
                 [
                     'signature' => $signature,
                     'ticket' => new TicketResource($ticket->fresh()),
-                ]
+                ],status: 200
             );
         } catch (\InvalidArgumentException $e) {
-            return $this->apiResponse('error', $e->getMessage(), null, null, 409);
+            return $this->validationApiResponse('error', $e->getMessage(), null, null, 409);
         }
     }
 

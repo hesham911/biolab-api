@@ -9,6 +9,9 @@ use App\Http\Controllers\Api\V1\TicketMessagesController;
 require __DIR__.'/dashboard.php';
 require __DIR__.'/customer.php';
 require __DIR__.'/engineer.php';
+require __DIR__.'/sale.php';
+require __DIR__.'/stock.php';
+require __DIR__.'/exhibition.php';
 
 // Mobile Apps Routes
 Route::prefix('v1/sliders')->group(function () {

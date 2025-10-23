@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets\SalesTicketsCont
 
 Route::prefix('v1/sellers')->middleware(['auth:sanctum','abilities::seller'])->group(function () {
     Route::prefix('sales-tickets')->controller(SellerSalesTicketsController::class)->group(function () {
+
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{order}', 'show');
