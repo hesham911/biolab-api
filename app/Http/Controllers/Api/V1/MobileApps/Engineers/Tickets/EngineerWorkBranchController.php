@@ -8,6 +8,8 @@ use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class EngineerWorkBranchController extends Controller
 {
@@ -90,6 +92,49 @@ class EngineerWorkBranchController extends Controller
                 'current_branch_id' => $engineer->current_branch_id,
                 'current_branch' => new BranchResource($engineer->currentBranch),
             ]
+        );
+    }
+
+    public function toggleAvailable(Request $request): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'is_available' => ['required', 'boolean'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationApiResponse(
+                statusMessage: 'validation_error',
+                errors: $validator->errors()->toArray(),
+                status: 422
+            );
+        }
+        $engineer = $request->user()->employable;
+        if (!$engineer){
+            return $this->validationApiResponse(
+                statusMessage: 'fail',
+                errors: ['engineer is not found'],
+                status: 404
+            );
+        }
+        if (!$engineer->current_branch_id){
+            return $this->validationApiResponse(
+                statusMessage: 'fail',
+                errors: ['need current branch'],
+                status: 400
+            );
+        }
+        DB::table('branchables')
+            ->where('branch_id',$engineer->current_branch_id)
+            ->where('branchable_type','App\Models\Engineer')
+            ->where('branchable_id',$engineer->id)->update([
+                'is_available'=> $request->is_available
+            ]);
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'success to toggle is available',
+            data: $engineer,
+            status: 200
         );
     }
 }

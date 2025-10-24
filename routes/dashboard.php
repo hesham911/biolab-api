@@ -179,27 +179,6 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::patch('/status/{organizationType}', 'updateStatus')->name('organization-types.update.status');
         });
 
-        // Start Tickets routes
-        Route::prefix('tickets')->controller(TicketsController::class)->group(function (){
-            Route::get('/','index')->name('tickets.index');
-            Route::get('/{ticket}','show')->name('tickets.show');
-            Route::post('/{ticket}/assign','assign')->name('tickets.assign');
-            Route::post('/{ticket}/transfer','transfer')->name('tickets.transfer');
-            Route::get('/available-engineers/{branchId}','availableEngineers')->name('tickets.available-engineers');
-            Route::get('/customer-branches/{customerId}','customerBranches')->name('tickets.customer-branches');
-        });
-
-        // Start Reports routes
-        Route::prefix('reports')->controller(ReportsController::class)->group(function (){
-            Route::get('/ticket-metrics','ticketMetrics')->name('reports.ticket-metrics');
-            Route::get('/engineer-metrics/{engineerId}','engineerMetrics')->name('reports.engineer-metrics');
-            Route::get('/branch-metrics/{branchId}','branchMetrics')->name('reports.branch-metrics');
-            Route::get('/dashboard-metrics','dashboardMetrics')->name('reports.dashboard-metrics');
-            Route::get('/maintenance-stats','maintenanceStats')->name('reports.maintenance-stats');
-            Route::get('/branch-report/{branchId}','downloadBranchReport')->name('reports.branch-report');
-            Route::get('/branch-report/{branchId}/available','canDownloadBranchReport')->name('reports.branch-report.available');
-        });
-
         // Received By Options CRUD
         Route::prefix('received-by-options')->controller(ReceivedByOptionController::class)->group(function (){
             Route::get('/','index')->name('received-by-options.index');
@@ -220,16 +199,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::delete('/{slider}','destroy')->name('sliders.destroy');
         });
 
-        // Start Equipment History routes
-        Route::prefix('equipment')->controller(EquipmentHistoryController::class)->group(function (){
-            Route::get('/{serialId}/tickets','tickets')->name('equipment.tickets');
-            Route::get('/{serialId}/metrics','metrics')->name('equipment.metrics');
-            Route::get('/{serialId}/download-report','downloadReport')->name('equipment.download-report');
-            Route::get('/requiring-attention','requiringAttention')->name('equipment.requiring-attention');
-            Route::get('/trends','trends')->name('equipment.trends');
-        });
-
-
+        // Consolidated Tickets routes (Dashboard)
         Route::prefix('tickets')->group(function () {
             Route::get('/', [TicketsController::class, 'index']);
             Route::get('/{ticket}', [TicketsController::class, 'show']);
@@ -251,7 +221,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{ticket}/conversations/{conversation}/close', [TicketConversationsController::class, 'close']);
         });
 
-        // Dashboard Reports
+        // Consolidated Reports routes (Dashboard)
         Route::prefix('reports')->group(function () {
             // Overview and KPIs
             Route::get('/overview', [ReportsController::class, 'overview']);
@@ -272,7 +242,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/customer-satisfaction-proxy', [ReportsController::class, 'customerSatisfactionProxy']);
         });
 
-        // Equipment History (Dashboard)
+        // Consolidated Equipment History (Dashboard)
         Route::prefix('equipment')->group(function () {
             Route::get('/{serialId}/tickets', [EquipmentHistoryController::class, 'tickets']);
             Route::get('/{serialId}/metrics', [EquipmentHistoryController::class, 'metrics']);

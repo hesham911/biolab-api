@@ -10,6 +10,6 @@ trait BelongsToBranches
     public function branches(): MorphToMany
     {
         return $this->morphToMany(Branch::class, 'branchable', 'branchables')
-            ->withTimestamps()->withPivot('assigned_by','assigned_at');
+            ->withTimestamps()->withPivot('assigned_by','assigned_at','is_available');
     }
 }
