@@ -13,6 +13,7 @@ class SalesTicketsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('delivery_id', $request->user()?->employable?->id)
             ->whereIn('status', ['to_delivery','out_for_delivery']);

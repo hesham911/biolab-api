@@ -15,7 +15,7 @@ class ForwardToDeliveryRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'delivery_id' => ['required','integer','exists:deliveries,id'],
+            'delivery_id' => ['nullable','sometimes','integer','exists:deliveries,id'],
             'note' => ['nullable','string','max:2000'],
         ];
     }
