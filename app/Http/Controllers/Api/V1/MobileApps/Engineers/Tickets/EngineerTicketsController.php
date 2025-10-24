@@ -37,7 +37,9 @@ class EngineerTicketsController extends Controller
             'customer.employee',
             'productSerial.product',
             'assignedBranch',
-            'clientRequestDetails'
+            'clientRequestDetails',
+            'visits.reportForm',
+            'visits.signatures',
         ])
         ->where('assigned_engineer_id', $engineer->id);
 

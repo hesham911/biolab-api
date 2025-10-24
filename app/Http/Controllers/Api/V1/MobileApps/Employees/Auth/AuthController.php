@@ -5,13 +5,13 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Employees\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
 use App\Models\Phone;
-use App\Services\V1\Auth\Otp\OtpService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Password;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
+
 
 class AuthController extends Controller
 {
@@ -198,6 +198,46 @@ class AuthController extends Controller
             null,
             null,
             200
+        );
+    }
+
+    public function updateProfile(Request $request)
+    {
+        $employee =$request->user();
+        $validator = Validator::make($request->all(),[
+            'name'       => ['nullable','sometimes', 'string', 'max:255'],
+            'username'   => ['nullable','sometimes', 'string', 'max:255',
+                Rule::unique('employees', 'username')->ignore($employee->id),
+                ],
+            'email' => [
+                'sometimes',
+                'nullable',
+                'email:rfc,dns',
+                'max:255',
+                Rule::unique('employees', 'email')->ignore($employee->id),
+            ],
+            'password'   => ['nullable','sometimes', 'string', 'max:255'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->validationApiResponse(
+                statusMessage: 'validation_error',
+                errors: $validator->errors()->toArray(),
+                status: 422
+            );
+        }
+        $employee->update([
+            'name'      => $request->name ??  $employee->name,
+            'username'  => $request->username ??  $employee->username,
+            'email'     => $request->email ??  $employee->email,
+            'password'  => $request->password ? bcrypt($request->password) : $employee->password,
+        ]);
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'success to update info',
+            data: $employee,
+            status: 200
         );
     }
 }
