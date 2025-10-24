@@ -28,7 +28,7 @@ return [
         'warranty_end_at.after_or_equal'=> 'حقل :attribute يجب أن يكون تاريخًا مساويًا أو بعد :date.',
     ],
 
-        'responses' => [
+    'responses' => [
         'index'     => 'تم جلب قائمة أرقام السيريال بنجاح.',
         'show'      => 'تم جلب بيانات السيريال بنجاح.',
         'create'    => 'تم إنشاء رقم السيريال بنجاح.',
@@ -37,5 +37,15 @@ return [
         'blocked'   => 'تم حظر رقم السيريال.',
         'unblocked' => 'تم إلغاء حظر رقم السيريال.',
         'unavailable' => 'تم بيع هذا المنتج',
+    ],
+    'status' => [
+        'available'     => 'متوفر',
+        'reserved'      => 'تم الحجز',
+        'allocated'     => 'مخصص',
+        'shipped'       => 'تم الشحن',
+        'delivered'     => 'تم التوصيل',
+        'working'       => 'يعمل',
+        'maintenance'   => 'تحت الصيانه',
+        'scrapped'      => 'تم الايقاف',
     ],
 ];

@@ -11,17 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (!Schema::hasTable('sellers')){
+        if (Schema::hasTable('sellers')){
             Schema::table('sellers',function (Blueprint $table){
                if (
                    !Schema::hasColumn('sellers','current_branch_id')
                    && Schema::hasColumn('sellers','is_active')
                ){
                    $table->foreignId('current_branch_id')
-                       ->nullable()
                        ->after('is_active')
+                       ->nullable()
                        ->constrained('branches')
-                       ->onDelete('set null');
+                       ->onDelete('set null')
+                       ->references('id');
                }
             });
         }

@@ -17,6 +17,7 @@ class CreateOrderRequest extends FormRequest
         return [
             'customer_id' => ['required','integer','exists:customers,id'],
             'branch_id' => ['nullable','integer','exists:branches,id'],
+            'exhibition_id' => ['required','integer','exists:exhibitions,id'],
             'priority' => ['nullable','in:normal,urgent'],
             'notes' => ['nullable','string','max:2000'],
             'items' => ['required','array','min:1'],

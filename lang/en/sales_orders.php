@@ -1,0 +1,13 @@
+<?php
+return [
+    'source' => ['seller' => 'seller'],
+    'status' => [
+        'to_exhibition' => 'In exhibition',
+        'to_store'=> 'In Stock',
+        'to_delivery'=> 'Ready to Delivery',
+        'out_for_delivery'=> 'Out for Delivery',
+        'delivered'=> 'Delivered',
+        'on_hold'=> 'On Hold',
+        'cancelled'=> 'Cancelled',
+    ]
+];

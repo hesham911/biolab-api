@@ -140,6 +140,7 @@ class SalesOrderWorkflowService
             'exhibition_id' => $payload['exhibition_id'] ?? null,
             'stocker_id' => $payload['stocker_id'] ?? null,
             'delivery_id' => $payload['delivery_id'] ?? null,
+            'exhibition_assigned_at' => $payload['exhibition_id'] ? now() : null,
             'priority' => $payload['priority'] ?? 'normal',
             'notes' => $payload['notes'] ?? null,
             'requested_at' => now(),
@@ -156,7 +157,6 @@ class SalesOrderWorkflowService
             // Validate serial availability
             /** @var ProductSerial $serial */
             $serial = ProductSerial::query()->lockForUpdate()->findOrFail($item['product_serial_id']);
-
             if ($serial->status !== ProductSerialsStatusEnum::AVAILABLE->value) {
                $this->validationApiResponse('fail to create order',[__('products_serials.responses.unavailable')],400);
             }

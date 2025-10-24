@@ -40,4 +40,15 @@ return [
         'unblocked' => 'Product serial has been unblocked.',
         'unavailable' => 'this product is not available',
     ],
+
+    'status' => [
+        'available'     => 'Available',
+        'reserved'      => 'Reserved',
+        'allocated'     => 'Allocated',
+        'shipped'       => 'Shipped',
+        'delivered'     => 'Delivered',
+        'working'       => 'Working',
+        'maintenance'   => 'Maintenance',
+        'scrapped'      => 'Scrapped',
+    ],
 ];

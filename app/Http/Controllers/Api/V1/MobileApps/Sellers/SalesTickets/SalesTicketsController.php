@@ -70,11 +70,19 @@ class SalesTicketsController extends Controller
             status: 200);
     }
 
-    public function getExhibitions(Request $request)
+    public function getExhibitions(Request $request): JsonResponse
     {
        $seller = $request->user()?->employable;
 
-        //$Exhibitions = Exhibition::query();
+        $Exhibitions = Exhibition::query()->whereHas('branches',function ($q) use($seller){
+            $q->where('branch_id',$seller->current_branch_id);
+        })->with(['employee'])->get();
+
+        return  $this->apiResponse(
+            statusMessage: 'success',
+            message: 'success retrieve data ',
+            data: $Exhibitions,
+            status: 200);
     }
 }
 

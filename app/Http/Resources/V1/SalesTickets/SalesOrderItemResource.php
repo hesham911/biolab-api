@@ -25,7 +25,7 @@ class SalesOrderItemResource extends JsonResource
                 'id' => $this->productSerial?->id,
                 'serial_number' => $this->productSerial?->serial_number,
                 'status' => $this->productSerial?->status,
-                'status_label' => $this->productSerial?->status ? trans('product_serials.status.' . $this->productSerial->status) : null,
+                'status_label' => $this->productSerial?->status ? trans('products_serials.status.' . $this->productSerial->status) : null,
             ],
             'notes' => $this->notes,
         ];
