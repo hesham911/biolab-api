@@ -24,6 +24,11 @@ Route::prefix('v1/customers')->group(function () {
             Route::post('/{ticket}/conversations/{conversation}/messages', [TicketConversationsController::class, 'addMessage']);
         });
 
+        Route::prefix('products')->controller(TicketsController::class)->group(function (){
+            Route::get('/','getProducts');
+            Route::get('/product/{product}','getSerials');
+        });
+
     });
 });
 

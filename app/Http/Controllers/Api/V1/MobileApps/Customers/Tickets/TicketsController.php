@@ -9,6 +9,7 @@ use App\Http\Requests\V1\MobileApps\Customers\Tickets\CreateClientTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
 use App\Http\Resources\V1\TicketResource;
+use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\ProductSerial;
 use App\Services\V1\VendorBranchResolver;
@@ -137,6 +138,41 @@ class TicketsController extends Controller
             message: 'Ticket retrieved successfully',
             errors: null,
             data: new TicketResource($ticket)
+        );
+    }
+
+    public function getProducts(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $customer = $user->employable;
+
+        $products = Product::query()->whereHas('serials',function ($q)use ($customer){
+            $q->where('organization_id',$customer->organization_id);
+        })->get(['id','name_ar','name_en']);
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'products retrieved successfully',
+            errors: null,
+            data: $products
+        );
+    }
+    public function getSerials(Request $request, Product $product): JsonResponse
+    {
+        $user = $request->user();
+        $customer = $user->employable;
+        $serials =  $product->serials()
+            ->where('organization_id',$customer->organization_id)
+            ->where('is_blocked',false)
+            ->where('is_blocked',false)
+            ->get(['id','serial_number','status','product_id','serial_number']);
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'products retrieved successfully',
+            errors: null,
+            data: $serials
         );
     }
 }
