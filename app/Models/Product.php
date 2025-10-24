@@ -22,6 +22,10 @@ class Product extends Model implements HasMedia
         'price'         => 'decimal:3',
     ];
 
+    protected $appends=[
+        'name'
+    ];
+
     public function serials(): HasMany
     {
         return $this->hasMany(ProductSerial::class);
@@ -36,5 +40,14 @@ class Product extends Model implements HasMedia
 
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
+    }
+
+    public function getNameAttribute($value)
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->attributes['name_ar'] ?? $value ?? $this->attributes['name_en'] ?? '';
+        }
+        return $this->attributes['name_en'] ?? $value ?? $this->attributes['name_ar'] ?? '';
     }
 }

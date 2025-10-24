@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets;
 
+use App\Enum\ProductSerialsStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\SalesTickets\Mobile\Seller\CreateOrderRequest;
 use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
+use App\Models\Exhibition;
+use App\Models\Product;
+use App\Models\ProductSerial;
 use App\Models\SalesOrder;
 use App\Services\V1\SalesTickets\SalesOrderWorkflowService;
 use Illuminate\Http\JsonResponse;
@@ -37,6 +41,40 @@ class SalesTicketsController extends Controller
         $data['seller_id'] = $request->user()?->employable?->id;
         $order = $service->createFromSeller($data);
         return $this->apiResponse('success', __('app.responses.create'), null, new SalesOrderResource($order), 201);
+    }
+
+    public function getProducts(): JsonResponse
+    {
+       $products = Product::query()
+           ->active()
+           ->get(['id','name_en','name_ar']);
+
+      return  $this->apiResponse(
+          statusMessage: 'success',
+          message: 'success retrieve data ',
+          data: $products,
+          status: 200);
+    }
+
+    public function getSerials(Request $request): JsonResponse
+    {
+        $productsSerials = ProductSerial::query()
+            ->where('status',ProductSerialsStatusEnum::AVAILABLE)
+            ->where('product_id',$request->product_id)
+            ->get(['id','serial_number']);
+
+        return  $this->apiResponse(
+            statusMessage: 'success',
+            message: 'success retrieve data ',
+            data: $productsSerials,
+            status: 200);
+    }
+
+    public function getExhibitions(Request $request)
+    {
+       $seller = $request->user()?->employable;
+
+        //$Exhibitions = Exhibition::query();
     }
 }
 

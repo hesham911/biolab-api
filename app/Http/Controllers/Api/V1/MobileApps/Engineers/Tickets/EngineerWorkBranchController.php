@@ -22,8 +22,8 @@ class EngineerWorkBranchController extends Controller
     {
         $user = $request->user();
         $engineer = $user->employable;
-
         $branches = $engineer->branches()
+            ->where('organization_id',1)
             ->where('is_active', true)
             ->with(['city', 'state'])
             ->get();
