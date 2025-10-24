@@ -38,5 +38,6 @@ return [
         'delete'  => 'Product serial deleted successfully.',
         'blocked'   => 'Product serial has been blocked.',
         'unblocked' => 'Product serial has been unblocked.',
+        'unavailable' => 'this product is not available',
     ],
 ];

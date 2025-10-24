@@ -8,11 +8,13 @@ use App\Models\ProductSerial;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderEvent;
 use App\Models\SalesOrderItem;
+use App\Trait\ApiResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class SalesOrderWorkflowService
 {
+    use ApiResponse;
     public function createFromDashboard(array $payload): SalesOrder
     {
         return DB::transaction(function () use ($payload) {
@@ -154,8 +156,9 @@ class SalesOrderWorkflowService
             // Validate serial availability
             /** @var ProductSerial $serial */
             $serial = ProductSerial::query()->lockForUpdate()->findOrFail($item['product_serial_id']);
+
             if ($serial->status !== ProductSerialsStatusEnum::AVAILABLE->value) {
-                abort(422, __('product_serials.responses.unavailable'));
+               $this->validationApiResponse('fail to create order',[__('products_serials.responses.unavailable')],400);
             }
 
             SalesOrderItem::query()->create([
