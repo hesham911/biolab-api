@@ -1,6 +1,6 @@
 <?php
 return [
-    'source' => ['seller' => 'البائع'],
+    'source' => ['seller' => 'المبيعات','dashboard' => 'الفرع'],
     'status' => [
         'to_exhibition' => 'في المعرض',
         'to_store'=> 'في المخزن',
@@ -9,5 +9,5 @@ return [
         'delivered'=> 'تم التوصيل',
         'on_hold'=> 'متوقف',
         'cancelled'=> 'ملغي',
-    ]
+    ],
 ];

@@ -40,11 +40,12 @@ class SalesOrderWorkflowService
         });
     }
 
-    public function forwardToStore(SalesOrder $order, int $stockerId, ?string $note = null): SalesOrder
+    public function forwardToStore(SalesOrder $order, int $stockerId, ?string $note = null, $status =null): SalesOrder
     {
-        return DB::transaction(function () use ($order, $stockerId, $note) {
+
+        return DB::transaction(function () use ($order, $stockerId, $note,$status) {
             $from = $order->status->value;
-            $order->status = SalesOrderStatusEnum::TO_STORE;
+            $order->status = $status ?? SalesOrderStatusEnum::TO_STORE;
             $order->stocker_id = $stockerId;
             $order->store_assigned_at = now();
             $order->save();

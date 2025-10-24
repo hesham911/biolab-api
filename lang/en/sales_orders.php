@@ -1,6 +1,6 @@
 <?php
 return [
-    'source' => ['seller' => 'seller'],
+    'source' => ['seller' => 'seller','dashboard' => 'dashboard'],
     'status' => [
         'to_exhibition' => 'In exhibition',
         'to_store'=> 'In Stock',

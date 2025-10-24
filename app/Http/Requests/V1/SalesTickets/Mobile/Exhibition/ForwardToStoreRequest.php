@@ -16,6 +16,7 @@ class ForwardToStoreRequest extends FormRequest
     {
         return [
             'stocker_id' => ['required','integer','exists:stockers,id'],
+            'status'    =>['required','string','in:to_store,on_hold'],
             'note' => ['nullable','string','max:2000'],
         ];
     }
