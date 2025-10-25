@@ -57,6 +57,10 @@ Route::prefix('v1/engineers')->group(function () {
         Route::prefix('reports')->controller(EngineerReportsController::class)->group(function () {
             Route::get('/', 'index'); // List all PDF reports
             Route::get('/{visit}/download', [TicketReportsController::class, 'downloadReport']); // Download report
+            // New endpoints: customers, visits by customer, PDFs by visit
+            Route::get('/customers', 'customers');
+            Route::get('/customers/{customer}/visits', 'customerVisits');
+            Route::get('/customers/{visit}/pdfs', 'visitPdfs');
         });
 
         Route::prefix('periodic-tickets')->group(function () {

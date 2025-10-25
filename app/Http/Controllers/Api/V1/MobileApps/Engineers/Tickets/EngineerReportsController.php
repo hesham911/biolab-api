@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 
 use App\Enum\SignatureRoleEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\Customers\CustomerResource;
 use App\Http\Resources\V1\EngineerVisitReportResource;
+use App\Models\Customer;
 use App\Models\TicketVisit;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -122,5 +124,96 @@ class EngineerReportsController extends Controller
             EngineerVisitReportResource::collection($reports)
         );
     }
+    
+    /**
+     * List customers that the authenticated engineer has interacted with.
+     */
+    public function customers(Request $request): JsonResponse|AnonymousResourceCollection
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        $perPage = (int) ($request->input('per_page', 15));
+
+        $customers = Customer::query()
+            ->with(['employee'])
+            ->whereHas('tickets.visits', function ($q) use ($engineer) {
+                $q->where('engineer_id', $engineer->id);
+            })
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return $this->apiResponse(
+            'success',
+            'Customers retrieved successfully',
+            null,
+            CustomerResource::collection($customers)
+        );
+    }
+
+    /**
+     * List visits for a given customer (scoped to authenticated engineer).
+     */
+    public function customerVisits(Request $request, Customer $customer): JsonResponse|AnonymousResourceCollection
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        $perPage = (int) ($request->input('per_page', 15));
+
+        $visits = TicketVisit::with([
+                'ticket.customer.employee',
+                'ticket.productSerial.product',
+                'ticket.assignedBranch',
+                'signatures',
+                'reportForm',
+                'media',
+            ])
+            ->where('engineer_id', $engineer->id)
+            ->whereHas('ticket', function ($q) use ($customer) {
+                $q->where('customer_id', $customer->id);
+            })
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return $this->apiResponse(
+            'success',
+            'Customer visits retrieved successfully',
+            null,
+            EngineerVisitReportResource::collection($visits)
+        );
+    }
+
+    /**
+     * List all PDF files attached to the given visit (scoped to engineer).
+     */
+    public function visitPdfs(Request $request, TicketVisit $visit): JsonResponse
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        if ($visit->engineer_id !== $engineer->id) {
+            return $this->apiResponse('error', 'Forbidden', null, null, 403);
+        }
+
+        $pdfs = $visit->getMedia('report_pdf')
+            ->map(function ($media) {
+                return [
+                    'id' => $media->id,
+                    'name' => $media->name,
+                    'file_name' => $media->file_name,
+                    'size' => $media->size,
+                    'url' => $media->getUrl(),
+                    'created_at' => $media->created_at?->toISOString(),
+                ];
+            })
+            ->values();
+
+        return $this->apiResponse('success', 'Visit PDFs retrieved successfully', null, [
+            'visit_id' => $visit->id,
+            'pdfs' => $pdfs,
+        ]);
+    }
+    
 }
 
