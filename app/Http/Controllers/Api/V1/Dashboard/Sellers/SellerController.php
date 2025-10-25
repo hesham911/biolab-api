@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Sellers;
 
 use App\Actions\Auth\IssueTempPassword;
+use App\Actions\Branches\ReplaceBranchesAssignments;
 use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Sellers\StoreSellerRequest;
@@ -94,9 +95,9 @@ class SellerController extends Controller
         );
     }
 
-    public function update(Seller $seller, UpdateSellerRequest $request, PhoneService $phones): JsonResponse
+    public function update(Seller $seller, UpdateSellerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $seller = DB::transaction(function () use ($seller, $request, $phones) {
+        $seller = DB::transaction(function () use ($seller, $request, $phones,$replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($seller->employee) {
@@ -119,6 +120,10 @@ class SellerController extends Controller
                         $seller->phones()->whereKey($firstId)->update(['is_primary' => true]);
                     }
                 }
+            }
+
+            if ($request->has('branch_ids')) {
+                $replaceBranchesAssignments($seller, $request->input('branch_ids', []));
             }
 
             return $seller->load(['phones', 'employee']);

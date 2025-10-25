@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Stockers;
 
 use App\Actions\Auth\IssueTempPassword;
+use App\Actions\Branches\ReplaceBranchesAssignments;
 use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Stockers\StoreStockerRequest;
@@ -94,9 +95,9 @@ class StockerController extends Controller
         );
     }
 
-    public function update(Stocker $stocker, UpdateStockerRequest $request, PhoneService $phones): JsonResponse
+    public function update(Stocker $stocker, UpdateStockerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $stocker = DB::transaction(function () use ($stocker, $request, $phones) {
+        $stocker = DB::transaction(function () use ($stocker, $request, $phones,$replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($stocker->employee) {
@@ -120,7 +121,9 @@ class StockerController extends Controller
                     }
                 }
             }
-
+            if ($request->has('branch_ids')) {
+                $replaceBranchesAssignments($stocker, $request->input('branch_ids', []));
+            }
             return $stocker->load(['phones', 'employee']);
         });
 

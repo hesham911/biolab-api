@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Exhibitions;
 
 use App\Actions\Auth\IssueTempPassword;
+use App\Actions\Branches\ReplaceBranchesAssignments;
 use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Exhibitions\StoreExhibitionRequest;
@@ -94,9 +95,9 @@ class ExhibitionController extends Controller
         );
     }
 
-    public function update(Exhibition $exhibition, UpdateExhibitionRequest $request, PhoneService $phones): JsonResponse
+    public function update(Exhibition $exhibition, UpdateExhibitionRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $exhibition = DB::transaction(function () use ($exhibition, $request, $phones) {
+        $exhibition = DB::transaction(function () use ($exhibition, $request, $phones,$replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($exhibition->employee) {
@@ -120,7 +121,9 @@ class ExhibitionController extends Controller
                     }
                 }
             }
-
+            if ($request->has('branch_ids')) {
+                $replaceBranchesAssignments($exhibition, $request->input('branch_ids', []));
+            }
             return $exhibition->load(['phones', 'employee']);
         });
 

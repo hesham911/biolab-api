@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Deliveries;
 
 use App\Actions\Auth\IssueTempPassword;
+use App\Actions\Branches\ReplaceBranchesAssignments;
 use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Deliveries\StoreDeliveryRequest;
@@ -94,9 +95,9 @@ class DeliveryController extends Controller
         );
     }
 
-    public function update(Delivery $delivery, UpdateDeliveryRequest $request, PhoneService $phones): JsonResponse
+    public function update(Delivery $delivery, UpdateDeliveryRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $delivery = DB::transaction(function () use ($delivery, $request, $phones) {
+        $delivery = DB::transaction(function () use ($delivery, $request, $phones,$replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($delivery->employee) {
@@ -121,6 +122,9 @@ class DeliveryController extends Controller
                 }
             }
 
+            if ($request->has('branch_ids')) {
+                $replaceBranchesAssignments($delivery, $request->input('branch_ids', []));
+            }
             return $delivery->load(['phones', 'employee']);
         });
 
