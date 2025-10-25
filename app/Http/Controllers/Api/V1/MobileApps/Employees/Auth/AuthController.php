@@ -160,12 +160,23 @@ class AuthController extends Controller
         /** @var Employee $employee */
         $employee = $request->user();
         $employable = $employee->employable;
+
+        $available = null;
+        if ($employable && method_exists($employable, 'branches') && $employable->current_branch_id) {
+            $branch = $employable->branches()
+                ->where('branches.id', $employable->current_branch_id)
+                ->first();
+            $available = (bool)$branch?->pivot?->is_available ?? null;
+        }
+
         $data = [
             'id'       => $employee->id,
             'name'     => $employee->name,
             'email'    => $employee->email,
             'username' => $employee->username,
             'type'     => $employee->type,
+            'current_branch_id' => $employable->current_branch_id,
+            'is_available' => $available,
             'is_active' => (bool) $employee->is_active,
         ];
 
@@ -174,6 +185,7 @@ class AuthController extends Controller
             if (method_exists($employable, 'getAttribute')) {
                 if ($employable->getAttribute('organization_id')) {
                     $data['organization_id'] = $employable->organization_id;
+                    unset($data['current_branch_id'], $data['is_available']);
                 }
             }
         }
