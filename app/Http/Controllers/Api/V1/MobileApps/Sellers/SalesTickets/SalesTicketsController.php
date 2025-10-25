@@ -6,6 +6,7 @@ use App\Enum\ProductSerialsStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\SalesTickets\Mobile\Seller\CreateOrderRequest;
 use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
+use App\Models\Customer;
 use App\Models\Exhibition;
 use App\Models\Product;
 use App\Models\ProductSerial;
@@ -82,6 +83,17 @@ class SalesTicketsController extends Controller
             statusMessage: 'success',
             message: 'success retrieve data ',
             data: $Exhibitions,
+            status: 200);
+    }
+
+    public function getCustomers(Request $request): JsonResponse
+    {
+       $customers = Customer::query()->active()->with('employee')->where('type','owner')->get();
+
+        return  $this->apiResponse(
+            statusMessage: 'success',
+            message: 'success retrieve data ',
+            data: $customers,
             status: 200);
     }
 }

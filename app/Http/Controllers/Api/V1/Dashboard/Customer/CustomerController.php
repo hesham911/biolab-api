@@ -55,6 +55,7 @@ class CustomerController extends Controller
             $password = Str::password(8);
             $customer = Customer::create([
                 'organization_id' => $branch->organization_id,
+                'type' => 'employee',
                 'is_active' => true,
             ]);
 

@@ -24,4 +24,8 @@ Route::prefix('v1/sellers')->middleware(['auth:sanctum', 'abilities:seller'])->g
     Route::prefix('exhibitions')->controller(SellerSalesTicketsController::class)->group(function (){
         Route::get('/', 'getExhibitions');
     });
+
+    Route::prefix('customers')->controller(SellerSalesTicketsController::class)->group(function (){
+        Route::get('/', 'getCustomers');
+    });
 });
