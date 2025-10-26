@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Services\LegacyImport\Writers;
+
+use App\Models\Ticket;
+use App\Models\TicketVisit;
+use App\Models\TicketTimeline;
+use App\Models\TicketClientRequestDetails;
+use Illuminate\Support\Facades\DB;
+
+class TicketWriter
+{
+    public function __construct(protected bool $isDryRun = false)
+    {
+    }
+
+    public function createTicket(array $payload, int $legacyPostId): ?Ticket
+    {
+        if ($this->isDryRun) {
+            return null;
+        }
+
+        $ticket = Ticket::create($payload);
+
+        // Track legacy post ID
+        DB::table('import_state')->updateOrInsert(
+            ['section' => 'ticket_map'],
+            [
+                'id_map' => DB::raw("JSON_SET(COALESCE(id_map, '{}'), '$.\"{$legacyPostId}\"', {$ticket->id})"),
+                'updated_at' => now(),
+                'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+            ]
+        );
+
+        return $ticket;
+    }
+
+    public function createClientRequestDetails(int $ticketId, array $payload): void
+    {
+        if ($this->isDryRun) {
+            return;
+        }
+
+        DB::table('ticket_client_request_details')->insert(array_merge($payload, [
+            'ticket_id' => $ticketId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]));
+    }
+
+    public function createVisit(int $ticketId, array $payload): ?TicketVisit
+    {
+        if ($this->isDryRun) {
+            return null;
+        }
+
+        return TicketVisit::create(array_merge($payload, [
+            'ticket_id' => $ticketId,
+        ]));
+    }
+
+    public function createTimeline(int $ticketId, array $payload): void
+    {
+        if ($this->isDryRun) {
+            return;
+        }
+
+        DB::table('ticket_timeline')->insert(array_merge($payload, [
+            'ticket_id' => $ticketId,
+        ]));
+    }
+
+    public function createReportForm(int $visitId, array $payload): void
+    {
+        if ($this->isDryRun) {
+            return;
+        }
+
+        DB::table('ticket_report_forms')->insert(array_merge($payload, [
+            'ticket_visit_id' => $visitId,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]));
+    }
+
+    public function createSignature(int $visitId, array $payload): void
+    {
+        if ($this->isDryRun) {
+            return;
+        }
+
+        try {
+            DB::table('ticket_report_signatures')->insert(array_merge($payload, [
+                'ticket_visit_id' => $visitId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]));
+        } catch (\Exception $e) {
+            // Ignore duplicate signature errors
+        }
+    }
+
+    public function createTransferAction(int $ticketId, array $payload, array $engineerMap): void
+    {
+        if ($this->isDryRun) {
+            return;
+        }
+
+        $legacyUserId = (int)($payload['created_by'] ?? 0);
+        
+        // Find in legacy_user_ids and check if it's a Management user
+        $legacyUser = DB::table('legacy_user_ids')
+            ->where('legacy_usr_id', $legacyUserId)
+            ->first();
+        
+        $userId = null;
+        if ($legacyUser) {
+            if ($legacyUser->userable_type === 'App\Models\User') {
+                // Management user
+                $userId = $legacyUser->userable_id;
+            } elseif ($legacyUser->userable_type === 'App\Models\Engineer') {
+                // Engineer - get corresponding user from employees
+                $employee = DB::table('employees')
+                    ->where('employable_type', 'App\Models\Engineer')
+                    ->where('employable_id', $legacyUser->userable_id)
+                    ->first();
+                
+                if ($employee) {
+                    // Create a user record for this employee if not exists
+                    // For now, use fallback admin
+                    $userId = 1;
+                }
+            }
+        }
+
+        // Skip if user not found
+        if (!$userId) {
+            $userId = 1; // Fallback to admin
+        }
+
+        DB::table('ticket_actions')->insert([
+            'ticket_id' => $ticketId,
+            'type' => 'transfer',
+            'reason' => $payload['reason'] ?? 'تحويل',
+            'created_by' => $userId,
+            'created_at' => $payload['created_at'] ?? now(),
+        ]);
+    }
+
+    public function attachDocument(Ticket $ticket, string $filePath, string $collection = 'attachments'): void
+    {
+        if ($this->isDryRun || !$ticket) {
+            return;
+        }
+
+        // Check if file exists
+        $fullPath = $this->resolveDocumentPath($filePath);
+        if (!file_exists($fullPath)) {
+            return;
+        }
+
+        try {
+            $ticket->addMedia($fullPath)
+                ->preservingOriginal()
+                ->toMediaCollection($collection);
+        } catch (\Exception $e) {
+            // Log error but continue
+        }
+    }
+
+    protected function resolveDocumentPath(string $filename): string
+    {
+        // Try multiple possible paths
+        $paths = [
+            '/Users/hanafawy/Herd/old-biolab/docs/' . $filename,
+            '/Users/hanafawy/Herd/old-biolab/images/' . $filename,
+            '/Users/hanafawy/Herd/old-biolab/upload/' . $filename,
+            '/Users/hanafawy/Herd/old-biolab/uploads/' . $filename,
+            '/Users/hanafawy/Herd/old-biolab/public/upload/' . $filename,
+            '/Users/hanafawy/Herd/old-biolab/public/uploads/' . $filename,
+        ];
+
+        foreach ($paths as $path) {
+            if (file_exists($path)) {
+                return $path;
+            }
+        }
+
+        return $filename; // Return original if not found
+    }
+}
+

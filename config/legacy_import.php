@@ -56,4 +56,48 @@ return [
     'email_domain' => env('IMPORT_EMAIL_DOMAIN', 'biolab.local'),
     'password_length' => env('IMPORT_PASSWORD_LENGTH', 12),
     'default_country_code' => env('IMPORT_DEFAULT_COUNTRY_CODE', '+20'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Post/Ticket Status Mapping
+    |--------------------------------------------------------------------------
+    |
+    | Maps legacy post_status values to new TicketStatusEnum values
+    |
+    */
+    'post_status_map' => [
+        1 => 'requested',       // غير معالج (not processing)
+        2 => 'assign',          // مراجعة(الاستجابة الأولية) (Reviewing)
+        3 => 'accept',          // تحت المعالجة (processing)
+        4 => 'need_signature',  // اكتمل بدون توقيع (completed without signature)
+        5 => 'complete',        // اكتمل (completed)
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Post Type/Priority Mapping
+    |--------------------------------------------------------------------------
+    */
+    'post_type_map' => [
+        0 => 'client_request',  // Default
+        1 => 'periodic',        // Periodic maintenance
+    ],
+
+    'post_priority_map' => [
+        0 => 'normal',
+        1 => 'urgent',
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sales Order Status Mapping
+    |--------------------------------------------------------------------------
+    */
+    'sales_order_state_map' => [
+        0 => 'not_started',
+        1 => 'pending',
+        2 => 'approved',
+        3 => 'in_progress',
+        4 => 'completed',
+    ],
 ];
