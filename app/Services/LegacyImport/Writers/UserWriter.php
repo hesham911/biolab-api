@@ -18,6 +18,10 @@ class UserWriter
     {
         if (!$this->isDryRun) {
             $user = User::create($payload);
+            
+            // Assign super-admin role
+            $user->assignRole('super-admin');
+            
             $this->trackLegacyUser($legacyUserId, 'Management', $user);
             return $user;
         }

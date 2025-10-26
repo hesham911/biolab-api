@@ -133,9 +133,14 @@ class TicketWriter
             }
         }
 
-        // Skip if user not found
+        // Skip if user not found - use first available user
         if (!$userId) {
-            $userId = 1; // Fallback to admin
+            $userId = DB::table('users')->orderBy('id')->value('id');
+            
+            // If still no users, skip creating action
+            if (!$userId) {
+                return;
+            }
         }
 
         DB::table('ticket_actions')->insert([
@@ -160,6 +165,10 @@ class TicketWriter
         }
 
         try {
+            // Copy to reports directory
+            $this->exportToReports($fullPath, $filePath);
+            
+            // Attach via Media Library
             $ticket->addMedia($fullPath)
                 ->preservingOriginal()
                 ->toMediaCollection($collection);
@@ -170,14 +179,14 @@ class TicketWriter
 
     protected function resolveDocumentPath(string $filename): string
     {
+        $legacyDocsPath = config('legacy_import.legacy_docs_path');
+        
         // Try multiple possible paths
         $paths = [
-            '/Users/hanafawy/Herd/old-biolab/docs/' . $filename,
-            '/Users/hanafawy/Herd/old-biolab/images/' . $filename,
-            '/Users/hanafawy/Herd/old-biolab/upload/' . $filename,
-            '/Users/hanafawy/Herd/old-biolab/uploads/' . $filename,
-            '/Users/hanafawy/Herd/old-biolab/public/upload/' . $filename,
-            '/Users/hanafawy/Herd/old-biolab/public/uploads/' . $filename,
+            $legacyDocsPath . '/' . $filename,
+            dirname($legacyDocsPath) . '/images/' . $filename,
+            dirname($legacyDocsPath) . '/upload/' . $filename,
+            dirname($legacyDocsPath) . '/uploads/' . $filename,
         ];
 
         foreach ($paths as $path) {
@@ -187,6 +196,24 @@ class TicketWriter
         }
 
         return $filename; // Return original if not found
+    }
+
+    protected function exportToReports(string $sourcePath, string $originalFilename): void
+    {
+        $reportsPath = config('legacy_import.reports_output_path');
+        
+        // Create directory if not exists
+        if (!is_dir($reportsPath)) {
+            mkdir($reportsPath, 0755, true);
+        }
+
+        // Copy file to reports directory
+        $destination = $reportsPath . '/' . $originalFilename;
+        
+        // Only copy if not already exists
+        if (!file_exists($destination)) {
+            copy($sourcePath, $destination);
+        }
     }
 }
 

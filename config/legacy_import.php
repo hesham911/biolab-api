@@ -57,6 +57,12 @@ return [
     'password_length' => env('IMPORT_PASSWORD_LENGTH', 12),
     'default_country_code' => env('IMPORT_DEFAULT_COUNTRY_CODE', '+20'),
 
+    // Legacy documents path
+    'legacy_docs_path' => env('LEGACY_DOCS_PATH', '/Users/hanafawy/Herd/old-biolab/docs'),
+
+    // Reports output path
+    'reports_output_path' => storage_path('app/public/reports'),
+
     /*
     |--------------------------------------------------------------------------
     | Post/Ticket Status Mapping

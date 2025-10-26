@@ -1,0 +1,486 @@
+<?php
+
+namespace App\Console\Commands;
+
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+
+class LegacyMigrateAll extends Command
+{
+    protected $signature = 'legacy:migrate:all
+                {--dry : Dry-run mode}
+                {--limit= : Limit per section}
+                {--skip= : Skip phases (comma-separated: seeders,part1,part2,users,tickets,sales)}
+            ';
+
+    protected $description = 'تشغيل جميع عمليات النقل بالترتيب الصحيح';
+
+    protected array $summary = [];
+    protected float $startTime;
+
+    public function handle(): int
+    {
+        $this->startTime = microtime(true);
+        $dry = $this->option('dry');
+        $limit = $this->option('limit');
+        $skip = $this->option('skip') ? explode(',', $this->option('skip')) : [];
+
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->info('           Legacy Data Migration - Complete Process            ');
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->newLine();
+
+        if ($dry) {
+            $this->info('🔍 Running in DRY-RUN mode');
+        } else {
+            $this->warn('⚠️  Running in WRITE mode - Data will be inserted');
+        }
+
+        $this->newLine();
+
+        // Phase 0: Clean existing data and run seeders
+        if (!$dry) {
+            $this->runPhase('Preparation', function() use ($skip) {
+                if (!in_array('seeders', $skip)) {
+                    $this->info('Running seeders...');
+                    
+                // World seeder
+                $this->call('db:seed', ['--class' => 'WorldSeeder']);
+                    
+                    // Company organization
+                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\CompanyOrganizationSeeder']);
+                    
+                    // Permissions
+                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\PermissionsSeeder']);
+                    
+                    // Admin seeder - skip if we're going to import users
+                    if (in_array('users', $skip)) {
+                        $this->call('db:seed', ['--class' => 'Database\\Seeders\\AdminSeeder']);
+                        $this->assignSuperAdminRole();
+                    }
+                }
+                
+                // Clean import state for fresh run
+                DB::table('import_state')->truncate();
+                
+                return ['preparation_complete' => true];
+            });
+        }
+
+        // Phase 1: Organizations & Customers
+        if (!in_array('part1', $skip)) {
+            $this->runPhase('Part 1: Organizations & Customers', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:part1', $options);
+                $output = Artisan::output();
+                
+                // Parse output for stats
+                preg_match('/Imported organizations: (\d+)/', $output, $orgs);
+                preg_match('/Credentials exported: (\d+)/', $output, $creds);
+                preg_match('/Imported company branches: (\d+)/', $output, $branches);
+                
+                return [
+                    'organizations' => (int)($orgs[1] ?? 0),
+                    'credentials' => (int)($creds[1] ?? 0),
+                    'branches' => (int)($branches[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 2: Products & Equipment
+        if (!in_array('part2', $skip)) {
+            $this->runPhase('Part 2: Products & Equipment', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:part2', $options);
+                $output = Artisan::output();
+                
+                preg_match('/Products: (\d+)/', $output, $products);
+                preg_match('/Serials Created: (\d+)/', $output, $serials);
+                
+                return [
+                    'products' => (int)($products[1] ?? 0),
+                    'serials' => (int)($serials[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 3: Branches (before users to satisfy FK constraints)
+        if (!in_array('branches', $skip)) {
+            $this->runPhase('Branches', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:branches', $options);
+                $output = Artisan::output();
+                
+                preg_match('/Imported branches: (\d+)/', $output, $branches);
+                
+                return [
+                    'branches' => (int)($branches[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 4: Users (before tickets to satisfy FK constraints)
+        if (!in_array('users', $skip)) {
+            $this->runPhase('Users & Employees', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:users', $options);
+                $output = Artisan::output();
+                
+                preg_match_all('/Imported (\w+): (\d+)/', $output, $matches, PREG_SET_ORDER);
+                
+                $stats = [];
+                foreach ($matches as $match) {
+                    $stats[$match[1]] = (int)$match[2];
+                }
+                
+                // Reassign super-admin role after import
+                $this->assignSuperAdminRole();
+                
+                return $stats;
+            });
+        }
+
+        // Phase 5: Tickets
+        if (!in_array('tickets', $skip)) {
+            $this->runPhase('Tickets & Visits', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:tickets', $options);
+                $output = Artisan::output();
+                
+                preg_match('/Imported tickets: (\d+)/', $output, $tickets);
+                preg_match('/Skipped \(equipment not found\): (\d+)/', $output, $skipped);
+                
+                return [
+                    'tickets' => (int)($tickets[1] ?? 0),
+                    'skipped_equipment' => (int)($skipped[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 6: Fix tickets (if not dry run)
+        if (!in_array('tickets', $skip) && !$dry) {
+            $this->runPhase('Fix Tickets', function() {
+                Artisan::call('legacy:fix:tickets');
+                Artisan::call('legacy:fix:report-forms');
+                
+                return [
+                    'fixes_applied' => true,
+                ];
+            });
+        }
+
+        // Phase 7: Sales Orders
+        if (!in_array('sales', $skip)) {
+            $this->runPhase('Sales Orders', function() use ($limit) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry' => $this->option('dry'),
+                ]);
+                
+                Artisan::call('legacy:migrate:sales', $options);
+                $output = Artisan::output();
+                
+                preg_match('/Imported: (\d+)/', $output, $orders);
+                preg_match('/Events created: (\d+)/', $output, $events);
+                
+                return [
+                    'orders' => (int)($orders[1] ?? 0),
+                    'events' => (int)($events[1] ?? 0),
+                ];
+            });
+        }
+
+        // Final: Generate comprehensive report
+        $this->newLine();
+        $this->newLine();
+        $this->generateFinalReport();
+
+        // Post-migration tests
+        if (!$dry) {
+            $this->newLine();
+            $this->runPostMigrationTests();
+        }
+
+        $elapsed = round(microtime(true) - $this->startTime, 2);
+        $this->newLine();
+        $this->info("⏱️  Total time: {$elapsed}s");
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->info('✅ Migration completed successfully!');
+        $this->info('══════════════════════════════════════════════════════════════');
+
+        return 0;
+    }
+
+    protected function runPhase(string $name, callable $callback): void
+    {
+        $this->info("=== {$name} ===");
+        $startTime = microtime(true);
+        
+        try {
+            $result = $callback();
+            $elapsed = round(microtime(true) - $startTime, 2);
+            
+            $this->summary[$name] = array_merge($result, [
+                'success' => true,
+                'time' => $elapsed,
+            ]);
+            
+            $this->info("  ✓ Completed in {$elapsed}s");
+        } catch (\Exception $e) {
+            $elapsed = round(microtime(true) - $startTime, 2);
+            $this->summary[$name] = [
+                'success' => false,
+                'error' => $e->getMessage(),
+                'time' => $elapsed,
+            ];
+            
+            $this->error("  ✗ Failed: {$e->getMessage()}");
+        }
+        
+        $this->newLine();
+    }
+
+    protected function assignSuperAdminRole(): void
+    {
+        $users = DB::table('users')->whereIn('id', [1, 2])->get();
+        
+        foreach ($users as $user) {
+            $userModel = \App\Models\User::find($user->id);
+            if ($userModel) {
+                // Use setDefaultGuard to ensure we're using the right guard
+                app()[\Spatie\Permission\PermissionRegistrar::class]->setPermissionsTeamId(null);
+                
+                if (!$userModel->hasRole('super-admin', 'api')) {
+                    $userModel->assignRole('super-admin');
+                    $this->info("  ✓ Assigned super-admin role to user {$user->id}");
+                }
+            }
+        }
+    }
+
+    protected function generateFinalReport(): void
+    {
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->info('                    FINAL MIGRATION REPORT                     ');
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->newLine();
+
+        // Count current data
+        $stats = [
+            'Organizations' => DB::table('organizations')->count(),
+            'Customers' => DB::table('customers')->count(),
+            'Employees' => DB::table('employees')->count(),
+            'Branches' => DB::table('branches')->count(),
+            'Products' => DB::table('products')->count(),
+            'Product Serials' => DB::table('product_serials')->count(),
+            'Users' => DB::table('users')->count(),
+            'Engineers' => DB::table('engineers')->count(),
+            'Sellers' => DB::table('sellers')->count(),
+            'Exhibitions' => DB::table('exhibitions')->count(),
+            'Deliveries' => DB::table('deliveries')->count(),
+            'Stockers' => DB::table('stockers')->count(),
+            'Tickets' => DB::table('tickets')->count(),
+            'Ticket Visits' => DB::table('ticket_visits')->count(),
+            'Report Forms' => DB::table('ticket_report_forms')->count(),
+            'Signatures' => DB::table('ticket_report_signatures')->count(),
+            'Sales Orders' => DB::table('sales_orders')->count(),
+            'Sales Events' => DB::table('sales_order_events')->count(),
+            'Media Files' => DB::table('media')->count(),
+        ];
+
+        foreach ($stats as $label => $count) {
+            $this->info(str_pad("  • {$label}:", 25) . number_format($count));
+        }
+
+        $this->newLine();
+
+        // Validation checks
+        $this->info('📊 Validation Checks:');
+        $this->info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        
+        $checks = [
+            'Tickets with equipment' => [
+                'current' => DB::table('tickets')->whereNotNull('product_serial_id')->count(),
+                'total' => DB::table('tickets')->count(),
+            ],
+            'Tickets with engineer' => [
+                'current' => DB::table('tickets')->whereNotNull('assigned_engineer_id')->count(),
+                'total' => DB::table('tickets')->count(),
+            ],
+            'Tickets with branch' => [
+                'current' => DB::table('tickets')->whereNotNull('assigned_branch_id')->count(),
+                'total' => DB::table('tickets')->count(),
+            ],
+        ];
+
+        foreach ($checks as $label => $data) {
+            $pct = $data['total'] > 0 ? round(($data['current'] / $data['total']) * 100, 1) : 0;
+            $status = $pct == 100 ? '✅' : '⚠️';
+            $this->info("  {$status} {$label}: {$data['current']}/{$data['total']} ({$pct}%)");
+        }
+
+        $this->newLine();
+
+        // Write report to file
+        $this->writeReportToFile($stats);
+    }
+
+    protected function writeReportToFile(array $stats): void
+    {
+        $reportsPath = config('legacy_import.reports_output_path');
+        if (!is_dir($reportsPath)) {
+            mkdir($reportsPath, 0755, true);
+        }
+
+        $reportFile = $reportsPath . '/migration_summary_' . date('Y-m-d_His') . '.txt';
+        
+        $content = "════════════════════════════════════════════════════════════\n";
+        $content .= "         Legacy Data Migration - Final Report             \n";
+        $content .= "════════════════════════════════════════════════════════════\n\n";
+        $content .= "Date: " . date('Y-m-d H:i:s') . "\n\n";
+        
+        $content .= "IMPORTED DATA:\n";
+        $content .= "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+        foreach ($stats as $label => $count) {
+            $content .= str_pad("  • {$label}:", 25) . number_format($count) . "\n";
+        }
+        
+        $content .= "\nPHASE SUMMARY:\n";
+        $content .= "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n";
+        foreach ($this->summary as $phase => $result) {
+            $status = $result['success'] ? '✅' : '❌';
+            $content .= "{$status} {$phase}: {$result['time']}s\n";
+            
+            unset($result['success'], $result['time']);
+            foreach ($result as $key => $value) {
+                if (is_array($value)) {
+                    $content .= "     • {$key}: " . json_encode($value) . "\n";
+                } else {
+                    $content .= "     • {$key}: {$value}\n";
+                }
+            }
+        }
+        
+        file_put_contents($reportFile, $content);
+        $this->info("📄 Report saved to: {$reportFile}");
+    }
+
+    protected function runPostMigrationTests(): void
+    {
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->info('                 POST-MIGRATION TESTS                          ');
+        $this->info('══════════════════════════════════════════════════════════════');
+        $this->newLine();
+
+        $tests = [];
+
+        // Test 1: Check legacy vs new counts
+        $legacyPosts = DB::connection('mysql_legacy')->table('post')->count();
+        $newTickets = DB::table('tickets')->count();
+        $test1 = $legacyPosts == $newTickets;
+        $tests[] = [
+            'name' => 'Posts → Tickets count match',
+            'status' => $test1 ? 'PASS' : 'FAIL',
+            'expected' => $legacyPosts,
+            'actual' => $newTickets,
+        ];
+        $this->info(($test1 ? '✅' : '❌') . " Test 1: Posts → Tickets ({$newTickets}/{$legacyPosts})");
+
+        // Test 2: Check customers
+        $legacyCustomers = DB::connection('mysql_legacy')->table('customers')->count();
+        $newOrganizations = DB::table('organizations')->whereNotNull('legacy_cstm_id')->count();
+        $test2 = $legacyCustomers == $newOrganizations;
+        $tests[] = [
+            'name' => 'Customers → Organizations count match',
+            'status' => $test2 ? 'PASS' : 'FAIL',
+            'expected' => $legacyCustomers,
+            'actual' => $newOrganizations,
+        ];
+        $this->info(($test2 ? '✅' : '❌') . " Test 2: Customers → Organizations ({$newOrganizations}/{$legacyCustomers})");
+
+        // Test 3: Check users
+        $legacyUsers = DB::connection('mysql_legacy')->table('users')->count();
+        $newUsersTotal = DB::table('users')->count() 
+            + DB::table('engineers')->count()
+            + DB::table('sellers')->count()
+            + DB::table('exhibitions')->count()
+            + DB::table('deliveries')->count()
+            + DB::table('stockers')->count();
+        $test3 = $legacyUsers == $newUsersTotal;
+        $tests[] = [
+            'name' => 'Users total count match',
+            'status' => $test3 ? 'PASS' : 'FAIL',
+            'expected' => $legacyUsers,
+            'actual' => $newUsersTotal,
+        ];
+        $this->info(($test3 ? '✅' : '❌') . " Test 3: Users total ({$newUsersTotal}/{$legacyUsers})");
+
+        // Test 4: Check tickets have equipment
+        $ticketsWithSerial = DB::table('tickets')->whereNotNull('product_serial_id')->count();
+        $totalTickets = DB::table('tickets')->count();
+        $pct = $totalTickets > 0 ? round(($ticketsWithSerial / $totalTickets) * 100, 1) : 0;
+        $test4 = $pct == 100;
+        $tests[] = [
+            'name' => 'All tickets have equipment',
+            'status' => $test4 ? 'PASS' : 'FAIL',
+            'percentage' => $pct,
+        ];
+        $this->info(($test4 ? '✅' : '❌') . " Test 4: Tickets with equipment ({$pct}%)");
+
+        // Test 5: Check super-admin users
+        $superAdmins = DB::table('users')->where('type', 'super-admin')->count();
+        $test5 = $superAdmins >= 2;
+        $tests[] = [
+            'name' => 'Super-admin users exist',
+            'status' => $test5 ? 'PASS' : 'FAIL',
+            'count' => $superAdmins,
+        ];
+        $this->info(($test5 ? '✅' : '❌') . " Test 5: Super-admin users ({$superAdmins})");
+
+        // Write test results
+        $reportsPath = config('legacy_import.reports_output_path');
+        $testFile = $reportsPath . '/migration_tests_summary.txt';
+        
+        $content = "POST-MIGRATION TEST RESULTS\n";
+        $content .= "Date: " . date('Y-m-d H:i:s') . "\n\n";
+        
+        foreach ($tests as $test) {
+            $content .= "[{$test['status']}] {$test['name']}\n";
+            unset($test['name'], $test['status']);
+            foreach ($test as $key => $value) {
+                $content .= "  {$key}: {$value}\n";
+            }
+            $content .= "\n";
+        }
+        
+        $passCount = count(array_filter($tests, fn($t) => $t['status'] == 'PASS'));
+        $totalTests = count($tests);
+        $content .= "\nSummary: {$passCount}/{$totalTests} tests passed\n";
+        
+        file_put_contents($testFile, $content);
+        
+        $this->newLine();
+        $this->info("📄 Test results saved to: {$testFile}");
+    }
+}

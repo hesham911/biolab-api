@@ -12,7 +12,7 @@ class ManagementUserTransformer
             'email' => $r['usr_phone'] . '@biolab.local',
             'password' => $r['usr_pass'], // Already hashed
             'is_active' => (bool)$r['status'],
-            'type' => 'admin',
+            'type' => 'super-admin',
         ];
     }
 }

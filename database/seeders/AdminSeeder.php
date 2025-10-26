@@ -21,10 +21,33 @@ class AdminSeeder extends Seeder
             User::query()->truncate();
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
-       User::query()->create([
-           'email' => 'admin@admin.com',
-           'password' => bcrypt('password'),
-           'name' => 'Super Admin'
-       ]);
+        // Create user 1: Ahmed Farooq
+        $user1 = User::query()->create([
+            'id' => 1,
+            'username' => 'afarooq',
+            'name' => 'Ahmed Farooq',
+            'email' => 'afarooq@biolab.local',
+            'password' => '$2y$10$SjWBSOeycH5YeXdTDDBwDO6Oeop7.5k1dAACklNl8uD2604Vnre6W',
+            'type' => 'super-admin',
+            'is_active' => true,
+        ]);
+
+        // Create user 2: Ali
+        $user2 = User::query()->create([
+            'id' => 2,
+            'username' => 'Ali',
+            'name' => 'Ali',
+            'email' => 'Ali@biolab.local',
+            'password' => '$2y$10$rxzchJfzOnsNhBOIKHtDv.6g/ZDxQ0.pDswRsyWSO9Bki8BHDZKEG',
+            'type' => 'super-admin',
+            'is_active' => true,
+        ]);
+
+        // Assign super-admin role
+        $superAdminRole = Role::where('name', 'super-admin')->first();
+        if ($superAdminRole) {
+            $user1->assignRole($superAdminRole);
+            $user2->assignRole($superAdminRole);
+        }
     }
 }

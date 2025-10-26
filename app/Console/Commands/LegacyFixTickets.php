@@ -109,11 +109,15 @@ class LegacyFixTickets extends Command
                 ->where('serial_number', $serialNumber)
                 ->first();
 
-            if (!$existingSerial) {
+            $serialIdToUse = null;
+            
+            if ($existingSerial) {
+                $serialIdToUse = $existingSerial->id;
+            } else {
                 // Get customer's organization
                 $customer = DB::table('customers')->where('id', $ticket->customer_id)->first();
                 
-                $serialId = DB::table('product_serials')->insertGetId([
+                $serialIdToUse = DB::table('product_serials')->insertGetId([
                     'product_id' => $productId,
                     'serial_number' => $serialNumber,
                     'organization_id' => $customer->organization_id ?? null,
@@ -123,12 +127,14 @@ class LegacyFixTickets extends Command
                     'updated_at' => now(),
                 ]);
 
-                // Update ticket
+                $created++;
+            }
+            
+            // Update ticket with serial (whether existing or newly created)
+            if ($serialIdToUse) {
                 DB::table('tickets')
                     ->where('id', $ticket->id)
-                    ->update(['product_serial_id' => $serialId]);
-
-                $created++;
+                    ->update(['product_serial_id' => $serialIdToUse]);
             }
         }
 
@@ -177,6 +183,20 @@ class LegacyFixTickets extends Command
                 $engineerId = $engineerMap[$post->pst_usr] ?? null;
             }
 
+            // If still not found, use assigned_branch_id from ticket
+            if (!$engineerId && $ticket->assigned_branch_id) {
+                // Get first available engineer in this branch
+                $branchable = DB::table('branchables')
+                    ->where('branch_id', $ticket->assigned_branch_id)
+                    ->where('branchable_type', 'App\Models\Engineer')
+                    ->first();
+                
+                if ($branchable) {
+                    $engineerId = $branchable->branchable_id;
+                    $branchId = $ticket->assigned_branch_id;
+                }
+            }
+            
             // If still not found, get first engineer from customer's branch
             if (!$engineerId) {
                 // Get customer's primary branch
@@ -215,6 +235,11 @@ class LegacyFixTickets extends Command
                         }
                     }
                 }
+            }
+            
+            // Last resort: get any engineer
+            if (!$engineerId) {
+                $engineerId = DB::table('engineers')->orderBy('id')->value('id');
             }
 
             // Update ticket if we found engineer/branch
