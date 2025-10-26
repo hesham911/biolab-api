@@ -35,6 +35,7 @@ class ReceivedByOptionsSeeder extends Seeder
         DB::table('received_by_options')->truncate();
         foreach ($options as $key => $option) {
             ReceivedByOption::create([
+                'label' => $key,
                 'options_en' => $key,
                 'options_ar' => $option,
                 'is_active' => true,

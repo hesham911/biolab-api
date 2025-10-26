@@ -63,6 +63,7 @@ class CompanyOrganizationSeeder extends Seeder
            'name_ar' => 'بايولاب',
            'name_en' => 'Biolab',
            'type_id' => $orgCompanyType->id,
+           'role' => 'vendor',
            'is_active' => true,
        ]);
     }

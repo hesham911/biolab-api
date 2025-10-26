@@ -19,6 +19,7 @@ class Customer extends Model
     protected $fillable = [
         'organization_id',
         'is_active',
+        'legacy_cstm_id',
     ];
 
     protected $casts = [
