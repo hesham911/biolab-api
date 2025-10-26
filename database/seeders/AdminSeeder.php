@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AdminSeeder extends Seeder
 {
@@ -43,11 +44,22 @@ class AdminSeeder extends Seeder
             'is_active' => true,
         ]);
 
+        $user3 = User::query()->create([
+            'id' => 2,
+            'username' => 'super-admin',
+            'name' => 'admin',
+            'email' => 'admin@admin.com',
+            'password' => bcrypt('password'),
+            'type' => 'super-admin',
+            'is_active' => true,
+        ]);
+
         // Assign super-admin role
         $superAdminRole = Role::where('name', 'super-admin')->first();
         if ($superAdminRole) {
             $user1->assignRole($superAdminRole);
             $user2->assignRole($superAdminRole);
+            $user3->assignRole($superAdminRole);
         }
     }
 }

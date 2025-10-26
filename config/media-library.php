@@ -93,6 +93,7 @@ return [
      */
     'custom_path_generators' => [
         \App\Models\TicketVisit::class => \App\Services\CustomMediaPathGenerator::class,
+        \App\Models\Ticket::class => \App\Services\CustomMediaPathGenerator::class,
         // Model::class => PathGenerator::class
         // or
         // 'model_morph_alias' => PathGenerator::class

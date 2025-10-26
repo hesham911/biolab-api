@@ -41,6 +41,15 @@ class TicketWriter
             return;
         }
 
+        // Check if already exists
+        $exists = DB::table('ticket_client_request_details')
+            ->where('ticket_id', $ticketId)
+            ->exists();
+
+        if ($exists) {
+            return;
+        }
+
         DB::table('ticket_client_request_details')->insert(array_merge($payload, [
             'ticket_id' => $ticketId,
             'created_at' => now(),
@@ -152,7 +161,7 @@ class TicketWriter
         ]);
     }
 
-    public function attachDocument(Ticket $ticket, string $filePath, string $collection = 'attachments'): void
+    public function attachDocument(Ticket $ticket, string $filePath): void
     {
         if ($this->isDryRun || !$ticket) {
             return;
@@ -165,13 +174,11 @@ class TicketWriter
         }
 
         try {
-            // Copy to reports directory
-            $this->exportToReports($fullPath, $filePath);
-            
-            // Attach via Media Library
+            // Use 'report_pdf' collection which stores files directly in 'reports/' folder
+            // according to CustomMediaPathGenerator
             $ticket->addMedia($fullPath)
                 ->preservingOriginal()
-                ->toMediaCollection($collection);
+                ->toMediaCollection('report_pdf');
         } catch (\Exception $e) {
             // Log error but continue
         }
@@ -198,22 +205,11 @@ class TicketWriter
         return $filename; // Return original if not found
     }
 
-    protected function exportToReports(string $sourcePath, string $originalFilename): void
+    protected function exportToReports(string $sourcePath, string $originalFilename): ?string
     {
-        $reportsPath = config('legacy_import.reports_output_path');
-        
-        // Create directory if not exists
-        if (!is_dir($reportsPath)) {
-            mkdir($reportsPath, 0755, true);
-        }
-
-        // Copy file to reports directory
-        $destination = $reportsPath . '/' . $originalFilename;
-        
-        // Only copy if not already exists
-        if (!file_exists($destination)) {
-            copy($sourcePath, $destination);
-        }
+        // This method is no longer needed since Media Library 
+        // with 'report_pdf' collection stores files directly in reports/
+        return $sourcePath;
     }
 }
 

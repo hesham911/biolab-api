@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\Process\Process;
 
 class LegacyMigrateAll extends Command
 {
@@ -42,27 +43,61 @@ class LegacyMigrateAll extends Command
         // Phase 0: Clean existing data and run seeders
         if (!$dry) {
             $this->runPhase('Preparation', function() use ($skip) {
-                if (!in_array('seeders', $skip)) {
-                    $this->info('Running seeders...');
-                    
-                // World seeder
-                $this->call('db:seed', ['--class' => 'WorldSeeder']);
-                    
-                    // Company organization
-                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\CompanyOrganizationSeeder']);
-                    
-                    // Permissions
-                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\PermissionsSeeder']);
-                    
-                    // Admin seeder - skip if we're going to import users
-                    if (in_array('users', $skip)) {
-                        $this->call('db:seed', ['--class' => 'Database\\Seeders\\AdminSeeder']);
-                        $this->assignSuperAdminRole();
-                    }
-                }
+                // Clean existing migration data FIRST (before seeders)
+                $this->info('  Cleaning existing migration data...');
+                $this->truncateMigrationTables();
+                $this->info('  ✓ Data cleaned');
                 
                 // Clean import state for fresh run
                 DB::table('import_state')->truncate();
+                
+                if (!in_array('seeders', $skip)) {
+                    $this->info('Running seeders...');
+                    
+                    // 1. World seeder with increased memory limit
+                    $this->info('  1. Running WorldSeeder with increased memory limit...');
+                    $process = new Process([
+                        'php',
+                        '-d',
+                        'memory_limit=512M',
+                        'artisan',
+                        'db:seed',
+                        '--class=WorldSeeder'
+                    ]);
+                    $process->setTimeout(300);
+                    $process->run(function ($type, $buffer) {
+                        echo $buffer;
+                    });
+                    
+                    if (!$process->isSuccessful()) {
+                        throw new \Exception('WorldSeeder failed: ' . $process->getErrorOutput());
+                    }
+                    
+                    $this->info('     ✓ WorldSeeder completed');
+                    
+                    // 2. Keep only Yemen data
+                    $this->info('  2. Filtering to keep only Yemen data...');
+                    $this->keepOnlyYemenData();
+                    $this->info('     ✓ Yemen data filtered');
+                    
+                    // 3. Permissions (creates super-admin role)
+                    $this->info('  3. Running PermissionsSeeder...');
+                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\PermissionsSeeder']);
+                    $this->info('     ✓ PermissionsSeeder completed');
+                    
+                    // 4. Company organization
+                    $this->info('  4. Running CompanyOrganizationSeeder...');
+                    $this->call('db:seed', ['--class' => 'Database\\Seeders\\CompanyOrganizationSeeder']);
+                    $this->info('     ✓ CompanyOrganizationSeeder completed');
+                    
+                    // 5. Admin seeder - only if we're NOT importing users
+                    if (in_array('users', $skip)) {
+                        $this->info('  5. Running AdminSeeder...');
+                        $this->call('db:seed', ['--class' => 'Database\\Seeders\\AdminSeeder']);
+                        $this->assignSuperAdminRole();
+                        $this->info('     ✓ AdminSeeder completed');
+                    }
+                }
                 
                 return ['preparation_complete' => true];
             });
@@ -482,5 +517,121 @@ class LegacyMigrateAll extends Command
         
         $this->newLine();
         $this->info("📄 Test results saved to: {$testFile}");
+    }
+
+    protected function keepOnlyYemenData(): void
+    {
+        // Find Yemen by name
+        $yemen = DB::table('countries')
+            ->where('name', 'Yemen')
+            ->orWhere('iso2', 'YE')
+            ->orWhere('iso3', 'YEM')
+            ->first();
+
+        if (!$yemen) {
+            $this->warn('  ⚠️  Yemen not found, skipping filter');
+            return;
+        }
+
+        $yemenId = $yemen->id;
+
+        $this->info("  Found Yemen with ID: {$yemenId}");
+
+        // Get Yemen's states
+        $yemenStates = DB::table('states')
+            ->where('country_id', $yemenId)
+            ->pluck('id')
+            ->toArray();
+
+        // Get Yemen's cities (cities that belong to Yemen's states)
+        $yemenCities = DB::table('cities')
+            ->whereIn('state_id', $yemenStates)
+            ->pluck('id')
+            ->toArray();
+
+        // Count before deletion
+        $countriesBefore = DB::table('countries')->count();
+        $statesBefore = DB::table('states')->count();
+        $citiesBefore = DB::table('cities')->count();
+
+        // Delete countries except Yemen
+        DB::table('countries')
+            ->where('id', '!=', $yemenId)
+            ->delete();
+
+        // Delete states that don't belong to Yemen
+        if (!empty($yemenStates)) {
+            DB::table('states')
+                ->whereNotIn('id', $yemenStates)
+                ->delete();
+        } else {
+            // If Yemen has no states, delete all states
+            DB::table('states')->delete();
+        }
+
+        // Delete cities that don't belong to Yemen's states
+        if (!empty($yemenCities)) {
+            DB::table('cities')
+                ->whereNotIn('id', $yemenCities)
+                ->delete();
+        } else {
+            // If Yemen has no cities, delete all cities
+            DB::table('cities')->delete();
+        }
+
+        // Count after
+        $countriesAfter = DB::table('countries')->count();
+        $statesAfter = DB::table('states')->count();
+        $citiesAfter = DB::table('cities')->count();
+
+        $this->info("  Countries: {$countriesBefore} → {$countriesAfter}");
+        $this->info("  States: {$statesBefore} → {$statesAfter}");
+        $this->info("  Cities: {$citiesBefore} → {$citiesAfter}");
+    }
+
+    protected function truncateMigrationTables(): void
+    {
+        // Disable foreign key checks temporarily
+        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
+
+        // Truncate migration tables in correct order to respect foreign keys
+        $tables = [
+            'sales_order_events',
+            'sales_orders',
+            'ticket_actions',
+            'ticket_report_signatures',
+            'ticket_report_forms',
+            'ticket_visits',
+            'tickets',
+            'product_serials',
+            'products',
+            'branchables',
+            'employees',
+            'legacy_user_ids',
+            'stockers',
+            'deliveries',
+            'exhibitions',
+            'sellers',
+            'engineers',
+            'users',
+            'branches',
+            'customers',
+            'organizations',
+            'organization_types',
+            'received_by_options',
+        ];
+
+        foreach ($tables as $table) {
+            try {
+                DB::table($table)->truncate();
+                $this->info("    ✓ Truncated {$table}");
+            } catch (\Exception $e) {
+                // Table might not exist or has dependencies
+                // Continue with other tables
+            }
+        }
+
+        // Re-enable foreign key checks
+        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
     }
 }

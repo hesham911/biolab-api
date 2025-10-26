@@ -47,10 +47,17 @@ class LegacyFixReportForms extends Command
 
             if ($visits->isEmpty()) {
                 // No visits - create a default visit
+                $engineerId = DB::table('tickets')->where('id', $ticketId)->value('assigned_engineer_id');
+                
+                // If engineer doesn't exist, try to find any engineer
+                if ($engineerId && !DB::table('engineers')->where('id', $engineerId)->exists()) {
+                    $engineerId = DB::table('engineers')->orderBy('id')->value('id');
+                }
+                
                 $visitId = DB::table('ticket_visits')->insertGetId([
                     'ticket_id' => $ticketId,
                     'visit_no' => 1,
-                    'engineer_id' => DB::table('tickets')->where('id', $ticketId)->value('assigned_engineer_id') ?? 1,
+                    'engineer_id' => $engineerId,
                     'source' => DB::table('tickets')->where('id', $ticketId)->value('type') ?? 'client_request',
                     'scheduled_for' => $doc->pst_cdate ?? now(),
                     'started_at' => $doc->pst_cdate ?? now(),
