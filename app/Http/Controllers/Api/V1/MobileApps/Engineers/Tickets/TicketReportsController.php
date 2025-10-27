@@ -127,7 +127,7 @@ class TicketReportsController extends Controller
                 ],status: 200
             );
         } catch (\InvalidArgumentException $e) {
-            return $this->validationApiResponse('error', $e->getMessage(), null, null, 409);
+            return $this->validationApiResponse('error', $e->getMessage(), 409);
         }
     }
 

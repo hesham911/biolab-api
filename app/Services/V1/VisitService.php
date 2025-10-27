@@ -65,7 +65,7 @@ class VisitService
             ]);
 
             // Transition ticket state to IN_VISIT
-            $this->stateService->onStartVisit($ticket, $visit, $actor);
+            //$this->stateService->onStartVisit($ticket, $visit, $actor);
 
             return $visit->fresh();
         });
