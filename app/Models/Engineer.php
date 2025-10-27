@@ -6,6 +6,7 @@ use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Image\Enums\CropPosition;
 use Spatie\Image\Enums\Fit;
@@ -56,7 +57,7 @@ class Engineer extends Model implements HasMedia
         return $this->hasMany(TicketVisit::class);
     }
 
-    public function currentBranch()
+    public function currentBranch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'current_branch_id');
     }
