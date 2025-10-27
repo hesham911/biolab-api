@@ -10,10 +10,12 @@ use App\Models\TicketReportForm;
 use App\Models\TicketTimeline;
 use App\Models\TicketVisit;
 use App\Models\User;
+use App\Trait\ApiResponse;
 use Illuminate\Support\Facades\DB;
 
 class TicketStateService
 {
+    use ApiResponse;
     /**
      * Valid state transitions map
      */
@@ -59,8 +61,11 @@ class TicketStateService
 
             // Validate transition
             if (!$this->isTransitionAllowed($oldStatus, $newStatus)) {
-                throw new \InvalidArgumentException(
-                    "Invalid transition from {$oldStatus->value} to {$newStatus->value}"
+
+                return $this->validationApiResponse(
+                    'fail',
+                    "Invalid transition from {$oldStatus->value} to {$newStatus->value}",
+                    402
                 );
             }
 
