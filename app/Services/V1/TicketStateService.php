@@ -97,7 +97,7 @@ class TicketStateService
     /**
      * Handle accept action - engineer accepts assigned ticket
      */
-    public function onAccept(Ticket $ticket, int $engineerId, ?User $actor = null): Ticket
+    public function onAccept(Ticket $ticket, int $engineerId, $actor = null): Ticket
     {
         if ($ticket->assigned_engineer_id !== $engineerId) {
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
@@ -113,7 +113,7 @@ class TicketStateService
     /**
      * Handle reject action - engineer rejects assigned ticket
      */
-    public function onReject(Ticket $ticket, int $engineerId, string $reason, ?User $actor = null): Ticket
+    public function onReject(Ticket $ticket, int $engineerId, string $reason, $actor = null): Ticket
     {
         if ($ticket->assigned_engineer_id !== $engineerId) {
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
@@ -177,7 +177,7 @@ class TicketStateService
         Ticket $ticket,
         TicketVisit $visit,
         TicketReportForm $report,
-        ?User $actor = null
+        $actor = null
     ): Ticket {
         return DB::transaction(function () use ($ticket, $visit, $report, $actor) {
             // Set report submitted timestamp
@@ -197,7 +197,7 @@ class TicketStateService
         Ticket $ticket,
         TicketVisit $visit,
         TicketReportForm $report,
-        ?User $actor = null
+        $actor = null
     ): Ticket {
         return DB::transaction(function () use ($ticket, $visit, $report, $actor) {
             // Determine next status based on job completion
@@ -262,7 +262,7 @@ class TicketStateService
         Ticket $ticket,
         TicketStatusEnum $oldStatus,
         TicketStatusEnum $newStatus,
-        ?User $actor,
+        $actor,
         ?string $notes = null
     ): void {
         TicketTimeline::create([
