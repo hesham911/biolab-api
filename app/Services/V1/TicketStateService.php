@@ -53,7 +53,7 @@ class TicketStateService
     public function transition(
         Ticket $ticket,
         TicketStatusEnum $newStatus,
-        ?User $actor = null,
+        $actor = null,
         ?string $notes = null
     ): Ticket {
         return DB::transaction(function () use ($ticket, $newStatus, $actor, $notes) {
