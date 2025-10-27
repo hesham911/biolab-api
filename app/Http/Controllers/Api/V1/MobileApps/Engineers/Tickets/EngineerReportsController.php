@@ -151,6 +151,12 @@ class EngineerReportsController extends Controller
         );
     }
 
+    public function customer(Request $request,Customer $customer)
+    {
+        return $customer->load(['tickets','productSerials','productSerials.product']);
+
+    }
+
     /**
      * List visits for a given customer (scoped to authenticated engineer).
      */
