@@ -12,20 +12,23 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('employees', function (Blueprint $table) {
-            $table->id();
-            $table->morphs('employable');
-            $table->string('name');
-            $table->string('username')->unique();
-            $table->string('email')->unique();
-            $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
-            $table->enum('type', ['customer', 'engineer', 'seller', 'stocker', 'delivery', 'exhibition']);
-            $table->boolean('is_active')->default(true);
-            $table->rememberToken();
-            $table->softDeletes();
-            $table->timestamps();
-        });
+        if (!Schema::hasTable('employees')){
+            Schema::create('employees', function (Blueprint $table) {
+                $table->id();
+                $table->morphs('employable');
+                $table->string('name');
+                $table->string('username')->unique();
+                $table->string('email')->unique();
+                $table->timestamp('email_verified_at')->nullable();
+                $table->string('password');
+                $table->enum('type', ['customer', 'engineer', 'seller', 'stocker', 'delivery', 'exhibition']);
+                $table->boolean('is_active')->default(true);
+                $table->rememberToken();
+                $table->softDeletes();
+                $table->timestamps();
+            });
+        }
+
     }
 
     /**
