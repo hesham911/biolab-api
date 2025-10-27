@@ -68,15 +68,8 @@ class EngineerTicketsController extends Controller
      */
     public function equipmentHistory(Request $request, Ticket $ticket): JsonResponse
     {
-        $user = $request->user();
-        $engineer = $user->employable;
-
-        // Verify engineer is assigned to this ticket
-        abort_unless(
-            $ticket->assigned_engineer_id === $engineer->id,
-            403,
-            'You are not assigned to this ticket'
-        );
+//        $user = $request->user();
+//        $engineer = $user->employable;
 
         // Get filters
         $filters = $request->only([
@@ -157,7 +150,8 @@ class EngineerTicketsController extends Controller
             'visits.signatures',
             'transfers.fromBranch',
             'transfers.toBranch',
-            'transfers.transferredBy'
+            'transfers.transferredBy',
+            'media'
         ]);
 
         return $this->apiResponse(

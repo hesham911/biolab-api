@@ -202,7 +202,7 @@ class TicketReportService
 
             // Update ticket - requeue and clear engineer for immediate reassignment
             $ticket->update([
-                'status' => TicketStatusEnum::ASSIGN,
+                'status' => TicketStatusEnum::REJECT,
                 'rejected_at' => now(),
                 'reject_reason' => $reason,
                 'assigned_engineer_id' => null,
