@@ -217,6 +217,9 @@ class TicketStateService
                 $ticket->completed_at = now();
                 $ticket->save();
             }
+            //finish ticket visit
+            $visit->ended_at = now();
+            $visit->save();
 
             return $this->transition($ticket, $nextStatus, $actor);
         });
