@@ -141,7 +141,7 @@ class TicketStateService
     /**
      * Handle transfer action - engineer transfers ticket back to dashboard
      */
-    public function onTransfer(Ticket $ticket, int $engineerId, string $reason, ?User $actor = null): Ticket
+    public function onTransfer(Ticket $ticket, int $engineerId, string $reason, $actor = null): Ticket
     {
         if ($ticket->assigned_engineer_id !== $engineerId) {
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
