@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
+namespace App\Http\Controllers\Api\V1\MobileApps\Exhibitions\SalesTickets;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\Branches\BranchResource;

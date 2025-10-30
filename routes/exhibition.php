@@ -1,6 +1,6 @@
 <?php
 
-use App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\ExhibitionWorkBranchController;
+use App\Http\Controllers\Api\V1\MobileApps\Exhibitions\SalesTickets\ExhibitionWorkBranchController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Exhibitions\SalesTickets\SalesTicketsController as ExhibitionSalesTicketsController;
 
