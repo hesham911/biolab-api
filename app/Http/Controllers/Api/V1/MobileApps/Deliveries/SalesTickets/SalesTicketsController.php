@@ -13,7 +13,15 @@ class SalesTicketsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'source',
+            'date_from',
+            'date_to',
+            'per_page'
+        ]);
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('delivery_id', $request->user()?->employable?->id)
             ->whereIn('status', ['to_delivery','out_for_delivery']);

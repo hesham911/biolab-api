@@ -41,6 +41,26 @@ class SalesOrder extends Model
     public function delivery(): BelongsTo { return $this->belongsTo(Delivery::class); }
     public function creator(): BelongsTo { return $this->belongsTo(User::class, 'created_by_id'); }
     public function updater(): BelongsTo { return $this->belongsTo(User::class, 'updated_by_id'); }
+
+    public function scopeFilter($query,  array $filters)
+    {
+        return $query->when($filters['status'] ?? null, function ($query, $status) {
+            $query->where('status', $status);
+        })->when($filters['date_from'] ?? null, function ($query, $date) {
+            $query->whereDate('created_at', '>=', $date);
+        })->when($filters['priority'] ?? null, function ($query, $priority) {
+            $query->where('priority', $priority);
+        })->when($filters['source'] ?? null, function ($query, $source) {
+            $query->where('source', $source);
+        })->when($filters['date_to'] ?? null, function ($query, $date) {
+                $query->whereDate('created_at', '<=', $date);
+        })->when($filters['search'] ?? null, function ($query, $search) {
+                $query->where('note', 'like', "%{$search}%")
+                    ->orWhere('code','like', "%{$search}%")
+                    ->orWhere('hold_reason','like', "%{$search}%")
+                    ->orWhere('cancel_reason','like', "%{$search}%");
+            });
+    }
 }
 
 

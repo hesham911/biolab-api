@@ -19,13 +19,18 @@ class SalesTicketsController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-
-        $tab = $request->string('tab')->toString();
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'source',
+            'date_from',
+            'date_to',
+            'per_page'
+        ]);
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
-            ->where('seller_id', $request->user()?->employable?->id);
-        if ($tab === 'out_for_delivery') $q->where('status','out_for_delivery');
-        elseif ($tab === 'delivered') $q->where('status','delivered');
-        else $q->whereIn('status',['new','to_exhibition','to_store','to_delivery']);
+            ->where('seller_id', $request->user()?->employable?->id)->filter($filters);
+
         $orders = $q->latest()->paginate(15);
         return $this->apiResponse('success', __('app.responses.index'), null, SalesOrderResource::collection($orders), 200);
     }
