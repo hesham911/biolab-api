@@ -24,8 +24,9 @@ class OtpService
     protected function cooldown(): int { return (int) config('auth_otp.resend_cooldown_seconds', 60); }
 
 
-    public function request(array $params): string
+    public function request(array $params): array
     {
+
         $channel  = $params['channel'] ?? null;
         $purpose  = $params['purpose'] ?? 'forgot_password';
         $ttl      = $this->ttl();
@@ -41,7 +42,16 @@ class OtpService
         // 1) Resolve employee + destination (raw + normalized)
         [$employee, $destRaw, $destNorm] = $this->resolveEmployeeAndDestination($params);
 
-        // 2) Enforce cooldown on destination_normalized + purpose
+        if (!$employee){
+            Log::warning('OTP.request.not_sent_no_employee', [
+                'dest_raw' => $destRaw,
+                'dest_norm'=> $destNorm,
+                'reason'   => 'No employee resolved (privacy-preserving)',
+            ]);
+
+            return ['operation' => false,'sessionToken' => null];
+        }
+
         $last = Otp::query()
             ->where('destination_normalized', $destNorm)
             ->where('purpose', $purpose)
@@ -77,25 +87,14 @@ class OtpService
             'user_agent'             => (string) request()->userAgent(),
         ]);
 
-        // 4) Send only if employee exists (no account existence disclosure)
-        if ($employee) {
-            if ($channel === 'email') {
-                $employee->notify(new OtpCodeNotification($code, $purpose, $ttl));
-            } else {
-                $msg = $this->getOtpMessage($code, $purpose, $ttl);
-                $this->wa->sendPlain($destNorm, $msg);
-            }
-        }
-        else {
-            Log::warning('OTP.request.not_sent_no_employee', [
-                'otp_id'   => $otp->id,
-                'dest_raw' => $destRaw,
-                'dest_norm'=> $destNorm,
-                'reason'   => 'No employee resolved (privacy-preserving)',
-            ]);
-        }
 
-        return $sessionToken;
+        if ($channel === 'email') {
+            $employee->notify(new OtpCodeNotification($code, $purpose, $ttl));
+        } else {
+            $msg = $this->getOtpMessage($code, $purpose, $ttl);
+            $this->wa->sendPlain($destNorm, $msg);
+        }
+        return ['operation' => true,'sessionToken' => $sessionToken];
     }
 
     /**
@@ -207,10 +206,12 @@ class OtpService
         $user    = $params['user'] ?? null; // Authenticated Employee or null
 
         if ($channel === 'email') {
+
             // For authenticated users
             if ($user instanceof Employee) {
                 $raw = trim((string)($user->email ?? ''));
                 $norm = mb_strtolower($raw);
+
                 if (!$norm) {
                     throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
                 }

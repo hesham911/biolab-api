@@ -16,7 +16,6 @@ class SetLocale
         if (! in_array($locale, ['ar', 'en'], true)) {
             $locale = config('app.fallback_locale', 'en');
         }
-
         App::setLocale($locale);
 
         return $next($request);

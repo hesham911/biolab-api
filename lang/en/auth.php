@@ -28,6 +28,7 @@ return [
     'otp_sent_whatsapp' => 'OTP sent to your WhatsApp number.',
     'otp_failed' => 'Failed to send OTP. Please try again.',
     'invalid_otp' => 'Invalid verification code.',
-    'labels' =>['user' => 'User']
+    'labels' =>['user' => 'User'],
+    'not_find_channel' => ':channel is not found'
 
 ];

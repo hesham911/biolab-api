@@ -25,8 +25,14 @@ class OtpController extends Controller
         ]);
         $data['purpose'] = $data['purpose'] ?? 'forgot_password';
 
-        $sessionToken = $this->otp->request($data);
-        return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sessionToken], 200);
+        $sendRequest = $this->otp->request($data);
+
+        if ($sendRequest['operation']){
+            return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sendRequest['sessionToken']], 200);
+        }else{
+            return $this->validationApiResponse(statusMessage: __('OTP not sent.'),errors:['error' =>__('auth.not_find_channel',['channel' =>$request->channel])],status: 400);
+        }
+
     }
 
     public function verifyGuest(Request $request): JsonResponse
@@ -64,13 +70,17 @@ class OtpController extends Controller
         ]);
         $data['purpose'] = $data['purpose'] ?? 'change_password';
 
-        $sessionToken = $this->otp->request([
+        $sendRequest = $this->otp->request([
             'channel' => $data['channel'],
             'purpose' => $data['purpose'],
             'user'    => $request->user(),
         ]);
 
-        return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sessionToken], 200);
+        if ($sendRequest['operation']){
+            return $this->apiResponse('success', __('OTP sent.'), null, ['session_token' => $sendRequest['sessionToken']], 200);
+        }else{
+            return $this->validationApiResponse(statusMessage: __('OTP not sent.'),errors:['error' =>__('auth.not_find_channel',['channel' =>$request->channel])],status: 400);
+        }
     }
 
     public function verifyAuth(Request $request): JsonResponse
