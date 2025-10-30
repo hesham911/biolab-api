@@ -130,6 +130,7 @@ class TicketStateService
                 'type' => 'reject',
                 'reason' => $reason,
                 'created_by' => $actor?->id ?? $engineerId,
+                'engineer_id' => $engineerId,
                 'created_at' => now()
             ]);
 
@@ -167,6 +168,7 @@ class TicketStateService
                 'type' => 'transfer',
                 'reason' => $reason,
                 'created_by' => $actor?->id ?? $engineerId,
+                'engineer_id' => $engineerId,
                 'created_at' => now()
             ]);
 

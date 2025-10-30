@@ -82,7 +82,8 @@ class TicketAssignmentService
         if ($ticket) {
             $excludedEngineers = $ticket->actions()
                 ->whereIn('type', ['reject', 'transfer'])
-                ->pluck('created_by')
+                ->whereNotNull('engineer_id')
+                ->pluck('engineer_id')
                 ->unique();
 
             if ($excludedEngineers->isNotEmpty()) {

@@ -13,6 +13,7 @@ class TicketAction extends Model
         'type',
         'reason',
         'created_by',
+        'engineer_id',
         'created_at'
     ];
 
