@@ -26,7 +26,8 @@ class SalesTicketsController extends Controller
             'source',
             'date_from',
             'date_to',
-            'per_page'
+            'per_page',
+            'search',
         ]);
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('seller_id', $request->user()?->employable?->id)->filter($filters);
