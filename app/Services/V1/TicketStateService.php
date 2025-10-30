@@ -152,6 +152,15 @@ class TicketStateService
         }
 
         return DB::transaction(function () use ($ticket, $engineerId, $reason, $actor) {
+            // Close any open visit if exists
+            $openVisit = $ticket->getOpenVisit();
+            if ($openVisit) {
+                $openVisit->update([
+                    'ended_at' => now(),
+                    'is_transfer' => true,
+                ]);
+            }
+
             // Create transfer action record
             TicketAction::create([
                 'ticket_id' => $ticket->id,

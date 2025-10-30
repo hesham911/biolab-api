@@ -110,6 +110,13 @@ class EngineerController extends Controller
                     'email' => $payload['email'] ?? $engineer->employee->email,
                     'username' => $payload['email'] ?? $engineer->employee->email,
                 ]);
+            }else{
+                $engineer->employee()->create([
+                    'name' => $payload['name'] ?? $engineer->employee->name,
+                    'email' => $payload['email'] ?? $engineer->employee->email,
+                    'username' => $payload['email'] ?? $engineer->employee->email,
+                    'password' => bcrypt(Str::random(8)),
+                ]);
             }
 
             if ($request->has('phones')) {

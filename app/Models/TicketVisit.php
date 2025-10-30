@@ -25,6 +25,7 @@ class TicketVisit extends Model implements HasMedia
         'started_at',
         'ended_at',
         'is_final',
+        'is_transfer',
     ];
 
     protected $casts = [
@@ -33,6 +34,7 @@ class TicketVisit extends Model implements HasMedia
         'started_at' => 'datetime',
         'ended_at' => 'datetime',
         'is_final' => 'boolean',
+        'is_transfer' => 'boolean',
     ];
 
     public function registerMediaCollections(): void

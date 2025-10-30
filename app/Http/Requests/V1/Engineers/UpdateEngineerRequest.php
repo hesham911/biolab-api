@@ -41,7 +41,12 @@ class UpdateEngineerRequest extends FormRequest
                 'max:255',
                 Rule::unique('employees', 'email')->ignore($id),
             ],
-
+            'username' =>[
+                'sometimes',
+                'nullable',
+                'max:255',
+                Rule::unique('employees', 'email')->ignore($id),
+            ],
             // لو هتحدّث حالة التفعيل/الباسورد
             'is_active' => ['sometimes', 'boolean'],
             'password'  => ['sometimes', 'filled', 'string', 'min:8'],
