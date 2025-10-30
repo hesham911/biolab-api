@@ -23,6 +23,7 @@ class DeliveryController extends Controller
     {
         $deliveries = Delivery::query()
             ->with(['phones', 'employee', 'branches'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

@@ -23,6 +23,7 @@ class ProductSerialController extends Controller
                 $q->where('status',$request->status);
             })
             ->with(['product'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(
@@ -39,6 +40,7 @@ class ProductSerialController extends Controller
         $productSerial = ProductSerial::query()
             ->where('organization_id', $request->organization_id)
             ->with(['product', 'branch'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(
@@ -56,6 +58,7 @@ class ProductSerialController extends Controller
         $productSerial = ProductSerial::query()
             ->where('branch_id', $request->branch_id)
             ->with(['product'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

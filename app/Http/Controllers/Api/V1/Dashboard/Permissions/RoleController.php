@@ -55,7 +55,10 @@ class RoleController extends Controller
 
     public function getAllRoles(): JsonResponse
     {
-        $data = Role::query()->with('permissions')->paginate(10);
+        $data = Role::query()
+            ->with('permissions')
+            ->orderByDesc('id')
+            ->paginate(10);
 
         return $this->apiResponse(
             'success Data return',

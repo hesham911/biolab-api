@@ -18,6 +18,7 @@ class OrganizationTypeController extends Controller
     {
         $OrganizationTypes = OrganizationType::query()
             ->forRole('client')
+            ->orderByDesc('id')
             ->get();
 
         return $this->apiResponse(

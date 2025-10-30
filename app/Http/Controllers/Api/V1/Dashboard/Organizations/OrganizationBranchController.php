@@ -22,6 +22,7 @@ class OrganizationBranchController extends Controller
         $OrganizationBranches = Branch::query()
             ->with(['state','city'])
             ->where('organization_id',$request->organization)
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

@@ -32,6 +32,7 @@ class BranchController extends Controller
         $branches = Branch::query()
             ->vendor()
             ->with(['media','phones'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

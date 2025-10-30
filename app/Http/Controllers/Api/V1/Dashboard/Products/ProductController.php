@@ -25,6 +25,7 @@ class ProductController extends Controller
     {
         $branches = Product::query()
             ->with(['media'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

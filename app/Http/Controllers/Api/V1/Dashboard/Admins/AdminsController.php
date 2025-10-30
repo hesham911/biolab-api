@@ -28,6 +28,7 @@ class AdminsController extends Controller
     {
         $users = User::query()
             ->with(['media','roles'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

@@ -20,6 +20,7 @@ class SliderController extends Controller
 
         $query = Slider::query()
             ->with(['media'])
+            ->orderByDesc('id')
             ->ordered();
 
         // Filter by active status

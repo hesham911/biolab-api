@@ -21,7 +21,7 @@ class SalesTicketsController extends Controller
         if ($request->filled('code')) $q->where('code', 'like', '%'.$request->string('code').'%');
         if ($request->filled('from')) $q->whereDate('created_at', '>=', $request->date('from'));
         if ($request->filled('to')) $q->whereDate('created_at', '<=', $request->date('to'));
-        $orders = $q->paginate(15);
+        $orders = $q->orderByDesc('id')->paginate(15);
         return $this->apiResponse('success', __('app.responses.index'), null, SalesOrderResource::collection($orders), 200);
     }
 

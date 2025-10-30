@@ -161,7 +161,7 @@ class TicketWriter
         ]);
     }
 
-    public function attachDocument(Ticket $ticket, string $filePath): void
+    public function attachDocument(Ticket $ticket, string $filePath, string $collection = 'attachments'): void
     {
         if ($this->isDryRun || !$ticket) {
             return;
@@ -174,11 +174,20 @@ class TicketWriter
         }
 
         try {
-            // Use 'report_pdf' collection which stores files directly in 'reports/' folder
-            // according to CustomMediaPathGenerator
-            $ticket->addMedia($fullPath)
-                ->preservingOriginal()
-                ->toMediaCollection('report_pdf');
+            // Copy to reports directory FIRST
+            $reportsDestination = $this->exportToReports($fullPath, $filePath);
+            
+            // If file was copied to reports, use that path for Media Library
+            // Otherwise use original path
+            $mediaSourcePath = $reportsDestination ?? $fullPath;
+            
+            // Attach via Media Library from reports folder
+            // This ensures file is in reports AND accessible via Media Library
+            if (file_exists($mediaSourcePath)) {
+                $ticket->addMedia($mediaSourcePath)
+                    ->preservingOriginal()
+                    ->toMediaCollection($collection);
+            }
         } catch (\Exception $e) {
             // Log error but continue
         }
@@ -207,9 +216,23 @@ class TicketWriter
 
     protected function exportToReports(string $sourcePath, string $originalFilename): ?string
     {
-        // This method is no longer needed since Media Library 
-        // with 'report_pdf' collection stores files directly in reports/
-        return $sourcePath;
+        $reportsPath = config('legacy_import.reports_output_path');
+        
+        // Create directory if not exists
+        if (!is_dir($reportsPath)) {
+            mkdir($reportsPath, 0755, true);
+        }
+
+        // Copy file to reports directory
+        $destination = $reportsPath . '/' . $originalFilename;
+        
+        // Only copy if not already exists
+        if (!file_exists($destination)) {
+            copy($sourcePath, $destination);
+        }
+        
+        // Return destination path if file exists in reports
+        return file_exists($destination) ? $destination : null;
     }
 }
 

@@ -30,7 +30,7 @@ class OrganizationController extends Controller
         $organizations = Organization::query()
             ->with('media')
             ->Clients()
-            ->latest('id')
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

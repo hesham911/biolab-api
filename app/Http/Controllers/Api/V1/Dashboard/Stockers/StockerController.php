@@ -23,6 +23,7 @@ class StockerController extends Controller
     {
         $stockers = Stocker::query()
             ->with(['phones', 'employee', 'branches'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

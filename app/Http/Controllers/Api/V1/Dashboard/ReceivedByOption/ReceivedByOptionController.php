@@ -19,6 +19,7 @@ class ReceivedByOptionController extends Controller
         $options = ReceivedByOption::query()
             ->orderBy('options_en')
             ->orderBy('options_ar')
+            ->orderByDesc('id')
             ->get(['id','options_en','options_ar','is_active']);
 
         return $this->apiResponse('success', null, null, $options);

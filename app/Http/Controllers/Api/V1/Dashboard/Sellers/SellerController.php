@@ -23,6 +23,7 @@ class SellerController extends Controller
     {
         $sellers = Seller::query()
             ->with(['phones', 'employee', 'branches'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

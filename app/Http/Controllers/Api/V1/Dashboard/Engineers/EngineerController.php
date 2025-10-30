@@ -23,6 +23,7 @@ class EngineerController extends Controller
     {
         $engineers = Engineer::query()
             ->with(['phones', 'employee', 'branches'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

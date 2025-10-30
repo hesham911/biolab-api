@@ -23,6 +23,7 @@ class ExhibitionController extends Controller
     {
         $exhibitions = Exhibition::query()
             ->with(['phones', 'employee', 'branches'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(

@@ -25,6 +25,7 @@ class CustomerController extends Controller
     {
         $customers = Customer::query()
             ->with(['phones', 'employee'])
+            ->orderByDesc('id')
             ->paginate(10);
 
         return $this->apiResponse(
