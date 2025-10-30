@@ -25,7 +25,7 @@ class SalesTicketsController extends Controller
         ]);
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('delivery_id', $request->user()?->employable?->id)
-            ->whereIn('status', ['to_delivery','out_for_delivery']);
+            ->filter($filters);
         $orders = $q->latest()->paginate(15);
         return $this->apiResponse('success', __('app.responses.index'), null, SalesOrderResource::collection($orders), 200);
     }

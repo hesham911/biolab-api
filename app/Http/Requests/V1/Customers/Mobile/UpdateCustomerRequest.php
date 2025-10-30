@@ -21,9 +21,12 @@ class UpdateCustomerRequest extends FormRequest
 
     public function rules(): array
     {
+
         return [
             'owner.name'      => ['sometimes', 'string', 'max:255'],
-            'owner.username'  => ['sometimes', 'string', 'max:255'],
+            'owner.username'  => ['sometimes', 'string', 'max:255',
+                Rule::unique('employees', 'username')->ignore(Auth::id()),
+            ],
             'owner.email'     => ['sometimes', 'nullable', 'email:rfc,dns', 'max:255',
                 Rule::unique('employees', 'email')->ignore(Auth::id()),
             ],
@@ -67,7 +70,7 @@ class UpdateCustomerRequest extends FormRequest
         $dynamic = [];
 
         foreach ($customers as $i => $row) {
-            $id = data_get($row, 'id'); // ممكن تكون null
+            $id = data_get($row, 'id');
 
             $uniqueEmail = Rule::unique('employees', 'email');
             if ($id) {

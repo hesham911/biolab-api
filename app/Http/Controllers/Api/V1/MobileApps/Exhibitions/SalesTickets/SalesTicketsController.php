@@ -17,7 +17,7 @@ class SalesTicketsController extends Controller
     public function index(Request $request): JsonResponse
     {
         $filters = $request->only([
-            //'status',
+            'status',
             'type',
             'priority',
             'source',
@@ -28,7 +28,7 @@ class SalesTicketsController extends Controller
         ]);
         $q = SalesOrder::query()->with(['items.product','items.productSerial'])
             ->where('exhibition_id', $request->user()?->employable?->id)
-            ->whereIn('status', ['to_exhibition','to_store','on_hold'])->filter($filters);
+            ->filter($filters);
         $orders = $q->latest()->paginate(15);
         return $this->apiResponse('success', __('app.responses.index'), null, SalesOrderResource::collection($orders), 200);
     }
