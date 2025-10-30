@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enum\SignatureRoleEnum;
+use App\Models\TicketReportSignature;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -113,20 +115,18 @@ class LegacyFixReportForms extends Command
             // Create signatures if available
             // Customer signature
             if ($doc->pst_cstm_name || $doc->pst_sign_img) {
-                $existingCustomerSig = DB::table('ticket_report_signatures')
-                    ->where('ticket_visit_id', $visit->id)
-                    ->where('signed_by_role', 'customer')
+                $existingCustomerSig = TicketReportSignature::where('ticket_visit_id', $visit->id)
+                    ->where('signed_by_role', SignatureRoleEnum::CUSTOMER)
                     ->exists();
 
                 if (!$existingCustomerSig) {
                     try {
-                        DB::table('ticket_report_signatures')->insert([
+                        TicketReportSignature::create([
                             'ticket_visit_id' => $visit->id,
-                            'signed_by_role' => 'customer',
+                            'signed_by_role' => SignatureRoleEnum::CUSTOMER,
                             'name' => $doc->pst_cstm_name ?? null,
                             'signed_at' => $doc->pst_cdate ?? now(),
-                            'created_at' => now(),
-                            'updated_at' => now(),
+                            'source' => 'client_app', // Legacy import treated as client app
                         ]);
                     } catch (\Exception $e) {
                         // Ignore duplicate
@@ -135,21 +135,19 @@ class LegacyFixReportForms extends Command
             }
 
             // Engineer signature
-            $existingEngineerSig = DB::table('ticket_report_signatures')
-                ->where('ticket_visit_id', $visit->id)
-                ->where('signed_by_role', 'engineer')
+            $existingEngineerSig = TicketReportSignature::where('ticket_visit_id', $visit->id)
+                ->where('signed_by_role', SignatureRoleEnum::ENGINEER)
                 ->exists();
 
             if (!$existingEngineerSig) {
                 try {
-                    DB::table('ticket_report_signatures')->insert([
-                        'ticket_visit_id' => $visit->id,
-                        'signed_by_role' => 'engineer',
-                        'name' => null,
-                        'signed_at' => $doc->pst_cdate ?? now(),
-                        'created_at' => now(),
-                        'updated_at' => now(),
-                    ]);
+                        TicketReportSignature::create([
+                            'ticket_visit_id' => $visit->id,
+                            'signed_by_role' => SignatureRoleEnum::ENGINEER,
+                            'name' => null,
+                            'signed_at' => $doc->pst_cdate ?? now(),
+                            'source' => 'engineer_app', // Legacy import treated as engineer app
+                        ]);
                 } catch (\Exception $e) {
                     // Ignore duplicate
                 }

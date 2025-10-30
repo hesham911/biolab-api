@@ -228,9 +228,16 @@ class TicketStateService
                 $ticket->completed_at = now();
                 $ticket->save();
             }
-            //finish ticket visit
-            $visit->ended_at = now();
-            $visit->save();
+            
+            // Finish ticket visit - mark as final only if completed
+            $isFinal = $nextStatus === TicketStatusEnum::COMPLETE 
+                && !$report->revisit_required 
+                && !$report->awaiting_spares;
+            
+            $visit->update([
+                'ended_at' => now(),
+                'is_final' => $isFinal,
+            ]);
 
             return $this->transition($ticket, $nextStatus, $actor);
         });

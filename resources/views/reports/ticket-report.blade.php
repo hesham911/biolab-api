@@ -95,6 +95,43 @@
             min-height: 40px;
             margin: 5px 0;
         }
+        .yes-green {
+            color: #00a859;
+            font-weight: bold;
+        }
+        .received-by-row {
+            background: #fff;
+            padding: 10px;
+            margin: 3px 0;
+            border: 1px solid #000;
+        }
+        .received-by-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .received-by-table td {
+            width: 50%;
+            padding: 6px 8px;
+            vertical-align: top;
+        }
+        .received-by-option {
+            display: block;
+            padding: 8px 12px;
+            margin: 4px 0;
+            border-radius: 4px;
+            font-size: 9pt;
+            text-align: center;
+            background: #fff;
+        }
+        .received-by-selected {
+            background: #fff;
+            color: #00a859;
+            font-weight: bold;
+        }
+        .received-by-unselected {
+            background: #fff;
+            color: #000;
+        }
         .sig-line {
             border-bottom: 1px solid #000;
             height: 50px;
@@ -151,13 +188,25 @@
         </tr>
         <tr>
             <td style="text-align:center;">
-                <div style="margin:5px 0;"><span class="checkbox {{ (!$reportForm || !$reportForm->job_completed) ? 'checkbox-checked' : '' }}"></span> لا</div>
-                <div style="margin:5px 0;"><span class="checkbox {{ ($reportForm && $reportForm->job_completed) ? 'checkbox-checked' : '' }}"></span> نعم</div>
+                <div style="margin:5px 0;">
+                    <span class="checkbox {{ (!$reportForm || !$reportForm->job_completed) ? 'checkbox-checked' : '' }}"></span> 
+                    <span class="{{ (!$reportForm || !$reportForm->job_completed) ? 'yes-green' : '' }}">لا</span>
+                </div>
+                <div style="margin:5px 0;">
+                    <span class="checkbox {{ ($reportForm && $reportForm->job_completed) ? 'checkbox-checked' : '' }}"></span> 
+                    <span class="{{ ($reportForm && $reportForm->job_completed) ? 'yes-green' : '' }}">نعم</span>
+                </div>
             </td>
             <td style="text-align:center;">
                 <div style="margin:5px 0;"><span class="checkbox"></span> تحت الاختبار</div>
-                <div style="margin:5px 0;"><span class="checkbox {{ ($reportForm && $reportForm->instrument_working === false) ? 'checkbox-checked' : '' }}"></span> لا يعمل</div>
-                <div style="margin:5px 0;"><span class="checkbox {{ ($reportForm && $reportForm->instrument_working === true) ? 'checkbox-checked' : '' }}"></span> يعمل</div>
+                <div style="margin:5px 0;">
+                    <span class="checkbox {{ ($reportForm && $reportForm->instrument_working === false) ? 'checkbox-checked' : '' }}"></span> 
+                    <span class="{{ ($reportForm && $reportForm->instrument_working === false) ? 'yes-green' : '' }}">لا يعمل</span>
+                </div>
+                <div style="margin:5px 0;">
+                    <span class="checkbox {{ ($reportForm && $reportForm->instrument_working === true) ? 'checkbox-checked' : '' }}"></span> 
+                    <span class="{{ ($reportForm && $reportForm->instrument_working === true) ? 'yes-green' : '' }}">يعمل</span>
+                </div>
             </td>
             <td style="text-align:center;">
                 @if($visit->started_at && $visit->ended_at)
@@ -200,7 +249,38 @@
         </tr>
     </table>
 
-    <div class="blue">إجراءات المعالجة</div>
+    <div class="blue">إجراءات المعالجة<br>Received By Options</div>
+    <div class="received-by-row">
+        @if(isset($allReceivedByOptions) && count($allReceivedByOptions) > 0)
+            <table class="received-by-table">
+                @php
+                    $selectedIds = isset($selectedOptionIds) && is_array($selectedOptionIds) ? array_map('intval', $selectedOptionIds) : [];
+                    $options = $allReceivedByOptions->chunk(2);
+                @endphp
+                @foreach($options as $row)
+                    <tr>
+                        @foreach($row as $option)
+                            @php
+                                $isSelected = in_array((int)$option->id, $selectedIds, true);
+                            @endphp
+                            <td>
+                                <span class="received-by-option {{ $isSelected ? 'received-by-selected' : 'received-by-unselected' }}">
+                                    {{ $option->options_ar ?? $option->options_en ?? '' }}
+                                </span>
+                            </td>
+                        @endforeach
+                        @if($row->count() < 2)
+                            <td></td>
+                        @endif
+                    </tr>
+                @endforeach
+            </table>
+        @else
+            <span style="color: #666;">لا توجد خيارات متاحة</span>
+        @endif
+    </div>
+
+    <div class="blue">Action<br>إجراءات المعالجة</div>
     <div class="text-box">{{ $reportForm?->action ?? '' }}</div>
 
     <div class="blue">ملاحظة<br>Note</div>

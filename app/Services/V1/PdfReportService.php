@@ -2,6 +2,7 @@
 
 namespace App\Services\V1;
 
+use App\Models\ReceivedByOption;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use misterspelik\LaravelPdf\Facades\Pdf;
@@ -43,6 +44,16 @@ class PdfReportService
             }
         }
         
+        // Get all ReceivedByOption for the report
+        $allReceivedByOptions = ReceivedByOption::query()
+            ->where('is_active', true)
+            ->orderBy('options_en')
+            ->orderBy('options_ar')
+            ->get(['id', 'options_en', 'options_ar']);
+
+        // Get selected option IDs from report form
+        $selectedOptionIds = $visit->reportForm?->received_by ?? [];
+
         $data = [
             'ticket' => $ticket->load([
                 'customer.employee',
@@ -57,6 +68,8 @@ class PdfReportService
                 'signatures'
             ]),
             'reportForm' => $visit->reportForm,
+            'allReceivedByOptions' => $allReceivedByOptions,
+            'selectedOptionIds' => $selectedOptionIds,
             'signatures' => [
                 'engineer' => $visit->getEngineerSignature(),
                 'customer' => $visit->getInstrumentUserSignature(),

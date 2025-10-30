@@ -85,7 +85,11 @@ class TicketVisit extends Model implements HasMedia
 
     public function getInstrumentUserSignature(): ?TicketReportSignature
     {
-        return $this->signatures()->where('signed_by_role', SignatureRoleEnum::CUSTOMER)->first();
+        // Get customer signature (only one signature exists per role due to business logic)
+        // Can be from client_app (customer signed) or engineer_app (engineer signed on behalf of customer)
+        return $this->signatures()
+            ->where('signed_by_role', SignatureRoleEnum::CUSTOMER)
+            ->first();
     }
 
     public function hasAllSignatures(): bool

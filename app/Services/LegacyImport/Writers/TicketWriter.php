@@ -2,7 +2,9 @@
 
 namespace App\Services\LegacyImport\Writers;
 
+use App\Enum\SignatureRoleEnum;
 use App\Models\Ticket;
+use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use App\Models\TicketTimeline;
 use App\Models\TicketClientRequestDetails;
@@ -99,11 +101,41 @@ class TicketWriter
         }
 
         try {
-            DB::table('ticket_report_signatures')->insert(array_merge($payload, [
+            // Convert string role to enum if needed
+            $role = $payload['signed_by_role'] ?? null;
+            if (is_string($role)) {
+                $role = match($role) {
+                    'customer' => SignatureRoleEnum::CUSTOMER,
+                    'engineer' => SignatureRoleEnum::ENGINEER,
+                    default => throw new \InvalidArgumentException("Invalid signed_by_role: {$role}"),
+                };
+            }
+
+            // Check if signature already exists
+            $existing = TicketReportSignature::where('ticket_visit_id', $visitId)
+                ->where('signed_by_role', $role)
+                ->exists();
+
+            if ($existing) {
+                return; // Skip if already exists
+            }
+
+            // Determine source based on role for legacy imports
+            $source = $payload['source'] ?? match($role) {
+                SignatureRoleEnum::CUSTOMER => 'client_app',
+                SignatureRoleEnum::ENGINEER => 'engineer_app',
+            };
+
+            // Use Model to ensure proper enum casting
+            TicketReportSignature::create([
                 'ticket_visit_id' => $visitId,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]));
+                'signed_by_role' => $role,
+                'name' => $payload['name'] ?? null,
+                'signed_at' => $payload['signed_at'] ?? now(),
+                'source' => $source,
+                'rating' => $payload['rating'] ?? null,
+                'rating_note' => $payload['rating_note'] ?? null,
+            ]);
         } catch (\Exception $e) {
             // Ignore duplicate signature errors
         }

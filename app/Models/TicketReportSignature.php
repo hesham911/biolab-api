@@ -18,6 +18,9 @@ class TicketReportSignature extends Model implements HasMedia
         'signed_by_role',
         'name',
         'signed_at',
+        'source',
+        'rating',
+        'rating_note',
     ];
 
     protected $casts = [
