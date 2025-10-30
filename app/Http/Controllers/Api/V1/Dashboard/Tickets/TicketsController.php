@@ -47,8 +47,9 @@ class TicketsController extends Controller
                 'productSerial.product',
                 'assignedEngineer.employee',
                 'assignedBranch',
-                'clientRequestDetails'
-            ])->filter($filters)->paginate($filters['per_page'] ?? 15);
+                'clientRequestDetails',
+                //'media'
+            ])->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
         } else {
             $branchIds = $user->branches()->pluck('branch_id');
             $tickets = Ticket::with([
@@ -56,8 +57,9 @@ class TicketsController extends Controller
                 'productSerial.product',
                 'assignedEngineer.employee.',
                 'assignedBranch',
-                'clientRequestDetails'
-            ])->whereIn('assigned_branch_id', $branchIds)->filter($filters)->paginate($filters['per_page'] ?? 15);
+                'clientRequestDetails',
+                //'media'
+            ])->whereIn('assigned_branch_id', $branchIds)->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
         return $this->apiResponse(
             'success Data return',
@@ -84,7 +86,8 @@ class TicketsController extends Controller
             'visits.signatures',
             'transfers.fromBranch',
             'transfers.toBranch',
-            'transfers.transferredBy'
+            'transfers.transferredBy',
+            'media'
         ]);
 
         return $this->apiResponse(

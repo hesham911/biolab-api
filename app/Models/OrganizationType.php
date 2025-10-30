@@ -15,6 +15,9 @@ class OrganizationType extends Model
            'is_active' => 'boolean'
        ];
 
+    protected $appends=[
+        'name'
+    ];
    public function organizations(): HasMany
    {
       return $this->hasMany(Organization::class,'organization_id');
@@ -24,5 +27,14 @@ class OrganizationType extends Model
 
     public function scopeForRole($q, string $role){
         return $q->where('role_scope', $role);
+    }
+
+    public function getNameAttribute($value)
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->attributes['name_ar'] ?? $value ?? $this->attributes['name_en'] ?? '';
+        }
+        return $this->attributes['name_en'] ?? $value ?? $this->attributes['name_ar'] ?? '';
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\MobileApps\Customers\Organizations\OrganizationsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\CustomerTicketReportsController;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\TicketsController;
@@ -23,7 +24,12 @@ Route::prefix('v1/customers')->group(function () {
             Route::post('/{ticket}/conversations', [TicketConversationsController::class, 'store']);
             Route::post('/{ticket}/conversations/{conversation}/messages', [TicketConversationsController::class, 'addMessage']);
         });
-
+        Route::prefix('organizations')->controller(OrganizationsController::class)->group(function () {
+            Route::get('/','show');
+            Route::get('/types','getOrganizationTypes');
+            Route::post('/update','update');
+            //Route::post('users/update/{branchId?}','updateUsersBranch');
+        });
         Route::prefix('products')->controller(TicketsController::class)->group(function (){
             Route::get('/','getProducts');
             Route::get('/product/{product}','getSerials');

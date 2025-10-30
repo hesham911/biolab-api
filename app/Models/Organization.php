@@ -16,7 +16,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 class Organization extends Model implements HasMedia
 {
     use  HasActiveFlag,InteractsWithMedia;
-    protected $fillable=['name_en','name_ar','type_id','role','is_active','legacy_cstm_id'];
+    protected $fillable=['name_en','name_ar','type_id','role','is_active','legacy_cstm_id','website'];
 
     protected $casts=[
         'is_active' => 'boolean'

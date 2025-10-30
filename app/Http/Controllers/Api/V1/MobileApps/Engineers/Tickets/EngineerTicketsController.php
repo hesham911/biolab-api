@@ -104,7 +104,7 @@ class EngineerTicketsController extends Controller
         $sortBy = $filters['sort_by'] ?? 'created_at';
         $sortOrder = $filters['sort_order'] ?? 'desc';
 
-        if ($sortBy === 'equipment') {
+        if ($sortBy == 'equipment') {
             $query->join('product_serials', 'tickets.product_serial_id', '=', 'product_serials.id')
                 ->join('products', 'product_serials.product_id', '=', 'products.id')
                 ->orderBy('products.name_en', $sortOrder)
