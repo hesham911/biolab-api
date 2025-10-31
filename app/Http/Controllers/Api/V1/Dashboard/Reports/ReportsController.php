@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Reports;
 
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\TicketAction;
 use App\Services\V1\MetricsService;
 use App\Services\V1\PdfReportService;
 use App\Trait\ApiResponse;
@@ -165,7 +166,7 @@ class ReportsController extends Controller
         $filters = $request->only(['date_from', 'date_to', 'branch_id']);
 
         $analysis = [
-            'reject_reasons' => \App\Models\TicketAction::where('type', 'reject')
+            'reject_reasons' => TicketAction::where('type', 'reject')
                 ->when($filters['date_from'], function ($query, $date) {
                     return $query->whereDate('created_at', '>=', $date);
                 })->when($filters['date_to'], function ($query, $date) {
@@ -180,7 +181,7 @@ class ReportsController extends Controller
                 ->orderByDesc('count')
                 ->get(),
 
-            'transfer_reasons' => \App\Models\TicketAction::where('type', 'transfer')
+            'transfer_reasons' => TicketAction::where('type', 'transfer')
                 ->when($filters['date_from'], function ($query, $date) {
                     return $query->whereDate('created_at', '>=', $date);
                 })->when($filters['date_to'], function ($query, $date) {
@@ -195,7 +196,7 @@ class ReportsController extends Controller
                 ->orderByDesc('count')
                 ->get(),
 
-            'engineers_with_most_rejects' => \App\Models\TicketAction::where('type', 'reject')
+            'engineers_with_most_rejects' => TicketAction::where('type', 'reject')
                 ->when($filters['date_from'], function ($query, $date) {
                     return $query->whereDate('created_at', '>=', $date);
                 })->when($filters['date_to'], function ($query, $date) {
@@ -209,12 +210,12 @@ class ReportsController extends Controller
                 ->groupBy('created_by')
                 ->orderByDesc('count')
                 ->limit(10)
-                ->with('creator.employee')
+                ->with('creator')
                 ->get()
                 ->map(function ($item) {
                     return [
                         'engineer_id' => $item->created_by,
-                        'name' => $item->creator?->employee?->name ?? 'Unknown',
+                        'name' => $item->creator?->name ?? 'Unknown',
                         'count' => $item->count,
                     ];
                 }),
