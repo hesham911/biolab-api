@@ -71,13 +71,6 @@ class TicketStateService
                 );
             }
 
-            // Check incomplete guard
-            if ($newStatus === TicketStatusEnum::INCOMPLETE && $ticket->hasAnotherIncompleteForSerial()) {
-                throw new \InvalidArgumentException(
-                    'Another incomplete ticket already exists for this equipment'
-                );
-            }
-
             // Update ticket status
             $ticket->status = $newStatus;
             
@@ -223,13 +216,6 @@ class TicketStateService
             $nextStatus = $report->job_completed
                 ? TicketStatusEnum::COMPLETE
                 : TicketStatusEnum::INCOMPLETE;
-
-            // For incomplete, check guard
-            if ($nextStatus === TicketStatusEnum::INCOMPLETE && $ticket->hasAnotherIncompleteForSerial()) {
-                throw new \InvalidArgumentException(
-                    'Another incomplete ticket already exists for this equipment'
-                );
-            }
 
             // Set completed timestamp if applicable
             if ($nextStatus === TicketStatusEnum::COMPLETE) {
