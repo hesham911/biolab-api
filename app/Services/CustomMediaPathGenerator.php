@@ -14,6 +14,15 @@ class CustomMediaPathGenerator implements PathGenerator
             return 'reports/';
         }
 
+        // For attachments (PDFs from legacy), store in 'reports' folder too
+        if ($media->collection_name === 'attachments') {
+            // Check if it's a PDF file
+            $mimeType = $media->mime_type ?? '';
+            if (str_contains($mimeType, 'pdf') || pathinfo($media->file_name, PATHINFO_EXTENSION) === 'pdf') {
+                return 'reports/';
+            }
+        }
+
         // For other media (signatures, etc), use default structure
         return $media->id . '/';
     }

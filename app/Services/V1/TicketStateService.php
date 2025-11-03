@@ -4,6 +4,8 @@ namespace App\Services\V1;
 
 use App\Enum\TicketStatusEnum;
 use App\Events\TicketStatusChanged;
+use App\Models\Employee;
+use App\Models\Engineer;
 use App\Models\Ticket;
 use App\Models\TicketAction;
 use App\Models\TicketReportForm;
@@ -124,12 +126,15 @@ class TicketStateService
         }
 
         return DB::transaction(function () use ($ticket, $engineerId, $reason, $actor) {
+            // Get user_id from actor or engineer_id
+            $userId = $this->getUserIdFromActor($actor, $engineerId);
+
             // Create reject action record
             TicketAction::create([
                 'ticket_id' => $ticket->id,
                 'type' => 'reject',
                 'reason' => $reason,
-                'created_by' => $actor?->id ?? $engineerId,
+                'created_by' => $userId,
                 'engineer_id' => $engineerId,
                 'created_at' => now()
             ]);
@@ -162,12 +167,15 @@ class TicketStateService
                 ]);
             }
 
+            // Get user_id from actor or engineer_id
+            $userId = $this->getUserIdFromActor($actor, $engineerId);
+
             // Create transfer action record
             TicketAction::create([
                 'ticket_id' => $ticket->id,
                 'type' => 'transfer',
                 'reason' => $reason,
-                'created_by' => $actor?->id ?? $engineerId,
+                'created_by' => $userId,
                 'engineer_id' => $engineerId,
                 'created_at' => now()
             ]);
@@ -295,6 +303,69 @@ class TicketStateService
             'notes' => $notes,
             'created_at' => now(),
         ]);
+    }
+
+    /**
+     * Get user_id from actor or engineer_id
+     * 
+     * Since ticket_actions.created_by references users.id (not engineers.id or employees.id),
+     * we need to get the user_id from the actor or engineer's employee record.
+     * 
+     * @param mixed $actor The actor (User or Employee instance, or null)
+     * @param int $engineerId The engineer ID as fallback
+     * @return int The user ID to use for created_by
+     */
+    private function getUserIdFromActor($actor, int $engineerId): int
+    {
+        // If actor is provided
+        if ($actor) {
+            // If actor is a User, use its ID directly
+            if ($actor instanceof User) {
+                return $actor->id;
+            }
+            
+            // If actor is an Employee, check if employee.id exists in users table
+            if ($actor instanceof Employee) {
+                $user = User::find($actor->id);
+                if ($user) {
+                    return $user->id;
+                }
+            }
+        }
+
+        // Fallback: get user_id from engineer_id
+        return $this->getUserIdFromEngineerId($engineerId);
+    }
+
+    /**
+     * Get user_id from engineer_id
+     * 
+     * Since ticket_actions.created_by references users.id (not engineers.id),
+     * we need to get the user_id from the engineer's employee record.
+     * If employee.id exists in users table, use it; otherwise fallback to first user.
+     */
+    private function getUserIdFromEngineerId(int $engineerId): int
+    {
+        $engineer = Engineer::with('employee')->find($engineerId);
+        
+        if ($engineer && $engineer->employee) {
+            $employeeId = $engineer->employee->id;
+            
+            // Check if employee.id exists in users table
+            $user = User::find($employeeId);
+            if ($user) {
+                return $user->id;
+            }
+        }
+
+        // Fallback to first available user
+        $firstUser = User::orderBy('id')->first();
+        if ($firstUser) {
+            return $firstUser->id;
+        }
+
+        // Last resort: return 1 (should exist as admin)
+        return 1;
     }
 }
 

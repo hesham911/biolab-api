@@ -22,6 +22,22 @@ class TicketWriter
             return null;
         }
 
+        // Check if ticket already exists for this legacy post
+        $existingMap = DB::table('import_state')
+            ->where('section', 'ticket_map')
+            ->value('id_map');
+        
+        if ($existingMap) {
+            $map = json_decode($existingMap, true);
+            if (isset($map[$legacyPostId])) {
+                $existingTicketId = $map[$legacyPostId];
+                $existingTicket = Ticket::find($existingTicketId);
+                if ($existingTicket) {
+                    return $existingTicket;
+                }
+            }
+        }
+
         $ticket = Ticket::create($payload);
 
         // Track legacy post ID
@@ -206,20 +222,26 @@ class TicketWriter
         }
 
         try {
-            // Copy to reports directory FIRST
-            $reportsDestination = $this->exportToReports($fullPath, $filePath);
+            // Check if file already attached to this ticket (by filename)
+            $filename = basename($filePath);
+            $existingMedia = $ticket->getMedia($collection)
+                ->where('file_name', $filename)
+                ->first();
             
-            // If file was copied to reports, use that path for Media Library
-            // Otherwise use original path
-            $mediaSourcePath = $reportsDestination ?? $fullPath;
-            
-            // Attach via Media Library from reports folder
-            // This ensures file is in reports AND accessible via Media Library
-            if (file_exists($mediaSourcePath)) {
-                $ticket->addMedia($mediaSourcePath)
-                    ->preservingOriginal()
-                    ->toMediaCollection($collection);
+            if ($existingMedia) {
+                return; // File already attached, skip
             }
+
+            // Attach via Media Library directly from source
+            // CustomMediaPathGenerator will store PDFs in 'reports/' folder automatically
+            // Use preservingOriginal() to keep the source file and let Media Library copy it
+            $filename = basename($filePath);
+            
+            $ticket->addMedia($fullPath)
+                ->usingName($filename)
+                ->usingFileName($filename)
+                ->preservingOriginal() // Keep original file in legacy location
+                ->toMediaCollection($collection);
         } catch (\Exception $e) {
             // Log error but continue
         }
@@ -248,23 +270,10 @@ class TicketWriter
 
     protected function exportToReports(string $sourcePath, string $originalFilename): ?string
     {
-        $reportsPath = config('legacy_import.reports_output_path');
-        
-        // Create directory if not exists
-        if (!is_dir($reportsPath)) {
-            mkdir($reportsPath, 0755, true);
-        }
-
-        // Copy file to reports directory
-        $destination = $reportsPath . '/' . $originalFilename;
-        
-        // Only copy if not already exists
-        if (!file_exists($destination)) {
-            copy($sourcePath, $destination);
-        }
-        
-        // Return destination path if file exists in reports
-        return file_exists($destination) ? $destination : null;
+        // This method is no longer used for Media Library files
+        // Media Library handles file storage via CustomMediaPathGenerator
+        // Keeping this method for backward compatibility only
+        return null;
     }
 }
 

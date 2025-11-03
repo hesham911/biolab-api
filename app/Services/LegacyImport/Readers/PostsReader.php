@@ -61,5 +61,15 @@ class PostsReader
             ->map(fn($r) => (array)$r)
             ->toArray();
     }
+
+    public function getAchievementReport(int $postId): ?array
+    {
+        $report = DB::connection('mysql_legacy')
+            ->table('achievement_report')
+            ->where('pst_id', $postId)
+            ->first();
+        
+        return $report ? (array) $report : null;
+    }
 }
 

@@ -2,6 +2,8 @@
 
 namespace App\Services\LegacyImport\Transformers;
 
+use App\Enum\TicketStatusEnum;
+
 class TicketTransformer
 {
     protected array $statusMap;
@@ -168,8 +170,13 @@ class TicketTransformer
         return $timeline;
     }
 
-    public function buildVisitsFromTransfers(array $transfers, array $engineerMap): array
-    {
+    public function buildVisitsFromTransfers(
+        array $transfers,
+        array $engineerMap,
+        ?array $achievementReport = null,
+        array $documents = [],
+        ?string $completionTimestamp = null
+    ): array {
         $visits = [];
         $visitNo = 1;
 
@@ -192,12 +199,80 @@ class TicketTransformer
             ];
         }
 
-        // Mark the last visit as final if exists
+        // Mark the last visit as final if exists and has report
+        // Report forms should be created if achievement_report exists (signatures may be added later)
         if (!empty($visits)) {
-            $visits[count($visits) - 1]['is_final'] = true;
+            $hasReport = $achievementReport !== null;
+            
+            if ($hasReport) {
+                // Close the last visit if it has report (signatures are optional in legacy system)
+                // Use completion timestamp if available, otherwise use started_at
+                $lastVisit = &$visits[count($visits) - 1];
+                $lastVisit['ended_at'] = $completionTimestamp ?? $lastVisit['started_at'];
+                $lastVisit['is_final'] = true;
+            }
         }
 
         return $visits;
+    }
+
+    /**
+     * Determine correct ticket status based on actual ticket data from database
+     */
+    public function determineCorrectStatusFromActualData($ticket): string
+    {
+        // 1. بدون مهندس → requested
+        if (!$ticket->assigned_engineer_id) {
+            return TicketStatusEnum::REQUESTED->value;
+        }
+
+        // 2. مع مهندس - نفحص الزيارات
+        $visits = $ticket->visits;
+        
+        if ($visits->isEmpty()) {
+            // مرتبط بمهندس لكن بدون زيارة → assign
+            return TicketStatusEnum::ASSIGN->value;
+        }
+
+        // 3. فحص حالة الزيارات
+        $hasOpenVisit = $visits->contains(fn($v) => $v->ended_at === null);
+        $allVisitsEnded = $visits->every(fn($v) => $v->ended_at !== null);
+
+        // 4. إذا فيه زيارة مفتوحة → accept (المهندس قبل وبدأ الزيارة)
+        if ($hasOpenVisit) {
+            return TicketStatusEnum::ACCEPT->value;
+        }
+
+        // 5. كل الزيارات منتهية - نفحص التقارير
+        if ($allVisitsEnded) {
+            $lastVisit = $visits->sortByDesc('visit_no')->first();
+            $report = $lastVisit?->reportForm;
+
+            // 5a. بدون report → assign (يحتاج قبول وإضافة report)
+            if (!$report) {
+                return TicketStatusEnum::ASSIGN->value;
+            }
+
+            // 5b. مع report - نفحص job_completed و signatures
+            $hasSignatures = $lastVisit->signatures->isNotEmpty();
+            
+            // 5b-i. بدون توقيعات → need_signature
+            if (!$hasSignatures) {
+                return TicketStatusEnum::NEED_SIGNATURE->value;
+            }
+
+            // 5b-ii. مع توقيعات - نفحص job_completed
+            if ($report->job_completed) {
+                // مكتمل → complete
+                return TicketStatusEnum::COMPLETE->value;
+            } else {
+                // غير مكتمل → incomplete
+                return TicketStatusEnum::INCOMPLETE->value;
+            }
+        }
+
+        // 6. Default: assign (مرتبط بمهندس لكن بدون زيارة مكتملة)
+        return TicketStatusEnum::ASSIGN->value;
     }
 }
 

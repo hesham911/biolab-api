@@ -220,6 +220,17 @@ class LegacyMigratePart2 extends Command
             $legacyCustomerId = $customerInfo['legacy_customer_id'] ?? null;
             $organizationId = $customerInfo['organization_id'] ?? null;
             
+            // If no serials found and equipment has a customer, generate a serial
+            if (empty($serials) && $legacyCustomerId) {
+                // Generate serial: EQP_{eqp_id}_{customer_id} for uniqueness
+                $generatedSerial = 'EQP_' . $eqpId . '_' . $legacyCustomerId;
+                $serials[] = $generatedSerial;
+            } elseif (empty($serials)) {
+                // If no customer either, generate a simple serial: EQP_{eqp_id}
+                $generatedSerial = 'EQP_' . $eqpId;
+                $serials[] = $generatedSerial;
+            }
+            
             foreach ($serials as $serial) {
                 if (empty($serial)) {
                     continue;

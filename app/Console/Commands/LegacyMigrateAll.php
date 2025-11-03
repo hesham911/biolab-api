@@ -213,14 +213,28 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 6: Fix tickets (if not dry run)
+        // Phase 6: Verify and fix ticket statuses (if not dry run)
         if (!in_array('tickets', $skip) && !$dry) {
-            $this->runPhase('Fix Tickets', function() {
-                Artisan::call('legacy:fix:tickets');
-                Artisan::call('legacy:fix:report-forms');
+            $this->runPhase('Verify & Fix Ticket Statuses', function() {
+                // Analyze ticket statuses
+                $analysis = $this->analyzeTicketStatuses();
+                
+                // Fix statuses if needed
+                if ($analysis['needs_fix']) {
+                    Artisan::call('legacy:fix:ticket-status', ['--batch-size' => 100]);
+                    $output = Artisan::output();
+                    
+                    preg_match('/Fixed (\d+) tickets/', $output, $fixed);
+                    
+                    return [
+                        'analysis' => $analysis,
+                        'fixed_count' => (int)($fixed[1] ?? 0),
+                    ];
+                }
                 
                 return [
-                    'fixes_applied' => true,
+                    'analysis' => $analysis,
+                    'fixed_count' => 0,
                 ];
             });
         }
@@ -619,6 +633,7 @@ class LegacyMigrateAll extends Command
             'organizations',
             'organization_types',
             'received_by_options',
+            'media', // Media files - truncate after related tables
         ];
 
         foreach ($tables as $table) {
@@ -633,5 +648,168 @@ class LegacyMigrateAll extends Command
 
         // Re-enable foreign key checks
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+
+        // Clean reports directory to prevent duplicate files
+        $this->cleanReportsDirectory();
+    }
+
+    protected function cleanReportsDirectory(): void
+    {
+        $reportsPath = config('legacy_import.reports_output_path');
+        
+        if (!is_dir($reportsPath)) {
+            return;
+        }
+
+        $this->info('  Cleaning reports directory...');
+        
+        $files = glob($reportsPath . '/*');
+        $deleted = 0;
+        
+        foreach ($files as $file) {
+            if (is_file($file)) {
+                try {
+                    unlink($file);
+                    $deleted++;
+                } catch (\Exception $e) {
+                    // Continue if deletion fails
+                }
+            }
+        }
+        
+        if ($deleted > 0) {
+            $this->info("    ✓ Deleted {$deleted} files from reports directory");
+        } else {
+            $this->info("    ✓ Reports directory is already clean");
+        }
+    }
+
+    protected function analyzeTicketStatuses(): array
+    {
+        $this->info('  Analyzing ticket statuses...');
+
+        $totalTickets = DB::table('tickets')->count();
+        $statusBreakdown = DB::table('tickets')
+            ->select('status', DB::raw('count(*) as count'))
+            ->groupBy('status')
+            ->pluck('count', 'status')
+            ->toArray();
+
+        // Check for issues
+        $issues = [];
+
+        // 1. Tickets without engineer but not requested
+        $issue1 = DB::table('tickets')
+            ->whereNull('assigned_engineer_id')
+            ->where('status', '!=', 'requested')
+            ->count();
+        if ($issue1 > 0) {
+            $issues[] = "Tickets without engineer but not requested: {$issue1}";
+        }
+
+        // 2. Tickets with engineer but status requested
+        $issue2 = DB::table('tickets')
+            ->whereNotNull('assigned_engineer_id')
+            ->where('status', 'requested')
+            ->count();
+        if ($issue2 > 0) {
+            $issues[] = "Tickets with engineer but status requested: {$issue2}";
+        }
+
+        // 3. Tickets with accept status should have open visits
+        $acceptTickets = DB::table('tickets')
+            ->where('status', 'accept')
+            ->pluck('id')
+            ->toArray();
+        
+        $acceptWithoutOpenVisit = 0;
+        foreach ($acceptTickets as $ticketId) {
+            $hasOpenVisit = DB::table('ticket_visits')
+                ->where('ticket_id', $ticketId)
+                ->whereNull('ended_at')
+                ->exists();
+            if (!$hasOpenVisit) {
+                $acceptWithoutOpenVisit++;
+            }
+        }
+        if ($acceptWithoutOpenVisit > 0) {
+            $issues[] = "Tickets with accept status but no open visit: {$acceptWithoutOpenVisit}";
+        }
+
+        // 4. Tickets with incomplete status should have job_completed = false
+        $incompleteTickets = DB::table('tickets')
+            ->where('status', 'incomplete')
+            ->pluck('id')
+            ->toArray();
+        
+        $incompleteWithCompleted = 0;
+        foreach ($incompleteTickets as $ticketId) {
+            $visit = DB::table('ticket_visits')
+                ->where('ticket_id', $ticketId)
+                ->orderBy('visit_no', 'desc')
+                ->first();
+            
+            if ($visit) {
+                $report = DB::table('ticket_report_forms')
+                    ->where('ticket_visit_id', $visit->id)
+                    ->first();
+                
+                if ($report && $report->job_completed) {
+                    $incompleteWithCompleted++;
+                }
+            }
+        }
+        if ($incompleteWithCompleted > 0) {
+            $issues[] = "Tickets with incomplete status but job_completed=true: {$incompleteWithCompleted}";
+        }
+
+        // 5. Tickets with complete status should have job_completed = true
+        $completeTickets = DB::table('tickets')
+            ->where('status', 'complete')
+            ->pluck('id')
+            ->toArray();
+        
+        $completeWithIncomplete = 0;
+        foreach ($completeTickets as $ticketId) {
+            $visit = DB::table('ticket_visits')
+                ->where('ticket_id', $ticketId)
+                ->orderBy('visit_no', 'desc')
+                ->first();
+            
+            if ($visit) {
+                $report = DB::table('ticket_report_forms')
+                    ->where('ticket_visit_id', $visit->id)
+                    ->first();
+                
+                if ($report && !$report->job_completed) {
+                    $completeWithIncomplete++;
+                }
+            }
+        }
+        if ($completeWithIncomplete > 0) {
+            $issues[] = "Tickets with complete status but job_completed=false: {$completeWithIncomplete}";
+        }
+
+        $this->info("    Total tickets: {$totalTickets}");
+        $this->info("    Status breakdown:");
+        foreach ($statusBreakdown as $status => $count) {
+            $this->info("      - {$status}: {$count}");
+        }
+
+        if (!empty($issues)) {
+            $this->warn("    Found " . count($issues) . " issues:");
+            foreach ($issues as $issue) {
+                $this->warn("      ⚠️  {$issue}");
+            }
+        } else {
+            $this->info("    ✅ No issues found!");
+        }
+
+        return [
+            'total_tickets' => $totalTickets,
+            'status_breakdown' => $statusBreakdown,
+            'issues' => $issues,
+            'needs_fix' => !empty($issues),
+        ];
     }
 }

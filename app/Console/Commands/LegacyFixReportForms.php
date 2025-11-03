@@ -96,10 +96,20 @@ class LegacyFixReportForms extends Command
                 continue;
             }
 
+            // Get achievement_report to determine job_completed from ach_done
+            $achievementReport = DB::connection('mysql_legacy')
+                ->table('achievement_report')
+                ->where('pst_id', $postId)
+                ->first();
+            
+            $jobCompleted = $achievementReport && isset($achievementReport->ach_done) 
+                ? ($achievementReport->ach_done == 1) 
+                : false;
+
             // Create report form
             DB::table('ticket_report_forms')->insert([
                 'ticket_visit_id' => $visit->id,
-                'job_completed' => ($post->pst_repair ?? 0) == 1,
+                'job_completed' => $jobCompleted,
                 'instrument_working' => null,
                 'mat_no' => null,
                 'description' => $post->pst_content ?? null,

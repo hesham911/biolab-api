@@ -150,16 +150,53 @@ class LegacyMigrateTickets extends Command
                     ->first();
 
                 $productSerialId = null;
-                if ($equipment && $equipment->eqp_serial) {
-                    // Try to find by legacy customer + serial first
-                    $serialKey = $legacyCustomerId . '_' . $equipment->eqp_serial;
-                    $productSerialId = $maps['serial_map'][$serialKey] ?? null;
+                if ($equipment) {
+                    // Check if equipment has a serial number
+                    $equipmentSerial = trim($equipment->eqp_serial ?? '');
                     
-                    // If not found, try to find by serial number alone
+                    if ($equipmentSerial) {
+                        // Try to find by legacy customer + serial first
+                        $serialKey = $legacyCustomerId . '_' . $equipmentSerial;
+                        $productSerialId = $maps['serial_map'][$serialKey] ?? null;
+                        
+                        // If not found, try to find by serial number alone
+                        if (!$productSerialId) {
+                            $productSerialId = DB::table('product_serials')
+                                ->where('serial_number', $equipmentSerial)
+                                ->value('id');
+                        }
+                    }
+                    
+                    // If no serial found and equipment has no serial, try generated serials
                     if (!$productSerialId) {
+                        // First, try simple format: EQP_{eqp_id} (works for any customer)
+                        $simpleSerial = 'EQP_' . $legacyEquipmentId;
                         $productSerialId = DB::table('product_serials')
-                            ->where('serial_number', $equipment->eqp_serial)
+                            ->where('serial_number', $simpleSerial)
                             ->value('id');
+                        
+                        // If still not found, try generated serial format: EQP_{eqp_id}_{customer_id}
+                        // But also search for other customers who might have this equipment
+                        if (!$productSerialId) {
+                            $generatedSerial = 'EQP_' . $legacyEquipmentId . '_' . $legacyCustomerId;
+                            $serialKey = $legacyCustomerId . '_' . $generatedSerial;
+                            $productSerialId = $maps['serial_map'][$serialKey] ?? null;
+                            
+                            // If still not found, try by serial number alone
+                            if (!$productSerialId) {
+                                $productSerialId = DB::table('product_serials')
+                                    ->where('serial_number', $generatedSerial)
+                                    ->value('id');
+                            }
+                            
+                            // If still not found, search for any serial with EQP_{eqp_id}_ pattern
+                            // This handles cases where equipment is linked to different customer in cstm_equipment
+                            if (!$productSerialId) {
+                                $productSerialId = DB::table('product_serials')
+                                    ->where('serial_number', 'LIKE', 'EQP_' . $legacyEquipmentId . '_%')
+                                    ->value('id');
+                            }
+                        }
                     }
                 }
 
@@ -212,6 +249,20 @@ class LegacyMigrateTickets extends Command
                     }
                 }
 
+                // Get achievement report and documents for status determination
+                $achievementReport = $reader->getAchievementReport($post['pst_id']);
+                $documents = $reader->getDocuments($post['pst_id']);
+                
+                // Get completion timestamp from statusHistory
+                $completionTimestamp = null;
+                foreach ($statusHistory as $entry) {
+                    $status = (int)($entry['order_status'] ?? 0);
+                    if ($status == 5) { // complete
+                        $completionTimestamp = $entry['date_status'] ?? null;
+                        break;
+                    }
+                }
+
                 // Create ticket
                 $ticket = $writer->createTicket($ticketPayload, $post['pst_id']);
 
@@ -222,39 +273,145 @@ class LegacyMigrateTickets extends Command
                         $writer->createClientRequestDetails($ticket->id, $clientDetails);
                     }
 
-                    // Create visits from trans_user
-                    $visits = $transformer->buildVisitsFromTransfers($transfers, $maps['engineer_map']);
-                    foreach ($visits as $visitPayload) {
+                    // Create visits from trans_user (with achievement report and documents)
+                    $visitPayloads = $transformer->buildVisitsFromTransfers(
+                        $transfers,
+                        $maps['engineer_map'],
+                        $achievementReport,
+                        $documents,
+                        $completionTimestamp
+                    );
+                    
+                    $createdVisits = [];
+                    $totalVisits = count($visitPayloads);
+                    foreach ($visitPayloads as $index => $visitPayload) {
                         $visit = $writer->createVisit($ticket->id, $visitPayload);
                         
-                        // Create report form for completed visits
-                        if ($visit && ($visitPayload['is_final'] ?? false)) {
-                            $writer->createReportForm($visit->id, [
-                                'description' => $post['pst_content'] ?? null,
-                                'note' => $post['pst_note_trans'] ?? null,
-                                'job_completed' => ($post['pst_repair'] ?? 0) == 1,
-                            ]);
+                        if ($visit) {
+                            $createdVisits[] = $visit;
+                            $isLastVisit = ($index === $totalVisits - 1);
                             
-                            // Create signatures if available
-                            $documents = $reader->getDocuments($post['pst_id']);
-                            foreach ($documents as $doc) {
-                                if ($doc['pst_sign_img'] ?? null) {
+                            // Create report form if achievement_report exists (for last visit or if is_final)
+                            $shouldCreateReport = ($achievementReport !== null) && 
+                                (($visitPayload['is_final'] ?? false) || $isLastVisit);
+                            
+                            if ($shouldCreateReport) {
+                                // Get achievement_report to determine job_completed from ach_done
+                                $jobCompleted = isset($achievementReport['ach_done']) 
+                                    ? ($achievementReport['ach_done'] == 1) 
+                                    : false;
+                                
+                                $writer->createReportForm($visit->id, [
+                                    'description' => $post['pst_content'] ?? null,
+                                    'note' => $post['pst_note_trans'] ?? null,
+                                    'job_completed' => $jobCompleted,
+                                ]);
+                            }
+                            
+                            // Create signatures if available (for last visit if documents exist)
+                            if ($isLastVisit && !empty($documents)) {
+                                foreach ($documents as $doc) {
+                                    if ($doc['pst_sign_img'] ?? null) {
+                                        $writer->createSignature($visit->id, [
+                                            'signed_by_role' => 'customer',
+                                            'name' => $doc['pst_cstm_name'] ?? null,
+                                            'signed_at' => $doc['pst_cdate'] ?? now(),
+                                        ]);
+                                    }
+                                }
+                                
+                                // Create engineer signature if achievement_report exists
+                                if ($achievementReport && $visit->engineer_id) {
                                     $writer->createSignature($visit->id, [
-                                        'signed_by_role' => 'customer',
-                                        'name' => $doc['pst_cstm_name'] ?? null,
-                                        'signed_at' => $doc['pst_cdate'] ?? now(),
+                                        'signed_by_role' => 'engineer',
+                                        'name' => null,
+                                        'signed_at' => $visitPayload['ended_at'] ?? now(),
                                     ]);
                                 }
                             }
+                        }
+                    }
+
+                    // Reload ticket with visits to determine correct status
+                    $ticket->refresh();
+                    $ticket->load(['visits', 'visits.reportForm', 'visits.signatures', 'visits.engineer']);
+
+                    // Update assigned_engineer_id and assigned_branch_id from visits if missing
+                    if (!$ticket->assigned_engineer_id && $ticket->visits->isNotEmpty()) {
+                        $firstVisit = $ticket->visits->sortBy('visit_no')->first();
+                        if ($firstVisit && $firstVisit->engineer_id) {
+                            $ticket->assigned_engineer_id = $firstVisit->engineer_id;
                             
-                            // Create engineer signature
-                            if ($visit->engineer_id) {
-                                $writer->createSignature($visit->id, [
-                                    'signed_by_role' => 'engineer',
-                                    'name' => null,
-                                    'signed_at' => $visitPayload['ended_at'] ?? now(),
-                                ]);
+                            // Get engineer's branch
+                            $engineer = DB::table('engineers')->where('id', $firstVisit->engineer_id)->first();
+                            if ($engineer && $engineer->current_branch_id) {
+                                $ticket->assigned_branch_id = $engineer->current_branch_id;
                             }
+                            
+                            $ticket->save();
+                        }
+                    } elseif ($ticket->assigned_engineer_id && !$ticket->assigned_branch_id) {
+                        // If engineer exists but branch is missing, get from engineer
+                        $engineer = DB::table('engineers')->where('id', $ticket->assigned_engineer_id)->first();
+                        if ($engineer && $engineer->current_branch_id) {
+                            $ticket->assigned_branch_id = $engineer->current_branch_id;
+                            $ticket->save();
+                        }
+                    }
+
+                    // Determine correct status based on actual visits from database
+                    $correctStatus = $transformer->determineCorrectStatusFromActualData($ticket);
+
+                    // Update ticket status if different
+                    if ($ticket->status->value !== $correctStatus) {
+                        $shouldUpdateStatus = true;
+                        
+                        // Check incomplete constraint if changing to incomplete
+                        if ($correctStatus === \App\Enum\TicketStatusEnum::INCOMPLETE->value) {
+                            if ($ticket->hasAnotherIncompleteForSerial()) {
+                                // Another incomplete ticket exists for this serial
+                                // Try to convert the existing incomplete to complete if it has job_completed=true
+                                $existingIncomplete = \App\Models\Ticket::with(['visits', 'visits.reportForm'])
+                                    ->where('product_serial_id', $ticket->product_serial_id)
+                                    ->where('status', \App\Enum\TicketStatusEnum::INCOMPLETE)
+                                    ->where('id', '!=', $ticket->id)
+                                    ->first();
+                                
+                                if ($existingIncomplete) {
+                                    $lastVisit = $existingIncomplete->visits->sortByDesc('visit_no')->first();
+                                    if ($lastVisit && $lastVisit->reportForm && $lastVisit->reportForm->job_completed) {
+                                        // Convert existing incomplete to complete
+                                        $existingIncomplete->status = \App\Enum\TicketStatusEnum::COMPLETE;
+                                        $existingIncomplete->save();
+                                        // Continue with incomplete status for current ticket
+                                    } else {
+                                        // Cannot convert existing incomplete - use need_signature as alternative
+                                        $visits = $ticket->visits;
+                                        $allEnded = $visits->every(fn($v) => $v->ended_at !== null);
+                                        if ($allEnded) {
+                                            $lastVisit = $visits->sortByDesc('visit_no')->first();
+                                            $hasReport = $lastVisit && $lastVisit->reportForm !== null;
+                                            $hasSignatures = $lastVisit && $lastVisit->signatures->isNotEmpty();
+                                            
+                                            if ($hasReport && $hasSignatures) {
+                                                // Use need_signature as alternative
+                                                $correctStatus = \App\Enum\TicketStatusEnum::NEED_SIGNATURE->value;
+                                            } else {
+                                                // Cannot convert - skip status update
+                                                $shouldUpdateStatus = false;
+                                            }
+                                        } else {
+                                            // Cannot convert - skip status update
+                                            $shouldUpdateStatus = false;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if ($shouldUpdateStatus) {
+                            $ticket->status = \App\Enum\TicketStatusEnum::from($correctStatus);
+                            $ticket->save();
                         }
                     }
 
@@ -283,8 +440,7 @@ class LegacyMigrateTickets extends Command
                         }
                     }
 
-                    // Attach documents
-                    $documents = $reader->getDocuments($post['pst_id']);
+                    // Attach documents (already loaded above)
                     foreach ($documents as $doc) {
                         $files = explode(',', $doc['pst_doc'] ?? '');
                         foreach ($files as $file) {
