@@ -228,19 +228,6 @@ class Ticket extends Model implements HasMedia
         return $this->status === TicketStatusEnum::INCOMPLETE;
     }
 
-    public function hasAnotherIncompleteForSerial(): bool
-    {
-        if (!$this->product_serial_id) {
-            return false;
-        }
-
-        return static::query()
-            ->where('product_serial_id', $this->product_serial_id)
-            ->where('status', TicketStatusEnum::INCOMPLETE)
-            ->where('id', '!=', $this->id)
-            ->exists();
-    }
-
     public function getCurrentVisit(): ?TicketVisit
     {
         return $this->visits()->where('is_final', false)->latest()->first();

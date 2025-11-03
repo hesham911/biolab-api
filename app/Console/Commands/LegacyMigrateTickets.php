@@ -364,55 +364,8 @@ class LegacyMigrateTickets extends Command
 
                     // Update ticket status if different
                     if ($ticket->status->value !== $correctStatus) {
-                        $shouldUpdateStatus = true;
-                        
-                        // Check incomplete constraint if changing to incomplete
-                        if ($correctStatus === \App\Enum\TicketStatusEnum::INCOMPLETE->value) {
-                            if ($ticket->hasAnotherIncompleteForSerial()) {
-                                // Another incomplete ticket exists for this serial
-                                // Try to convert the existing incomplete to complete if it has job_completed=true
-                                $existingIncomplete = \App\Models\Ticket::with(['visits', 'visits.reportForm'])
-                                    ->where('product_serial_id', $ticket->product_serial_id)
-                                    ->where('status', \App\Enum\TicketStatusEnum::INCOMPLETE)
-                                    ->where('id', '!=', $ticket->id)
-                                    ->first();
-                                
-                                if ($existingIncomplete) {
-                                    $lastVisit = $existingIncomplete->visits->sortByDesc('visit_no')->first();
-                                    if ($lastVisit && $lastVisit->reportForm && $lastVisit->reportForm->job_completed) {
-                                        // Convert existing incomplete to complete
-                                        $existingIncomplete->status = \App\Enum\TicketStatusEnum::COMPLETE;
-                                        $existingIncomplete->save();
-                                        // Continue with incomplete status for current ticket
-                                    } else {
-                                        // Cannot convert existing incomplete - use need_signature as alternative
-                                        $visits = $ticket->visits;
-                                        $allEnded = $visits->every(fn($v) => $v->ended_at !== null);
-                                        if ($allEnded) {
-                                            $lastVisit = $visits->sortByDesc('visit_no')->first();
-                                            $hasReport = $lastVisit && $lastVisit->reportForm !== null;
-                                            $hasSignatures = $lastVisit && $lastVisit->signatures->isNotEmpty();
-                                            
-                                            if ($hasReport && $hasSignatures) {
-                                                // Use need_signature as alternative
-                                                $correctStatus = \App\Enum\TicketStatusEnum::NEED_SIGNATURE->value;
-                                            } else {
-                                                // Cannot convert - skip status update
-                                                $shouldUpdateStatus = false;
-                                            }
-                                        } else {
-                                            // Cannot convert - skip status update
-                                            $shouldUpdateStatus = false;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if ($shouldUpdateStatus) {
-                            $ticket->status = \App\Enum\TicketStatusEnum::from($correctStatus);
-                            $ticket->save();
-                        }
+                        $ticket->status = \App\Enum\TicketStatusEnum::from($correctStatus);
+                        $ticket->save();
                     }
 
                     // Create timeline
