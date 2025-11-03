@@ -106,24 +106,80 @@ class UserWriter
             'employable_id' => $model->id,
         ]);
 
-        // Add branch relationship
+        // Add branch relationship - MUST use company branches only (organization_id = 1)
         if ($legacyUser->usr_branch) {
-            // Add to branchables
-            DB::table('branchables')->insert([
-                'branch_id' => $legacyUser->usr_branch,
-                'branchable_type' => get_class($model),
-                'branchable_id' => $model->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ]);
-
-            // Update current_branch_id for engineers
-            if ($model instanceof Engineer) {
-                $model->update(['current_branch_id' => $legacyUser->usr_branch]);
+            // Get company organization ID
+            $companyOrgId = config('legacy_import.company_org_id', 1);
+            
+            // First: Try to find company branch with same ID as legacy branch
+            // Branches are created with same IDs (br_id = id) in LegacyMigrateBranches
+            $companyBranch = DB::table('branches')
+                ->where('id', $legacyUser->usr_branch)
+                ->where('organization_id', $companyOrgId)
+                ->first();
+            
+            // If not found, try to find by legacy branch info (matching by city)
+            if (!$companyBranch) {
+                // Get legacy branch info
+                $legacyBranch = DB::connection('mysql_legacy')
+                    ->table('branches')
+                    ->where('br_id', $legacyUser->usr_branch)
+                    ->first();
+                
+                if ($legacyBranch) {
+                    // Use VendorBranchResolver to find matching city
+                    $resolver = app(\App\Services\LegacyImport\VendorBranchResolver::class);
+                    $cityInfo = $resolver->resolveBranchCity($legacyBranch->br_id);
+                    
+                    if ($cityInfo) {
+                        // Find company branch in same city
+                        $companyBranch = DB::table('branches')
+                            ->where('organization_id', $companyOrgId)
+                            ->where('city_id', $cityInfo['city_id'])
+                            ->where('is_active', true)
+                            ->first();
+                    }
+                }
+                
+                // Last resort: only if no matching branch found, get first company branch
+                // This should rarely happen if branches were migrated correctly
+                if (!$companyBranch) {
+                    $companyBranch = DB::table('branches')
+                        ->where('organization_id', $companyOrgId)
+                        ->where('is_active', true)
+                        ->orderBy('id')
+                        ->first();
+                }
             }
-            // Update branch_id for other role models
-            elseif (property_exists($model, 'branch_id')) {
-                $model->update(['branch_id' => $legacyUser->usr_branch]);
+            
+            // Only proceed if we found a company branch
+            if ($companyBranch) {
+                // Check if relationship already exists
+                $existingRelation = DB::table('branchables')
+                    ->where('branch_id', $companyBranch->id)
+                    ->where('branchable_type', get_class($model))
+                    ->where('branchable_id', $model->id)
+                    ->exists();
+                
+                if (!$existingRelation) {
+                    // Add to branchables
+                    DB::table('branchables')->insert([
+                        'branch_id' => $companyBranch->id,
+                        'branchable_type' => get_class($model),
+                        'branchable_id' => $model->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                
+                // Update current_branch_id for engineers
+                if ($model instanceof Engineer) {
+                    $model->update(['current_branch_id' => $companyBranch->id]);
+                }
+                // Update branch_id for other role models
+                elseif (property_exists($model, 'branch_id')) {
+                    $model->update(['branch_id' => $companyBranch->id]);
+                }
             }
         }
     }
