@@ -147,6 +147,7 @@ class EngineerTicketsController extends Controller
             'assignedBranch',
             'clientRequestDetails',
             'visits.reportForm',
+            'visits.reportForm.getReceivedByOptions',
             'visits.signatures',
             'transfers.fromBranch',
             'transfers.toBranch',
