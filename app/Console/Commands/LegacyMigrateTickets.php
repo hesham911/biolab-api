@@ -263,27 +263,96 @@ class LegacyMigrateTickets extends Command
                     }
                 }
 
-                // Create ticket
-                $ticket = $writer->createTicket($ticketPayload, $post['pst_id']);
+                // Check if this post is a visit to existing ticket (pst_repair != 0)
+                $pstRepair = (int)($post['pst_repair'] ?? 0);
+                $existingTicket = null;
+                $shouldCreateNewTicket = true;
+
+                if ($pstRepair > 0) {
+                    // This post is a visit to existing ticket
+                    // Find the ticket translated from pst_repair
+                    $existingTicket = $writer->findTicketByLegacyPostId($pstRepair);
+                    
+                    if ($existingTicket) {
+                        $shouldCreateNewTicket = false;
+                        $ticket = $existingTicket;
+                    } else {
+                        // Parent ticket not found yet - might be processed later
+                        // For now, create new ticket as fallback
+                        $this->warn("⚠️  Post {$post['pst_id']} references parent post {$pstRepair} which hasn't been migrated yet. Creating new ticket as fallback.");
+                    }
+                }
+
+                // Create ticket if needed
+                if ($shouldCreateNewTicket) {
+                    $ticket = $writer->createTicket($ticketPayload, $post['pst_id']);
+                }
 
                 if ($ticket) {
-                    // Create client request details if applicable
-                    $clientDetails = $transformer->extractClientRequestDetails($post);
-                    if ($clientDetails) {
-                        $writer->createClientRequestDetails($ticket->id, $clientDetails);
+                    // Create client request details if applicable (only for new tickets)
+                    if ($shouldCreateNewTicket) {
+                        $clientDetails = $transformer->extractClientRequestDetails($post);
+                        if ($clientDetails) {
+                            $writer->createClientRequestDetails($ticket->id, $clientDetails);
+                        }
                     }
 
-                    // Create visits from trans_user (with achievement report and documents)
-                    $visitPayloads = $transformer->buildVisitsFromTransfers(
-                        $transfers,
-                        $maps['engineer_map'],
-                        $achievementReport,
-                        $documents,
-                        $completionTimestamp
-                    );
+                    // Determine visit number if adding to existing ticket
+                    $nextVisitNo = 1;
+                    if (!$shouldCreateNewTicket && $ticket) {
+                        // Get next visit number for existing ticket
+                        $maxVisitNo = DB::table('ticket_visits')
+                            ->where('ticket_id', $ticket->id)
+                            ->max('visit_no');
+                        $nextVisitNo = ($maxVisitNo ?? 0) + 1;
+                    }
+
+                    // Create visit from post data (one visit per post)
+                    // If ticket is existing (from pst_repair), use single visit
+                    // Otherwise, use visits from transfers
+                    if (!$shouldCreateNewTicket && $existingTicket) {
+                        // This is a visit to existing ticket - create single visit
+                        $visitPayload = $transformer->buildVisitFromPost(
+                            $post,
+                            $transfers,
+                            $maps['engineer_map'],
+                            $achievementReport,
+                            $completionTimestamp,
+                            $nextVisitNo
+                        );
+                        
+                        $visitPayloads = $visitPayload ? [$visitPayload] : [];
+                    } else {
+                        // New ticket - create visits from transfers
+                        $visitPayloads = $transformer->buildVisitsFromTransfers(
+                            $transfers,
+                            $maps['engineer_map'],
+                            $achievementReport,
+                            $documents,
+                            $completionTimestamp
+                        );
+                    }
                     
                     $createdVisits = [];
                     $totalVisits = count($visitPayloads);
+                    
+                    // If no visits from transfers and ticket is new, try to create visit from post
+                    if (empty($visitPayloads) && $shouldCreateNewTicket) {
+                        $visitPayload = $transformer->buildVisitFromPost(
+                            $post,
+                            $transfers,
+                            $maps['engineer_map'],
+                            $achievementReport,
+                            $completionTimestamp,
+                            1
+                        );
+                        
+                        if ($visitPayload) {
+                            $visitPayloads = [$visitPayload];
+                            $totalVisits = 1;
+                        }
+                    }
+                    
                     foreach ($visitPayloads as $index => $visitPayload) {
                         $visit = $writer->createVisit($ticket->id, $visitPayload);
                         
@@ -393,13 +462,37 @@ class LegacyMigrateTickets extends Command
                         }
                     }
 
-                    // Attach documents (already loaded above)
-                    foreach ($documents as $doc) {
-                        $files = explode(',', $doc['pst_doc'] ?? '');
-                        foreach ($files as $file) {
-                            $file = trim($file);
-                            if ($file) {
-                                $writer->attachDocument($ticket, $file);
+                    // Attach documents to last visit with report (or last visit if no report)
+                    // Documents should be attached to visit, not ticket
+                    $targetVisit = null;
+                    if (!empty($createdVisits)) {
+                        // Reload visits with reportForm relationship
+                        foreach ($createdVisits as $visit) {
+                            $visit->load('reportForm');
+                        }
+                        
+                        // Find visit with report form (preferred)
+                        foreach ($createdVisits as $visit) {
+                            if ($visit->reportForm) {
+                                $targetVisit = $visit;
+                                break;
+                            }
+                        }
+                        // If no visit with report, use last visit
+                        if (!$targetVisit) {
+                            $targetVisit = $createdVisits[count($createdVisits) - 1];
+                        }
+                    }
+                    
+                    // Attach documents to visit (already loaded above)
+                    if ($targetVisit) {
+                        foreach ($documents as $doc) {
+                            $files = explode(',', $doc['pst_doc'] ?? '');
+                            foreach ($files as $file) {
+                                $file = trim($file);
+                                if ($file) {
+                                    $writer->attachDocumentToVisit($targetVisit, $file, 'report_pdf');
+                                }
                             }
                         }
                     }

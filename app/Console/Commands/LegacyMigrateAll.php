@@ -213,7 +213,161 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 6: Verify and fix ticket statuses (if not dry run)
+        // Phase 6: Fix ticket visits from pst_repair
+        if (!in_array('tickets', $skip)) {
+            $this->runPhase('Fix Ticket Visits from pst_repair', function() use ($limit, $dry) {
+                $options = array_filter([
+                    '--limit' => $limit,
+                    '--dry-run' => $dry ? true : null,
+                ]);
+                
+                Artisan::call('legacy:fix:ticket-visits-from-pst-repair', $options);
+                $output = Artisan::output();
+                
+                preg_match('/Fixed \(converted to visits\): (\d+)/', $output, $fixed);
+                preg_match('/Skipped: (\d+)/', $output, $skipped);
+                preg_match('/Errors: (\d+)/', $output, $errors);
+                
+                return [
+                    'fixed' => (int)($fixed[1] ?? 0),
+                    'skipped' => (int)($skipped[1] ?? 0),
+                    'errors' => (int)($errors[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 7: Fix missing tickets and equipment (if not dry run)
+        if (!in_array('tickets', $skip) && !$dry) {
+            $this->runPhase('Fix Missing Tickets & Equipment', function() {
+                Artisan::call('legacy:fix:tickets');
+                $output = Artisan::output();
+                
+                preg_match('/تم إنشاء (\d+) product_serial/', $output, $serials);
+                preg_match('/تم تعيين (\d+) تذكرة/', $output, $assigned);
+                preg_match('/تم العثور على (\d+) ملف/', $output, $docs);
+                
+                return [
+                    'created_serials' => (int)($serials[1] ?? 0),
+                    'assigned_tickets' => (int)($assigned[1] ?? 0),
+                    'found_documents' => (int)($docs[1] ?? 0),
+                ];
+            });
+        }
+
+        // Phase 8: Analyze missing posts
+        if (!in_array('tickets', $skip) && !$dry) {
+            $this->runPhase('Analyze Missing Posts', function() {
+                $ticketMap = json_decode(
+                    DB::table('import_state')->where('section', 'ticket_map')->value('id_map') ?? '{}',
+                    true
+                );
+                $migratedPosts = array_keys($ticketMap);
+                $allPosts = DB::connection('mysql_legacy')
+                    ->table('post')
+                    ->pluck('pst_id')
+                    ->toArray();
+                $missing = array_diff($allPosts, $migratedPosts);
+                
+                $reasons = [
+                    'customer_not_found' => 0,
+                    'customer_not_migrated' => 0,
+                    'equipment_not_found' => 0,
+                    'pst_repair_not_migrated' => 0,
+                    'other' => 0,
+                ];
+                
+                $details = [];
+                foreach ($missing as $postId) {
+                    $post = DB::connection('mysql_legacy')
+                        ->table('post')
+                        ->where('pst_id', $postId)
+                        ->first();
+                    
+                    if (!$post) {
+                        $reasons['other']++;
+                        continue;
+                    }
+                    
+                    // Check customer
+                    if (!$post->pst_cstm || $post->pst_cstm == 0) {
+                        $reasons['customer_not_found']++;
+                        $details[] = "Post {$postId}: No customer";
+                        continue;
+                    }
+                    
+                    $customerExists = DB::connection('mysql_legacy')
+                        ->table('customers')
+                        ->where('cstm_id', $post->pst_cstm)
+                        ->exists();
+                    
+                    if (!$customerExists) {
+                        $reasons['customer_not_found']++;
+                        $details[] = "Post {$postId}: Customer {$post->pst_cstm} not found in legacy";
+                        continue;
+                    }
+                    
+                    $customerMigrated = DB::table('customers')
+                        ->where('legacy_cstm_id', $post->pst_cstm)
+                        ->exists();
+                    
+                    if (!$customerMigrated) {
+                        $reasons['customer_not_migrated']++;
+                        $details[] = "Post {$postId}: Customer {$post->pst_cstm} not migrated";
+                        continue;
+                    }
+                    
+                    // Check pst_repair
+                    if ($post->pst_repair && $post->pst_repair > 0) {
+                        $parentMigrated = isset($ticketMap[$post->pst_repair]);
+                        if (!$parentMigrated) {
+                            $reasons['pst_repair_not_migrated']++;
+                            $details[] = "Post {$postId}: Parent post {$post->pst_repair} not migrated";
+                            continue;
+                        }
+                    }
+                    
+                    // Check equipment
+                    if ($post->pst_equipment && $post->pst_equipment > 0) {
+                        $equipmentExists = DB::connection('mysql_legacy')
+                            ->table('equipment')
+                            ->where('eqp_id', $post->pst_equipment)
+                            ->exists();
+                        
+                        if (!$equipmentExists) {
+                            $reasons['equipment_not_found']++;
+                            $details[] = "Post {$postId}: Equipment {$post->pst_equipment} not found";
+                            continue;
+                        }
+                    }
+                    
+                    $reasons['other']++;
+                    $details[] = "Post {$postId}: Unknown reason";
+                }
+                
+                $this->info("  Total missing posts: " . count($missing));
+                $this->info("  Reasons breakdown:");
+                foreach ($reasons as $reason => $count) {
+                    if ($count > 0) {
+                        $this->info("    • {$reason}: {$count}");
+                    }
+                }
+                
+                // Save details to report
+                if (!empty($details)) {
+                    $reportsPath = config('legacy_import.reports_output_path');
+                    $reportFile = $reportsPath . '/missing_posts_analysis_' . date('Y-m-d_His') . '.txt';
+                    file_put_contents($reportFile, implode("\n", $details));
+                    $this->info("  📄 Details saved to: {$reportFile}");
+                }
+                
+                return [
+                    'total_missing' => count($missing),
+                    'reasons' => $reasons,
+                ];
+            });
+        }
+
+        // Phase 9: Verify and fix ticket statuses (if not dry run)
         if (!in_array('tickets', $skip) && !$dry) {
             $this->runPhase('Verify & Fix Ticket Statuses', function() {
                 // Analyze ticket statuses
@@ -239,7 +393,7 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 7: Sales Orders
+        // Phase 10: Sales Orders
         if (!in_array('sales', $skip)) {
             $this->runPhase('Sales Orders', function() use ($limit) {
                 $options = array_filter([
@@ -445,16 +599,23 @@ class LegacyMigrateAll extends Command
         $tests = [];
 
         // Test 1: Check legacy vs new counts
+        // Count posts in ticket_map (includes tickets and visits)
         $legacyPosts = DB::connection('mysql_legacy')->table('post')->count();
+        $ticketMapJson = DB::table('import_state')
+            ->where('section', 'ticket_map')
+            ->value('id_map');
+        $ticketMap = $ticketMapJson ? json_decode($ticketMapJson, true) : [];
+        $migratedPosts = count($ticketMap);
         $newTickets = DB::table('tickets')->count();
-        $test1 = $legacyPosts == $newTickets;
+        $test1 = $legacyPosts == $migratedPosts;
         $tests[] = [
-            'name' => 'Posts → Tickets count match',
+            'name' => 'Posts → Migrated count match',
             'status' => $test1 ? 'PASS' : 'FAIL',
             'expected' => $legacyPosts,
-            'actual' => $newTickets,
+            'actual' => $migratedPosts,
+            'tickets' => $newTickets,
         ];
-        $this->info(($test1 ? '✅' : '❌') . " Test 1: Posts → Tickets ({$newTickets}/{$legacyPosts})");
+        $this->info(($test1 ? '✅' : '❌') . " Test 1: Posts → Migrated ({$migratedPosts}/{$legacyPosts})");
 
         // Test 2: Check customers
         $legacyCustomers = DB::connection('mysql_legacy')->table('customers')->count();

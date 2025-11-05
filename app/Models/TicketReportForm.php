@@ -63,6 +63,7 @@ class TicketReportForm extends Model
                 return [
                     'en' => $opt->options_en ?? $opt->options,
                     'ar' => $opt->options_ar ?? $opt->options,
+                    'options' => $opt->options,
                 ];
             })
             ->toArray();

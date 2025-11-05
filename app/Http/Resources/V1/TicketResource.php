@@ -110,11 +110,46 @@ class TicketResource extends JsonResource
                         'is_final' => $visit->is_final,
                         'duration_minutes' => $visit->getDurationInMinutes(),
                         'engineer' => $visit->engineer->employee->name ?? null,
+
+                        // هنا التعديل
                         'report_form' => $visit->reportForm ? [
+                            'id' => $visit->reportForm->id,
                             'is_complete' => $visit->reportForm->isComplete(),
+
+                            // الخطوة 1
+                            'received_by' => $visit->reportForm->received_by,
+                            'received_by_options' => $visit->reportForm->getReceivedByOptions(),
+
+                            // الخطوة 2
                             'job_completed' => $visit->reportForm->job_completed,
                             'instrument_working' => $visit->reportForm->instrument_working,
+
+                            // بيانات الأعطال
+                            'alarm_code' => $visit->reportForm->alarm_code,
+                            'alarm_description' => $visit->reportForm->alarm_description,
+                            'action' => $visit->reportForm->action,
+                            'actions_taken' => $visit->reportForm->actions_taken,
+                            'actions_list' => $visit->reportForm->getActionsList(),
+
+                            // المواد المستخدمة
+                            'mat_no' => $visit->reportForm->mat_no,
+                            'description' => $visit->reportForm->description,
+                            'quantity' => $visit->reportForm->quantity,
+                            'materials_used' => $visit->reportForm->materials_used,
+                            'materials_summary' => $visit->reportForm->getMaterialsSummary(),
+
+                            // الخاتمة / النتيجة
+                            'work_summary' => $visit->reportForm->work_summary,
+                            'completion_outcome' => $visit->reportForm->completion_outcome,
+                            'revisit_required' => $visit->reportForm->revisit_required,
+                            'revisit_reason' => $visit->reportForm->revisit_reason,
+                            'awaiting_spares' => $visit->reportForm->awaiting_spares,
+                            'spares_list' => $visit->reportForm->spares_list,
+                            'service_rating' => $visit->reportForm->service_rating,
+                            'customer_feedback' => $visit->reportForm->customer_feedback,
+                            'note' => $visit->reportForm->note,
                         ] : null,
+
                         'signatures' => $visit->signatures->map(function ($signature) {
                             return [
                                 'role' => $signature->signed_by_role->value,
@@ -125,6 +160,7 @@ class TicketResource extends JsonResource
                     ];
                 });
             }),
+
 
             'transfers' => $this->whenLoaded('transfers', function () {
                 return $this->transfers->map(function ($transfer) {

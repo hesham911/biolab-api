@@ -606,10 +606,13 @@ class ReportsController extends Controller
                     'most_serviced_equipment' => $customer->tickets
                         ->groupBy('product_serial_id')
                         ->map(function ($tickets) use ($customer) {
-                            $serial = $customer->productSerials->firstWhere('id', $tickets->first()->product_serial_id);
+                            $firstTicket = $tickets->first();
+                            $serial = $firstTicket
+                                ? $customer->productSerials->firstWhere('id', $firstTicket->product_serial_id)
+                                : null;
                             return [
-                                'serial_number' => $serial->serial_number,
-                                'product_name' => $serial->product?->name ?? 'Unknown',
+                                'serial_number' => $serial?->serial_number ?? 'Unknown',
+                                'product_name' => $serial?->product?->name ?? 'Unknown',
                                 'ticket_count' => $tickets->count()
                             ];
                         })
@@ -1329,15 +1332,15 @@ class ReportsController extends Controller
 
             foreach ($ticketTimeline as $entry) {
                 if ($lastTimestamp && $lastStatus) {
-                    $minutes = $lastTimestamp->diffInMinutes($entry->timestamp);
+                    $minutes = $lastTimestamp->diffInMinutes($entry['timestamp']);
                     if (!isset($dwellTimes[$lastStatus])) {
                         $dwellTimes[$lastStatus] = ['total_minutes' => 0, 'count' => 0];
                     }
                     $dwellTimes[$lastStatus]['total_minutes'] += $minutes;
                     $dwellTimes[$lastStatus]['count']++;
                 }
-                $lastTimestamp = $entry->timestamp;
-                $lastStatus = $entry->status_change['to'];
+                $lastTimestamp = $entry['timestamp'];
+                $lastStatus = $entry['status_change']['to'];
             }
         }
 
@@ -1356,7 +1359,7 @@ class ReportsController extends Controller
         foreach ($timeline->groupBy('ticket_id') as $ticketTimeline) {
             $path = [];
             foreach ($ticketTimeline->sortBy('timestamp') as $entry) {
-                $path[] = $entry->status_change['to'];
+                $path[] = $entry['status_change']['to'];
             }
             $pathKey = implode(' → ', $path);
             if (!isset($paths[$pathKey])) {

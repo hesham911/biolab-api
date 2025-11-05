@@ -16,13 +16,12 @@ class TicketWriter
     {
     }
 
-    public function createTicket(array $payload, int $legacyPostId): ?Ticket
+    public function findTicketByLegacyPostId(int $legacyPostId): ?Ticket
     {
         if ($this->isDryRun) {
             return null;
         }
 
-        // Check if ticket already exists for this legacy post
         $existingMap = DB::table('import_state')
             ->where('section', 'ticket_map')
             ->value('id_map');
@@ -31,11 +30,23 @@ class TicketWriter
             $map = json_decode($existingMap, true);
             if (isset($map[$legacyPostId])) {
                 $existingTicketId = $map[$legacyPostId];
-                $existingTicket = Ticket::find($existingTicketId);
-                if ($existingTicket) {
-                    return $existingTicket;
-                }
+                return Ticket::find($existingTicketId);
             }
+        }
+
+        return null;
+    }
+
+    public function createTicket(array $payload, int $legacyPostId): ?Ticket
+    {
+        if ($this->isDryRun) {
+            return null;
+        }
+
+        // Check if ticket already exists for this legacy post
+        $existingTicket = $this->findTicketByLegacyPostId($legacyPostId);
+        if ($existingTicket) {
+            return $existingTicket;
         }
 
         $ticket = Ticket::create($payload);
@@ -241,6 +252,40 @@ class TicketWriter
                 ->usingName($filename)
                 ->usingFileName($filename)
                 ->preservingOriginal() // Keep original file in legacy location
+                ->toMediaCollection($collection);
+        } catch (\Exception $e) {
+            // Log error but continue
+        }
+    }
+
+    public function attachDocumentToVisit(TicketVisit $visit, string $filePath, string $collection = 'report_pdf'): void
+    {
+        if ($this->isDryRun || !$visit) {
+            return;
+        }
+
+        // Check if file exists
+        $fullPath = $this->resolveDocumentPath($filePath);
+        if (!file_exists($fullPath)) {
+            return;
+        }
+
+        try {
+            // Check if file already attached to this visit (by filename)
+            $filename = basename($filePath);
+            $existingMedia = $visit->getMedia($collection)
+                ->where('file_name', $filename)
+                ->first();
+            
+            if ($existingMedia) {
+                return; // File already attached, skip
+            }
+
+            // Attach via Media Library directly from source
+            $visit->addMedia($fullPath)
+                ->usingName($filename)
+                ->usingFileName($filename)
+                ->preservingOriginal()
                 ->toMediaCollection($collection);
         } catch (\Exception $e) {
             // Log error but continue

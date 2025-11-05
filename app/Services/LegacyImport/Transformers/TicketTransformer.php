@@ -170,6 +170,63 @@ class TicketTransformer
         return $timeline;
     }
 
+    /**
+     * Build a single visit from post data (for posts with pst_repair or single post visits)
+     */
+    public function buildVisitFromPost(
+        array $post,
+        array $transfers,
+        array $engineerMap,
+        ?array $achievementReport = null,
+        ?string $completionTimestamp = null,
+        ?int $visitNo = null
+    ): ?array {
+        // Determine engineer from transfers or post
+        $engineerId = null;
+        
+        if (!empty($transfers)) {
+            // Use first transfer's engineer
+            $firstTransfer = $transfers[0];
+            $legacyUsrId = (int)($firstTransfer['usr_id'] ?? 0);
+            $engineerId = $engineerMap[$legacyUsrId] ?? null;
+        }
+        
+        // Fallback to pst_usr if no transfers
+        if (!$engineerId && isset($post['pst_usr'])) {
+            $legacyUsrId = (int)$post['pst_usr'];
+            $engineerId = $engineerMap[$legacyUsrId] ?? null;
+        }
+
+        if (!$engineerId) {
+            return null; // Can't create visit without engineer
+        }
+
+        // Determine visit number
+        $visitNumber = $visitNo ?? 1;
+
+        // Determine dates
+        $postDate = $post['pst_cdate'] ?? now();
+        $startedAt = !empty($transfers) ? ($transfers[0]['cdate'] ?? $postDate) : $postDate;
+        $endedAt = null;
+        $isFinal = false;
+
+        // If has achievement_report, close the visit
+        if ($achievementReport !== null) {
+            $endedAt = $completionTimestamp ?? $startedAt;
+            $isFinal = true;
+        }
+
+        return [
+            'visit_no' => $visitNumber,
+            'engineer_id' => $engineerId,
+            'source' => $this->mapType((int)($post['pst_type'] ?? 0)) === 'periodic' ? 'periodic' : 'client_request',
+            'scheduled_for' => $startedAt,
+            'started_at' => $startedAt,
+            'ended_at' => $endedAt,
+            'is_final' => $isFinal,
+        ];
+    }
+
     public function buildVisitsFromTransfers(
         array $transfers,
         array $engineerMap,
