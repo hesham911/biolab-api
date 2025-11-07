@@ -25,13 +25,22 @@ class OrganizationController extends Controller
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
     ) {}
-    public function index(): JsonResponse
+    public function index(\Illuminate\Http\Request $request): JsonResponse
     {
-        $organizations = Organization::query()
+        $query = Organization::query()
             ->with('media')
             ->Clients()
-            ->orderByDesc('id')
-            ->paginate(10);
+            ->orderByDesc('id');
+
+        $perPageParam = $request->query('per_page', 10);
+        if ($perPageParam === 'all') {
+            $organizations = $query->get();
+        } else {
+            $perPage = (int) $perPageParam;
+            if ($perPage <= 0) $perPage = 10;
+            if ($perPage > 1000) $perPage = 1000;
+            $organizations = $query->paginate($perPage);
+        }
 
         return $this->apiResponse(
             'success Data return',

@@ -21,18 +21,33 @@ class ProductController extends Controller
         private readonly UpdateImageService $updater,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $branches = Product::query()
+        $query = Product::query()
             ->with(['media'])
-            ->orderByDesc('id')
-            ->paginate(10);
+            ->orderByDesc('id');
+
+        $perPageParam = $request->query('per_page', 10);
+        // Support returning all without pagination via per_page=all
+        if ($perPageParam === 'all') {
+            $products = $query->get();
+        } else {
+            $perPage = (int) $perPageParam;
+            if ($perPage <= 0) {
+                $perPage = 10;
+            }
+            // Optional safety cap
+            if ($perPage > 1000) {
+                $perPage = 1000;
+            }
+            $products = $query->paginate($perPage);
+        }
 
         return $this->apiResponse(
             'success Data return',
             __('products.responses.index'),
             null,
-            ProductResource::collection($branches),
+            ProductResource::collection($products),
             200
         );
     }

@@ -246,6 +246,8 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::prefix('old-reports')->controller(OldReportsController::class)->group(function () {
                 Route::get('/visit-tickets', 'VisitTicketsReport');
                 Route::get('/visit-tickets/export', 'exportVisitTicketsReport');
+                Route::get('/sales-orders', 'salesOrdersReport');
+                Route::get('/sales-orders/export', 'exportSalesOrdersReport');
             });
         });
 

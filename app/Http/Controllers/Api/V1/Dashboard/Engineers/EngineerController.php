@@ -19,12 +19,21 @@ use Illuminate\Support\Str;
 
 class EngineerController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(\Illuminate\Http\Request $request): JsonResponse
     {
-        $engineers = Engineer::query()
+        $query = Engineer::query()
             ->with(['phones', 'employee', 'branches'])
-            ->orderByDesc('id')
-            ->paginate(10);
+            ->orderByDesc('id');
+
+        $perPageParam = $request->query('per_page', 10);
+        if ($perPageParam === 'all') {
+            $engineers = $query->get();
+        } else {
+            $perPage = (int) $perPageParam;
+            if ($perPage <= 0) $perPage = 10;
+            if ($perPage > 1000) $perPage = 1000;
+            $engineers = $query->paginate($perPage);
+        }
 
         return $this->apiResponse(
             'success Data return',

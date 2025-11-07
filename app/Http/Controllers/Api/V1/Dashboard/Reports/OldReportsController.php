@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Reports;
 
 use App\Models\Organization;
+use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Models\ReceivedByOption;
@@ -15,6 +16,7 @@ use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use App\Enum\SalesOrderStatusEnum;
 
 class OldReportsController
 {
@@ -76,7 +78,8 @@ class OldReportsController
             'branch_id',
             'engineer_id',
             'customer_id',
-            'received_by_ids'
+            'received_by_ids',
+            'product_id',
         ]);
 
         $query = TicketVisit::with([
@@ -102,6 +105,13 @@ class OldReportsController
         if (!empty($filters['customer_id'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('customer_id', $filters['customer_id']);
+            });
+        }
+
+        // Filter by equipment (product)
+        if (!empty($filters['product_id'])) {
+            $query->whereHas('ticket.productSerial', function ($q) use ($filters) {
+                $q->where('product_id', $filters['product_id']);
             });
         }
 
@@ -417,6 +427,222 @@ class OldReportsController
            status: 200
 
        );
+    }
+
+    /**
+     * Build Sales Orders query with all supported filters and relations.
+     */
+    private function buildSalesOrdersQuery(Request $request)
+    {
+        $filters = $request->only([
+            'seller_id',
+            'stocker_id',
+            'exhibition_id',
+            'delivery_id',
+            'customer_id',
+            'branch_id',
+            'status',
+            'product_id',
+            'product_serial_id',
+            'date_from',
+            'date_to',
+        ]);
+
+        $query = SalesOrder::with([
+            'customer.employee',
+            'customer.organization',
+            'branch',
+            'seller.employee',
+            'exhibition.employee',
+            'stocker.employee',
+            'delivery.employee',
+            'items.product',
+            'items.productSerial',
+        ]);
+
+        if (!empty($filters['branch_id'])) {
+            $query->where('branch_id', $filters['branch_id']);
+        }
+        if (!empty($filters['customer_id'])) {
+            $query->where('customer_id', $filters['customer_id']);
+        }
+        if (!empty($filters['seller_id'])) {
+            $query->where('seller_id', $filters['seller_id']);
+        }
+        if (!empty($filters['stocker_id'])) {
+            $query->where('stocker_id', $filters['stocker_id']);
+        }
+        if (!empty($filters['exhibition_id'])) {
+            $query->where('exhibition_id', $filters['exhibition_id']);
+        }
+        if (!empty($filters['delivery_id'])) {
+            $query->where('delivery_id', $filters['delivery_id']);
+        }
+
+        // Handle status - can be single value or array
+        $status = $request->input('status');
+        if (!empty($status)) {
+            if (is_array($status)) {
+                $query->whereIn('status', $status);
+            } else {
+                $query->where('status', $status);
+            }
+        }
+
+        // Product filters via items relation
+        if (!empty($filters['product_id'])) {
+            $query->whereHas('items', function ($q) use ($filters) {
+                $q->where('product_id', $filters['product_id']);
+            });
+        }
+        if (!empty($filters['product_serial_id'])) {
+            $query->whereHas('items', function ($q) use ($filters) {
+                $q->where('product_serial_id', $filters['product_serial_id']);
+            });
+        }
+
+        // Apply date filters - default to last month if none provided
+        if (empty($filters['date_from']) && empty($filters['date_to'])) {
+            $dateFrom = Carbon::now()->subMonth()->startOfMonth()->format('Y-m-d');
+            $dateTo = Carbon::now()->subMonth()->endOfMonth()->format('Y-m-d');
+        } else {
+            $dateFrom = $filters['date_from'] ?? null;
+            $dateTo = $filters['date_to'] ?? null;
+        }
+
+        if (!empty($dateFrom)) {
+            $query->whereDate('created_at', '>=', $dateFrom);
+        }
+        if (!empty($dateTo)) {
+            $query->whereDate('created_at', '<=', $dateTo);
+        }
+
+        return $query;
+    }
+
+    /**
+     * Transform SalesOrder to the required report row shape (without row_number).
+     */
+    private function transformOrder(SalesOrder $order): array
+    {
+        return [
+            'seller' => $order->seller?->employee?->name ?? null,
+            'customer_organization' => $order->customer?->organization?->name ?? null,
+            'branch' => $order->branch?->name ?? null,
+            'stocker' => $order->stocker?->employee?->name ?? null,
+            'exhibition' => $order->exhibition?->employee?->name ?? null,
+            'delivery' => $order->delivery?->employee?->name ?? null,
+            'status' => $order->status?->value ?? $order->status,
+            'created_at' => $order->created_at?->toISOString(),
+        ];
+    }
+
+    /**
+     * Sales Orders report (paginated) with stats and row numbering.
+     */
+    public function salesOrdersReport(Request $request): JsonResponse
+    {
+        $query = $this->buildSalesOrdersQuery($request);
+
+        // Stats (without pagination)
+        $statsQuery = clone $query;
+        $totalOrders = $statsQuery->count();
+
+        $deliveredCount = (clone $query)
+            ->where('status', SalesOrderStatusEnum::DELIVERED->value)
+            ->count();
+
+        $stats = [
+            'total_orders' => $totalOrders,
+            'delivered_count' => $deliveredCount,
+        ];
+
+        // Paginate
+        $perPage = (int)$request->input('per_page', 15);
+        $orders = $query->orderBy('created_at', 'desc')->paginate($perPage);
+
+        // Transform with row numbers
+        $offset = ($orders->currentPage() - 1) * $orders->perPage();
+        $transformed = $orders->getCollection()->values()->map(function ($order, $idx) use ($offset) {
+            $row = $this->transformOrder($order);
+            $row['row_number'] = $offset + $idx + 1;
+            return $row;
+        });
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'تم استرجاع تقرير طلبات المبيعات بنجاح',
+            data: [
+                'data' => $transformed,
+                'current_page' => $orders->currentPage(),
+                'last_page' => $orders->lastPage(),
+                'per_page' => $orders->perPage(),
+                'total' => $orders->total(),
+                'stats' => $stats,
+            ],
+            status: 200
+        );
+    }
+
+    /**
+     * Export Sales Orders report to Excel respecting filters.
+     */
+    public function exportSalesOrdersReport(Request $request)
+    {
+        $query = $this->buildSalesOrdersQuery($request);
+        $orders = $query->orderBy('created_at', 'desc')->get();
+
+        $export = new class($orders, $this) implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize {
+            private $orders;
+            private $controller;
+            private int $rowCounter = 0;
+
+            public function __construct($orders, $controller)
+            {
+                $this->orders = $orders;
+                $this->controller = $controller;
+            }
+
+            public function collection()
+            {
+                return $this->orders;
+            }
+
+            public function headings(): array
+            {
+                return [
+                    'الرقم التسلسلي',
+                    'Seller',
+                    'Customer Organization',
+                    'Branch',
+                    'Stocker',
+                    'Exhibition',
+                    'Delivery',
+                    'Status',
+                    'تاريخ الإنشاء',
+                ];
+            }
+
+            public function map($order): array
+            {
+                $this->rowCounter++;
+                $row = $this->controller->transformOrder($order);
+                return [
+                    $this->rowCounter,
+                    $row['seller'] ?? '',
+                    $row['customer_organization'] ?? '',
+                    $row['branch'] ?? '',
+                    $row['stocker'] ?? '',
+                    $row['exhibition'] ?? '',
+                    $row['delivery'] ?? '',
+                    $row['status'] ?? '',
+                    isset($row['created_at']) ? Carbon::parse($row['created_at'])->format('Y-m-d H:i') : '',
+                ];
+            }
+        };
+
+        $fileName = 'sales-orders-report-' . date('Y-m-d-His') . '.xlsx';
+        return Excel::download($export, $fileName);
     }
 
 }
