@@ -97,15 +97,137 @@ class LegacyMigrateTickets extends Command
             ->pluck('id', 'id')
             ->toArray();
 
+        // Load received_by_options map (sort/type_id → received_by_option_id)
+        $receivedByOptionsBySort = DB::table('received_by_options')
+            ->pluck('id', 'sort')
+            ->toArray();
+        
+        // Load received_by_options by name for fallback
+        $receivedByOptionsByName = DB::table('received_by_options')
+            ->get(['id', 'options_en', 'options_ar'])
+            ->keyBy(fn($o) => strtolower(trim($o->options_en ?: $o->options_ar)))
+            ->map(fn($o) => $o->id)
+            ->toArray();
+
         return [
             'customer_map' => $customerMap,
             'serial_map' => $serialMap,
             'engineer_map' => $engineerMap,
             'branch_map' => $branchMap,
+            'received_by_options_by_sort' => $receivedByOptionsBySort,
+            'received_by_options_by_name' => $receivedByOptionsByName,
             'customers_count' => count($customerMap),
             'serials_count' => count($serialMap),
             'engineers_count' => count($engineerMap),
             'branches_count' => count($branchMap),
+        ];
+    }
+
+    /**
+     * Convert achievement_report types to received_by IDs
+     */
+    protected function buildReceivedByIds(?array $achievementReport, array $maps): array
+    {
+        if (!$achievementReport) {
+            return [];
+        }
+
+        $receivedByIds = [];
+        $typeFields = ['achive_type', 'achive_type1', 'achive_type2', 'achive_type3', 'achive_type4'];
+
+        foreach ($typeFields as $field) {
+            $typeId = (int)($achievementReport[$field] ?? 0);
+            
+            if ($typeId <= 0) {
+                continue;
+            }
+
+            // Try by sort first
+            if (isset($maps['received_by_options_by_sort'][$typeId])) {
+                $receivedByIds[] = $maps['received_by_options_by_sort'][$typeId];
+            } else {
+                // Fallback: get type_name from legacy and match by name
+                $typeName = DB::connection('mysql_legacy')
+                    ->table('type_achievement')
+                    ->where('type_id', $typeId)
+                    ->value('type_name');
+                
+                if ($typeName) {
+                    $key = strtolower(trim($typeName));
+                    if (isset($maps['received_by_options_by_name'][$key])) {
+                        $receivedByIds[] = $maps['received_by_options_by_name'][$key];
+                    }
+                }
+            }
+        }
+
+        // Remove duplicates and return
+        return array_values(array_unique($receivedByIds));
+    }
+
+    /**
+     * Build full report form payload from achievement_report and post
+     */
+    protected function buildReportFormPayload(array $post, ?array $achievementReport, array $maps): array
+    {
+        if (!$achievementReport) {
+            // Minimal payload when no achievement report
+            return [
+                'description' => $post['pst_content'] ?? null,
+                'note' => $post['pst_note_trans'] ?? null,
+                'job_completed' => false,
+            ];
+        }
+
+        // Build received_by IDs from achievement types
+        $receivedByIds = $this->buildReceivedByIds($achievementReport, $maps);
+
+        // Build materials_used JSON from matNO, description, qty
+        $materialsUsed = [];
+        $matNo = trim($achievementReport['matNO'] ?? '');
+        $matDescription = trim($achievementReport['description'] ?? '');
+        $qty = $achievementReport['qty'] ?? 0;
+        
+        if ($matNo || $matDescription) {
+            $materialsUsed[] = [
+                'part_no' => $matNo ?: null,
+                'description' => $matDescription ?: null,
+                'qty' => $qty > 0 ? $qty : 1,
+            ];
+        }
+
+        // Build actions_taken JSON from action field
+        $actionsTaken = [];
+        $action = trim($achievementReport['action'] ?? '');
+        if ($action) {
+            $actionsTaken[] = $action;
+        }
+
+        return [
+            // Legacy compatibility fields
+            'description' => $matDescription ?: ($post['pst_content'] ?? null),
+            'note' => $achievementReport['achive_note'] ?: ($post['pst_note_trans'] ?? null),
+            
+            // Core fields from achievement_report
+            'job_completed' => (bool)($achievementReport['ach_done'] ?? false),
+            'instrument_working' => (bool)($achievementReport['ach_work'] ?? false),
+            
+            // Alarm/Problem details
+            'alarm_code' => trim($achievementReport['alarmCode'] ?? '') ?: null,
+            'alarm_description' => trim($achievementReport['alarmDesc'] ?? '') ?: null,
+            
+            // Work details
+            'work_summary' => trim($achievementReport['description'] ?? '') ?: null,
+            'action' => $action ?: null,
+            'actions_taken' => !empty($actionsTaken) ? $actionsTaken : null,
+            
+            // Materials
+            'mat_no' => $matNo ?: null,
+            'quantity' => $qty > 0 ? (int)$qty : null,
+            'materials_used' => !empty($materialsUsed) ? $materialsUsed : null,
+            
+            // Received by checklist
+            'received_by' => !empty($receivedByIds) ? $receivedByIds : null,
         ];
     }
 
@@ -253,13 +375,17 @@ class LegacyMigrateTickets extends Command
                 $achievementReport = $reader->getAchievementReport($post['pst_id']);
                 $documents = $reader->getDocuments($post['pst_id']);
                 
-                // Get completion timestamp from statusHistory
+                // Get completion timestamp from ach_date or statusHistory
                 $completionTimestamp = null;
-                foreach ($statusHistory as $entry) {
-                    $status = (int)($entry['order_status'] ?? 0);
-                    if ($status == 5) { // complete
-                        $completionTimestamp = $entry['date_status'] ?? null;
-                        break;
+                if ($achievementReport && isset($achievementReport['ach_date'])) {
+                    $completionTimestamp = $achievementReport['ach_date'];
+                } else {
+                    foreach ($statusHistory as $entry) {
+                        $status = (int)($entry['order_status'] ?? 0);
+                        if ($status == 5) { // complete
+                            $completionTimestamp = $entry['date_status'] ?? null;
+                            break;
+                        }
                     }
                 }
 
@@ -365,16 +491,9 @@ class LegacyMigrateTickets extends Command
                                 (($visitPayload['is_final'] ?? false) || $isLastVisit);
                             
                             if ($shouldCreateReport) {
-                                // Get achievement_report to determine job_completed from ach_done
-                                $jobCompleted = isset($achievementReport['ach_done']) 
-                                    ? ($achievementReport['ach_done'] == 1) 
-                                    : false;
-                                
-                                $writer->createReportForm($visit->id, [
-                                    'description' => $post['pst_content'] ?? null,
-                                    'note' => $post['pst_note_trans'] ?? null,
-                                    'job_completed' => $jobCompleted,
-                                ]);
+                                // Build comprehensive report form payload
+                                $reportFormPayload = $this->buildReportFormPayload($post, $achievementReport, $maps);
+                                $writer->createReportForm($visit->id, $reportFormPayload);
                             }
                             
                             // Create signatures if available (for last visit if documents exist)

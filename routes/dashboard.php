@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Stockers\StockerController;
 use App\Http\Controllers\Api\V1\Dashboard\Tickets\TicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\OldReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\Dashboard\Sliders\SliderController;
 use App\Http\Controllers\Api\V1\TicketConversationsController;
@@ -240,6 +241,12 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/timeline-audit', [ReportsController::class, 'timelineAudit']);
             Route::get('/assignment-effectiveness', [ReportsController::class, 'assignmentEffectiveness']);
             Route::get('/customer-satisfaction-proxy', [ReportsController::class, 'customerSatisfactionProxy']);
+            
+            // Old Reports routes
+            Route::prefix('old-reports')->controller(OldReportsController::class)->group(function () {
+                Route::get('/visit-tickets', 'VisitTicketsReport');
+                Route::get('/visit-tickets/export', 'exportVisitTicketsReport');
+            });
         });
 
         // Consolidated Equipment History (Dashboard)

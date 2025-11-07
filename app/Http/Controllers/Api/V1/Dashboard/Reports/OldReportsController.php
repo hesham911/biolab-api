@@ -1,0 +1,422 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Dashboard\Reports;
+
+use App\Models\Organization;
+use App\Models\Ticket;
+use App\Models\TicketVisit;
+use App\Models\ReceivedByOption;
+use App\Trait\ApiResponse;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\WithHeadings;
+use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+
+class OldReportsController
+{
+    use ApiResponse;
+    public function TicketReport(Request $request)
+    {
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'date_from',
+            'date_to',
+            'per_page',
+            'branch_id'
+        ]);
+
+        $tickets = Ticket::with([
+            'customer.employee',
+            'customer.organization',
+            'productSerial.product',
+            'assignedBranch',
+            'clientRequestDetails',
+            'visits.reportForm',
+            'visits.signatures',
+        ])->filter($filters)->paginate($filters['per_page'] ?? 15);
+
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'retrieve organizations ',
+            data: $tickets,
+            status: 200
+        );
+    }
+
+    public function salesTicketsReports(Request $request)
+    {
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'date_from',
+            'date_to',
+            'per_page'
+        ]);
+    }
+
+    /**
+     * Helper method to build the base query with all filters applied
+     */
+    private function buildVisitTicketsQuery(Request $request)
+    {
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'date_from',
+            'date_to',
+            'branch_id',
+            'engineer_id',
+            'customer_id',
+            'received_by_ids'
+        ]);
+
+        $query = TicketVisit::with([
+            'engineer.employee',
+            'ticket.customer.employee',
+            'ticket.customer.organization',
+            'ticket.productSerial.product',
+            'ticket.assignedBranch',
+            'reportForm'
+        ]);
+
+        // Apply filters
+        if (!empty($filters['branch_id'])) {
+            $query->whereHas('ticket', function ($q) use ($filters) {
+                $q->where('assigned_branch_id', $filters['branch_id']);
+            });
+        }
+
+        if (!empty($filters['engineer_id'])) {
+            $query->where('engineer_id', $filters['engineer_id']);
+        }
+
+        if (!empty($filters['customer_id'])) {
+            $query->whereHas('ticket', function ($q) use ($filters) {
+                $q->where('customer_id', $filters['customer_id']);
+            });
+        }
+
+        // Handle status - can be single value or array
+        $status = $request->input('status');
+        if (!empty($status)) {
+            if (is_array($status)) {
+                $query->whereHas('ticket', function ($q) use ($status) {
+                    $q->whereIn('status', $status);
+                });
+            } else {
+                $query->whereHas('ticket', function ($q) use ($status) {
+                    $q->where('status', $status);
+                });
+            }
+        }
+
+        if (!empty($filters['type'])) {
+            $query->whereHas('ticket', function ($q) use ($filters) {
+                $q->where('type', $filters['type']);
+            });
+        }
+
+        if (!empty($filters['priority'])) {
+            $query->whereHas('ticket', function ($q) use ($filters) {
+                $q->where('priority', $filters['priority']);
+            });
+        }
+
+        // Handle received_by filter - array of IDs
+        $receivedByIds = $request->input('received_by_ids');
+        
+        // Ensure it's an array (handle both array and comma-separated string)
+        if (!empty($receivedByIds)) {
+            if (is_string($receivedByIds)) {
+                $receivedByIds = explode(',', $receivedByIds);
+            }
+            
+            if (is_array($receivedByIds) && count($receivedByIds) > 0) {
+                // Filter out empty values and convert to integers
+                $receivedByIds = array_filter(array_map('intval', $receivedByIds));
+                
+                if (count($receivedByIds) > 0) {
+                    $query->whereHas('reportForm', function ($q) use ($receivedByIds) {
+                        $q->where(function ($subQ) use ($receivedByIds) {
+                            foreach ($receivedByIds as $id) {
+                                $subQ->orWhereJsonContains('received_by', $id);
+                            }
+                        });
+                    });
+                }
+            }
+        }
+
+        // Apply date filters - if no date filters provided, default to last month
+        if (empty($filters['date_from']) && empty($filters['date_to'])) {
+            // Default to last month
+            $dateFrom = Carbon::now()->subMonth()->startOfMonth()->format('Y-m-d');
+            $dateTo = Carbon::now()->subMonth()->endOfMonth()->format('Y-m-d');
+        } else {
+            $dateFrom = $filters['date_from'] ?? null;
+            $dateTo = $filters['date_to'] ?? null;
+        }
+
+        if (!empty($dateFrom)) {
+            $query->where(function ($q) use ($dateFrom) {
+                $q->where(function ($subQ) use ($dateFrom) {
+                    $subQ->where('is_final', true)
+                        ->whereDate('ended_at', '>=', $dateFrom);
+                })->orWhere(function ($subQ) use ($dateFrom) {
+                    $subQ->where('is_final', false)
+                        ->whereDate('started_at', '>=', $dateFrom);
+                })->orWhere(function ($subQ) use ($dateFrom) {
+                    $subQ->whereDate('created_at', '>=', $dateFrom);
+                });
+            });
+        }
+
+        if (!empty($dateTo)) {
+            $query->where(function ($q) use ($dateTo) {
+                $q->where(function ($subQ) use ($dateTo) {
+                    $subQ->where('is_final', true)
+                        ->whereDate('ended_at', '<=', $dateTo);
+                })->orWhere(function ($subQ) use ($dateTo) {
+                    $subQ->where('is_final', false)
+                        ->whereDate('started_at', '<=', $dateTo);
+                })->orWhere(function ($subQ) use ($dateTo) {
+                    $subQ->whereDate('created_at', '<=', $dateTo);
+                });
+            });
+        }
+
+        return $query;
+    }
+
+    /**
+     * Helper method to transform a visit to the required format
+     */
+    public function transformVisit($visit, $includeReceivedByLabels = false)
+    {
+        $ticket = $visit->ticket;
+        $reportForm = $visit->reportForm;
+        $pdfMedia = $visit->getFirstMedia('report_pdf');
+
+        $receivedBy = $reportForm?->received_by ?? null;
+        $receivedByOptions = [];
+        $receivedByDisplay = null;
+        
+        // Always load option labels for listing (without changing legacy 'received_by' shape)
+        if ($receivedBy && is_array($receivedBy)) {
+            $opts = ReceivedByOption::whereIn('id', $receivedBy)->get(['id', 'options_en', 'options_ar']);
+            $receivedByOptions = $opts->map(function ($opt) {
+                return [
+                    'id' => $opt->id,
+                    'name_ar' => $opt->options_ar ?? $opt->options_en ?? null,
+                    'name_en' => $opt->options_en ?? $opt->options_ar ?? null,
+                ];
+            })->values()->toArray();
+            // Prefer Arabic names for display if available
+            $receivedByDisplay = collect($receivedByOptions)->pluck('name_ar')->filter()->implode(', ');
+        }
+        
+        // If requested, convert received_by IDs to labels for export
+        if ($includeReceivedByLabels && $receivedBy && is_array($receivedBy)) {
+            $options = ReceivedByOption::whereIn('id', $receivedBy)->get();
+            $receivedBy = $options->pluck('options')->join(', ');
+        }
+
+        return [
+            'id' => $visit->id,
+            'ticket_id' => $ticket->id,
+            'serial_number' => $visit->visit_no,
+            'engineer' => $visit->engineer ? [
+                'id' => $visit->engineer->id,
+                'name' => $visit->engineer->employee->name ?? null,
+            ] : null,
+            'customer' => $ticket->customer ? [
+                'id' => $ticket->customer->id,
+                'name' => $ticket->customer->employee->name ?? null,
+                'organization' => $ticket->customer->organization->name ?? null,
+            ] : null,
+            'product' => $ticket->productSerial && $ticket->productSerial->product ? [
+                'id' => $ticket->productSerial->product->id,
+                'name' => $ticket->productSerial->product->name ?? null,
+                'model' => $ticket->productSerial->product->model ?? null,
+                'serial_number' => $ticket->productSerial->serial_number ?? null,
+            ] : null,
+            'status' => $ticket->status?->value ?? $ticket->status,
+            'priority' => $ticket->priority?->value ?? $ticket->priority,
+            'report_pdf' => $pdfMedia ? [
+                'id' => $pdfMedia->id,
+                'url' => $pdfMedia->getUrl(),
+                'file_name' => $pdfMedia->file_name,
+                'size' => $pdfMedia->size,
+            ] : null,
+            'branch' => $ticket->assignedBranch ? [
+                'id' => $ticket->assignedBranch->id,
+                'name' => $ticket->assignedBranch->name ?? null,
+            ] : null,
+            'type' => $ticket->type?->value ?? $ticket->type,
+            // Legacy raw IDs (kept for backward compatibility)
+            'received_by' => $receivedBy,
+            // New enriched fields for UI
+            'received_by_ids' => is_array($receivedBy) ? $receivedBy : [],
+            'received_by_options' => $receivedByOptions,
+            'received_by_display' => $receivedByDisplay,
+            'job_completed' => $reportForm?->job_completed ?? null,
+            'alarm_code' => $reportForm?->alarm_code ?? null,
+            'alarm_description' => $reportForm?->alarm_description ?? null,
+            'created_at' => $visit->created_at?->toISOString(),
+            'started_at' => $visit->started_at?->toISOString(),
+            'ended_at' => $visit->ended_at?->toISOString(),
+        ];
+    }
+
+    public function VisitTicketsReport(Request $request): JsonResponse
+    {
+        $query = $this->buildVisitTicketsQuery($request);
+
+        // Get stats (without pagination)
+        $statsQuery = clone $query;
+        $totalVisits = $statsQuery->count();
+        
+        // Count completed visits (where ticket status is 'complete' OR job_completed is true)
+        $completedQuery = clone $query;
+        $completedCount = $completedQuery->where(function ($q) {
+            $q->whereHas('ticket', function ($subQ) {
+                $subQ->where('status', 'complete');
+            })->orWhereHas('reportForm', function ($subQ) {
+                $subQ->where('job_completed', true);
+            });
+        })->count();
+
+        $stats = [
+            'total_visits' => $totalVisits,
+            'completed_count' => $completedCount,
+        ];
+
+        // Paginate
+        $perPage = $request->input('per_page', 15);
+        $visits = $query->orderBy('created_at', 'desc')
+            ->paginate($perPage);
+
+        // Transform data to match the required format
+        $transformedData = $visits->getCollection()->map(function ($visit) {
+            return $this->transformVisit($visit);
+        });
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'تم استرجاع تقرير الزيارات بنجاح',
+            data: [
+                'data' => $transformedData,
+                'current_page' => $visits->currentPage(),
+                'last_page' => $visits->lastPage(),
+                'per_page' => $visits->perPage(),
+                'total' => $visits->total(),
+                'stats' => $stats,
+            ],
+            status: 200
+        );
+    }
+
+    /**
+     * Export Visit Tickets Report to Excel
+     */
+    public function exportVisitTicketsReport(Request $request)
+    {
+        $query = $this->buildVisitTicketsQuery($request);
+        
+        // Get all visits (no pagination for export)
+        $visits = $query->orderBy('created_at', 'desc')->get();
+
+        $export = new class($visits, $this) implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize {
+            private $visits;
+            private $controller;
+
+            public function __construct($visits, $controller)
+            {
+                $this->visits = $visits;
+                $this->controller = $controller;
+            }
+
+            public function collection()
+            {
+                return $this->visits;
+            }
+
+            public function headings(): array
+            {
+                return [
+                    'الرقم التسلسلي',
+                    'المهندس',
+                    'العميل',
+                    'المنتج',
+                    'الموديل',
+                    'الرقم التسلسلي للمنتج',
+                    'الحالة',
+                    'الأولوية',
+                    'الفرع',
+                    'النوع',
+                    'تم الاستلام بواسطة',
+                    'اكتمال العمل',
+                    'رمز التنبيه',
+                    'وصف التنبيه',
+                    'رابط PDF',
+                    'تاريخ الإنشاء',
+                    'تاريخ البدء',
+                    'تاريخ الانتهاء',
+                ];
+            }
+
+            public function map($visit): array
+            {
+                $transformed = $this->controller->transformVisit($visit, true);
+                
+                return [
+                    $transformed['serial_number'] ?? '',
+                    $transformed['engineer']['name'] ?? '',
+                    $transformed['customer']['name'] ?? '',
+                    $transformed['product']['name'] ?? '',
+                    $transformed['product']['model'] ?? '',
+                    $transformed['product']['serial_number'] ?? '',
+                    $transformed['status'] ?? '',
+                    $transformed['priority'] ?? '',
+                    $transformed['branch']['name'] ?? '',
+                    $transformed['type'] ?? '',
+                    is_string($transformed['received_by']) ? $transformed['received_by'] : (is_array($transformed['received_by']) ? count($transformed['received_by']) . ' items' : ''),
+                    $transformed['job_completed'] ? 'نعم' : 'لا',
+                    $transformed['alarm_code'] ?? '',
+                    $transformed['alarm_description'] ?? '',
+                    $transformed['report_pdf']['url'] ?? '',
+                    $transformed['created_at'] ? Carbon::parse($transformed['created_at'])->format('Y-m-d H:i') : '',
+                    $transformed['started_at'] ? Carbon::parse($transformed['started_at'])->format('Y-m-d H:i') : '',
+                    $transformed['ended_at'] ? Carbon::parse($transformed['ended_at'])->format('Y-m-d H:i') : '',
+                ];
+            }
+        };
+
+        $fileName = 'visit-tickets-report-' . date('Y-m-d-His') . '.xlsx';
+        
+        return Excel::download($export, $fileName);
+    }
+
+    public function organizations(): JsonResponse
+    {
+       $Organizations = Organization::query()->get(['id','name']);
+
+       return $this->apiResponse(
+           statusMessage: 'success',
+           message: 'retrieve organizations ',
+           data: $Organizations,
+           status: 200
+
+       );
+    }
+
+}

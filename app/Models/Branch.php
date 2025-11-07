@@ -22,6 +22,10 @@ class Branch extends Model implements HasMedia
     use InteractsWithMedia,HasPhones, HasActiveFlag;
 
     protected $fillable=['name_en','name_ar','organization_id','address_ar','address_en','latitude','longitude','is_active','state_id','city_id','country_id'];
+   protected $appends=
+       [
+           'name'
+       ];
     public function country(): BelongsTo
     {
         return $this->belongsTo(Country::class);
@@ -118,5 +122,14 @@ class Branch extends Model implements HasMedia
     public function ticketTransfersTo()
     {
         return $this->hasMany(TicketTransfer::class, 'to_branch_id');
+    }
+
+    public function getNameAttribute($value)
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->attributes['name_ar'] ?? $value ?? $this->attributes['name_en'] ?? '';
+        }
+        return $this->attributes['name_en'] ?? $value ?? $this->attributes['name_ar'] ?? '';
     }
 }
