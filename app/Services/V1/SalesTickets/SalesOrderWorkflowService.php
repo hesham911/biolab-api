@@ -4,6 +4,8 @@ namespace App\Services\V1\SalesTickets;
 
 use App\Enum\ProductSerialsStatusEnum;
 use App\Enum\SalesOrderStatusEnum;
+use App\Events\SalesOrderCreated;
+use App\Events\SalesOrderStatusChanged;
 use App\Models\ProductSerial;
 use App\Models\SalesOrder;
 use App\Models\SalesOrderEvent;
@@ -24,6 +26,10 @@ class SalesOrderWorkflowService
             $order->store_assigned_at = now();
             $order->save();
             $this->log($order, null, $order->status->value, 'admin', $payload['created_by_id'] ?? null, 'Created from dashboard');
+            
+            // Fire created event
+            event(new SalesOrderCreated($order));
+            
             return $order->load(['items.product','items.productSerial','customer','branch','delivery','seller','exhibition','stocker']);
         });
     }
@@ -36,6 +42,10 @@ class SalesOrderWorkflowService
             $order->status = SalesOrderStatusEnum::TO_EXHIBITION;
             $order->save();
             $this->log($order, null, $order->status->value, 'seller', $payload['seller_id'] ?? null, 'Created from seller app');
+            
+            // Fire created event
+            event(new SalesOrderCreated($order));
+            
             return $order->load(['items.product','items.productSerial']);
         });
     }
@@ -50,6 +60,10 @@ class SalesOrderWorkflowService
             $order->store_assigned_at = now();
             $order->save();
             $this->log($order, $from, $order->status->value, 'exhibition', $order->exhibition_id, $note);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }
@@ -63,6 +77,10 @@ class SalesOrderWorkflowService
             $order->delivery_assigned_at = now();
             $order->save();
             $this->log($order, $from, $order->status->value, 'stocker', $order->stocker_id, $note);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }
@@ -79,6 +97,10 @@ class SalesOrderWorkflowService
                 $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::SHIPPED);
             }
             $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }
@@ -95,6 +117,10 @@ class SalesOrderWorkflowService
                 $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::DELIVERED);
             }
             $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }
@@ -107,6 +133,10 @@ class SalesOrderWorkflowService
             $order->hold_reason = $reason;
             $order->save();
             $this->log($order, $from, $order->status->value, 'admin', null, $reason);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }
@@ -123,6 +153,10 @@ class SalesOrderWorkflowService
                 $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::AVAILABLE);
             }
             $this->log($order, $from, $order->status->value, 'admin', null, $reason);
+            
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+            
             return $order;
         });
     }

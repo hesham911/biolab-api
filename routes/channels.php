@@ -27,3 +27,9 @@ Broadcast::channel('ticket.{ticketId}', function ($user, int $ticketId) {
     return $policy->view($user, $ticket);
 });
 
+// Public channel - no authorization needed
+// Note: Channel name uses dot (.) not dash (-)
+Broadcast::channel('user.{id}', function ($user, int $id) {
+    return true; // Public channel, anyone can listen
+});
+

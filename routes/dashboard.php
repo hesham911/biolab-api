@@ -26,6 +26,7 @@ use App\Http\Controllers\Api\V1\TicketConversationsController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsController as DSalesTicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsReportsController as DSalesTicketsReportsController;
+use App\Http\Controllers\Api\V1\Dashboard\Notifications\NotificationsController;
 
 Route::prefix('v1/dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
@@ -258,6 +259,15 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{serialId}/download-report', [EquipmentHistoryController::class, 'downloadReport']);
             Route::get('/requiring-attention', [EquipmentHistoryController::class, 'requiringAttention']);
             Route::get('/trends', [EquipmentHistoryController::class, 'trends']);
+        });
+
+        // Notifications routes
+        Route::prefix('notifications')->controller(NotificationsController::class)->group(function () {
+            Route::get('/unread', 'unread');
+            Route::get('/unread-count', 'unreadCount');
+            Route::get('/', 'index');
+            Route::post('/{id}/read', 'markAsRead');
+            Route::post('/read-all', 'markAllAsRead');
         });
     });
 });

@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use App\Trait\HasActiveFlag;
+use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Customer extends Model
 {
-    use SoftDeletes, HasActiveFlag, HasPhones;
+    use SoftDeletes, HasActiveFlag, HasPhones, Notifiable, HasDeviceTokens;
 
     public $role_label = 'عميل';
 

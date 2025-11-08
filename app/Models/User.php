@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
+use App\Trait\HasDeviceTokens;
 use App\Trait\HasLoginMeta;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
@@ -20,7 +21,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, BelongsToBranches, HasActiveFlag, HasLoginMeta;
+    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, BelongsToBranches, HasActiveFlag, HasLoginMeta, HasDeviceTokens;
 
     protected string $guard_name = 'api';
     /**

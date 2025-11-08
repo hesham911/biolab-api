@@ -4,8 +4,10 @@ namespace App\Models;
 
 use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
+use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Spatie\Image\Enums\CropPosition;
@@ -16,7 +18,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Stocker extends Model implements HasMedia
 {
-    use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches;
+    use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches, Notifiable, HasDeviceTokens;
 
     protected $fillable = [
         'is_active',
