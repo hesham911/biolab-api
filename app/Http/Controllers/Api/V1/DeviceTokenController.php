@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Employee;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -12,6 +13,20 @@ use Illuminate\Support\Facades\Validator;
 class DeviceTokenController extends Controller
 {
     use ApiResponse;
+
+    /**
+     * Resolve the actual model that owns device tokens
+     * For Employee users, return their employable (Engineer/Seller/etc)
+     * For regular users, return the user itself
+     */
+    protected function resolveTokenOwner(): mixed
+    {
+        $user = Auth::user();
+        if ($user instanceof Employee && $user->employable) {
+            return $user->employable; // Engineer/Seller/Stocker/Exhibition/Delivery/Customer
+        }
+        return $user; // User (dashboard) or any other model that supports HasDeviceTokens
+    }
 
     /**
      * Register a device token
@@ -32,9 +47,19 @@ class DeviceTokenController extends Controller
             );
         }
 
-        $user = Auth::user();
+        $owner = $this->resolveTokenOwner();
 
-        $deviceToken = $user->registerDeviceToken(
+        if (!method_exists($owner, 'registerDeviceToken')) {
+            return $this->apiResponse(
+                'error',
+                'Current user model does not support device tokens',
+                null,
+                null,
+                422
+            );
+        }
+
+        $deviceToken = $owner->registerDeviceToken(
             $request->input('token'),
             $request->input('platform'),
             $request->input('device_name')
@@ -58,9 +83,19 @@ class DeviceTokenController extends Controller
      */
     public function unregister(Request $request, string $token): JsonResponse
     {
-        $user = Auth::user();
+        $owner = $this->resolveTokenOwner();
 
-        $removed = $user->removeDeviceToken($token);
+        if (!method_exists($owner, 'removeDeviceToken')) {
+            return $this->apiResponse(
+                'error',
+                'Current user model does not support device tokens',
+                null,
+                null,
+                422
+            );
+        }
+
+        $removed = $owner->removeDeviceToken($token);
 
         if (!$removed) {
             return $this->apiResponse(
@@ -83,9 +118,19 @@ class DeviceTokenController extends Controller
      */
     public function index(): JsonResponse
     {
-        $user = Auth::user();
+        $owner = $this->resolveTokenOwner();
 
-        $tokens = $user->deviceTokens()
+        if (!method_exists($owner, 'deviceTokens')) {
+            return $this->apiResponse(
+                'error',
+                'Current user model does not support device tokens',
+                null,
+                null,
+                422
+            );
+        }
+
+        $tokens = $owner->deviceTokens()
             ->orderByDesc('last_used_at')
             ->get()
             ->map(fn($token) => [
