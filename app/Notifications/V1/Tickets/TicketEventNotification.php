@@ -148,7 +148,7 @@ class TicketEventNotification extends Notification
             ],
             'status_changed' => [
                 'title' => 'تغيير حالة تذكرة الصيانة',
-                'body' => "تم تغيير حالة تذكرة الصيانة #{$ticketId} إلى {$this->extraData['new_status'] ?? 'حالة جديدة'}",
+                'body' => "تم تغيير حالة تذكرة الصيانة #{$ticketId} إلى " . ($this->extraData['new_status'] ?? 'حالة جديدة'),
                 'route' => "/tickets/{$ticketId}",
             ],
             'need_signature' => [

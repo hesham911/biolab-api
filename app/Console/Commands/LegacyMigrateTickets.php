@@ -219,15 +219,15 @@ class LegacyMigrateTickets extends Command
             // Work details
             'work_summary' => trim($achievementReport['description'] ?? '') ?: null,
             'action' => $action ?: null,
-            'actions_taken' => !empty($actionsTaken) ? $actionsTaken : null,
+            'actions_taken' => !empty($actionsTaken) ? json_encode($actionsTaken) : null,
             
             // Materials
             'mat_no' => $matNo ?: null,
             'quantity' => $qty > 0 ? (int)$qty : null,
-            'materials_used' => !empty($materialsUsed) ? $materialsUsed : null,
+            'materials_used' => !empty($materialsUsed) ? json_encode($materialsUsed) : null,
             
             // Received by checklist
-            'received_by' => !empty($receivedByIds) ? $receivedByIds : null,
+            'received_by' => !empty($receivedByIds) ? json_encode($receivedByIds) : null,
         ];
     }
 

@@ -184,7 +184,7 @@ class SalesOrderEventNotification extends Notification
             ],
             'status_changed' => [
                 'title' => 'تغيير حالة طلب البيع',
-                'body' => "تم تغيير حالة الطلب {$orderCode} إلى {$this->extraData['new_status'] ?? 'حالة جديدة'}",
+                'body' => "تم تغيير حالة الطلب {$orderCode} إلى " . ($this->extraData['new_status'] ?? 'حالة جديدة'),
                 'route' => "/sales-orders/{$this->salesOrder->id}",
             ],
             default => [
