@@ -24,7 +24,7 @@ class NotificationRecipientResolver
             $ticket->customer?->branches->pluck('id')->toArray(),
         ])->flatten()->filter()->unique()->values();
 
-        return $this->getUsersWithPermission('tickets.read', $branchIds);
+        return $this->getUsersWithPermission('ticket-show', $branchIds);
     }
 
     /**
@@ -37,7 +37,7 @@ class NotificationRecipientResolver
     {
         $branchIds = collect([$salesOrder->branch_id])->filter();
 
-        return $this->getUsersWithPermission('sales.read', $branchIds);
+        return $this->getUsersWithPermission('sales-ticket-show', $branchIds);
     }
 
     /**
