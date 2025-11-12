@@ -24,7 +24,8 @@ class Branch extends Model implements HasMedia
     protected $fillable=['name_en','name_ar','organization_id','address_ar','address_en','latitude','longitude','is_active','state_id','city_id','country_id'];
    protected $appends=
        [
-           'name'
+           'name',
+           'city_name'
        ];
     public function country(): BelongsTo
     {
@@ -131,5 +132,10 @@ class Branch extends Model implements HasMedia
             return $this->attributes['name_ar'] ?? $value ?? $this->attributes['name_en'] ?? '';
         }
         return $this->attributes['name_en'] ?? $value ?? $this->attributes['name_ar'] ?? '';
+    }
+
+    public function getCityNameAttribute()
+    {
+        return $this->city?->name?? null;
     }
 }

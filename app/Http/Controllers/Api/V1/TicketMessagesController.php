@@ -31,7 +31,7 @@ class TicketMessagesController extends Controller
 
         // Paginate messages
         $messages = $ticket->messages()
-            ->with('user')
+            ->with('sender', 'conversation')
             ->orderBy('created_at', 'asc')
             ->paginate(50);
 

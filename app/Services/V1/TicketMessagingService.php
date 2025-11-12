@@ -4,6 +4,7 @@ namespace App\Services\V1;
 
 use App\Events\TicketMessageCreated;
 use App\Models\Ticket;
+use App\Models\TicketConversation;
 use App\Models\TicketMessage;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -15,20 +16,22 @@ class TicketMessagingService
      */
     public function createMessage(
         Ticket $ticket,
-        User $user,
+        $user,
         string $message,
         array $attachments = []
     ): TicketMessage {
         return DB::transaction(function () use ($ticket, $user, $message, $attachments) {
-            // Determine sender role
-            $senderRole = $this->determineSenderRole($user);
+            // Get or create an open conversation
+            $conversation = $this->getOrCreateOpenConversation($ticket, $user);
 
             // Create message
             $ticketMessage = TicketMessage::create([
                 'ticket_id' => $ticket->id,
-                'user_id' => $user->id,
-                'sender_role' => $senderRole,
+                'ticket_conversation_id' => $conversation->id,
+                'sender_type' => get_class($user),
+                'sender_id' => $user->id,
                 'message' => $message,
+                'created_at' => now(),
             ]);
 
             // Attach files if provided
@@ -39,34 +42,39 @@ class TicketMessagingService
                 }
             }
 
+            // Reload message with relationships for broadcasting
+            $ticketMessage = $ticketMessage->fresh(['sender', 'conversation']);
+
             // Broadcast message created event
             event(new TicketMessageCreated($ticketMessage));
 
-            return $ticketMessage->fresh();
+            return $ticketMessage;
         });
     }
 
     /**
-     * Determine sender role based on user
+     * Get or create an open conversation for the ticket
      */
-    private function determineSenderRole(User $user): string
+    private function getOrCreateOpenConversation(Ticket $ticket, $user): TicketConversation
     {
-        // Check if User model (admin/dashboard user)
-        if ($user instanceof \App\Models\User) {
-            return 'admin';
+        // Try to get the latest open conversation
+        $conversation = $ticket->conversations()
+            ->whereNull('closed_at')
+            ->latest('created_at')
+            ->first();
+
+        // If no open conversation exists, create one
+        if (!$conversation) {
+            $conversation = TicketConversation::create([
+                'ticket_id' => $ticket->id,
+                'opened_by_type' => get_class($user),
+                'opened_by_id' => $user->id,
+                'reason' => 'New message conversation',
+                'created_at' => now(),
+            ]);
         }
 
-        // Check if Employee model
-        if ($user instanceof \App\Models\Employee) {
-            if ($user->isEngineer()) {
-                return 'engineer';
-            }
-            if ($user->isCustomer()) {
-                return 'customer';
-            }
-        }
-
-        return 'user';
+        return $conversation;
     }
-}
 
+}

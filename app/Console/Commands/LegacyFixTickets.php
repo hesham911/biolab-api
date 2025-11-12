@@ -284,7 +284,7 @@ class LegacyFixTickets extends Command
         array_shift($csv); // Remove header
 
         // Search in images folder
-        $imagesPath = '/Users/hanafawy/Herd/old-biolab/images/';
+        $imagesPath = config('legacy_import.legacy_images_path');
         
         foreach ($csv as $row) {
             if (count($row) < 4) {
@@ -299,13 +299,13 @@ class LegacyFixTickets extends Command
             }
 
             // Check in images folder
-            if (file_exists($imagesPath . $filename)) {
+            if (file_exists($imagesPath . '/' . $filename)) {
                 $ticket = DB::table('tickets')->where('id', $ticketId)->first();
                 if ($ticket) {
                     try {
                         $ticketModel = \App\Models\Ticket::find($ticketId);
                         if ($ticketModel) {
-                            $ticketModel->addMedia($imagesPath . $filename)
+                            $ticketModel->addMedia($imagesPath . '/' . $filename)
                                 ->preservingOriginal()
                                 ->toMediaCollection('attachments');
                             $found++;

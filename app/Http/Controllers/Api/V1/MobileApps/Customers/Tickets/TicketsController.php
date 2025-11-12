@@ -50,7 +50,10 @@ class TicketsController extends Controller
             'productSerial.product',
             'assignedEngineer.employee',
             'assignedBranch',
-            'clientRequestDetails'
+            'clientRequestDetails',
+            'visits',
+            'visits.media',
+            'media'
         ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
 
 
@@ -128,9 +131,11 @@ class TicketsController extends Controller
             'clientRequestDetails',
             'visits.reportForm',
             'visits.signatures',
+            'visits.media',
             'transfers.fromBranch',
             'transfers.toBranch',
-            'transfers.transferredBy'
+            'transfers.transferredBy',
+            'media'
         ]);
 
         return $this->apiResponse(

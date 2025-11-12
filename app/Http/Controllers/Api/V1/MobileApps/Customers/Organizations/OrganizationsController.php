@@ -20,7 +20,13 @@ class OrganizationsController
     {
         $user = $request->user();
 
-        $customer =  $user->load('employable','employable.phones','employable.organization','employable.branches','employable.branches.customers.employee');
+        $customer =  $user->load(
+            'employable',
+            'employable.phones',
+            'employable.organization',
+            'employable.branches',
+            'employable.branches.customers.employee'
+        );
 
         return $this->apiResponse(
             statusMessage: 'success',

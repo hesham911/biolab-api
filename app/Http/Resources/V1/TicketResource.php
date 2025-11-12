@@ -76,7 +76,7 @@ class TicketResource extends JsonResource
                     'alarm_code' => $this->clientRequestDetails->alarm_code,
                     'alarm_message' => $this->clientRequestDetails->alarm_message,
                     'order_type' => $this->clientRequestDetails->order_type,
-                    'attachments' => $this->when($this->relationLoaded('media'), function () {
+                    'client_attachments' => $this->when($this->relationLoaded('media'), function () {
                         return $this->getMedia('attachments')->map(function ($media) {
                             $data = [
                                 'id' => $media->id,
@@ -111,6 +111,26 @@ class TicketResource extends JsonResource
                         'duration_minutes' => $visit->getDurationInMinutes(),
                         'engineer' => $visit->engineer->employee->name ?? null,
 
+                        'attachment' => $visit->when($visit->relationLoaded('media'), function () use($visit) {
+                            return $visit->getMedia('report_pdf')->map(function ($media) {
+
+                                $data = [
+                                    'id' => $media->id,
+                                    'name' => $media->name,
+                                    'file_name' => $media->file_name,
+                                    'mime_type' => $media->mime_type,
+                                    'size' => $media->size,
+                                    'url' => $media->getUrl(),
+                                ];
+
+                                // Add thumbnail URL for images
+                                if (str_starts_with($media->mime_type, 'image/')) {
+                                    $data['thumbnail_url'] = $media->getUrl('thumb');
+                                }
+
+                                return $data;
+                            });
+                        }),
                         // هنا التعديل
                         'report_form' => $visit->reportForm ? [
                             'id' => $visit->reportForm->id,
@@ -172,26 +192,6 @@ class TicketResource extends JsonResource
                         'transferred_by' => $transfer->transferredBy->name,
                         'transferred_at' => $transfer->created_at->toISOString(),
                     ];
-                });
-            }),
-
-            'attachments' => $this->when($this->relationLoaded('media'), function () {
-                return $this->getMedia('attachments')->map(function ($media) {
-                    $data = [
-                        'id' => $media->id,
-                        'name' => $media->name,
-                        'file_name' => $media->file_name,
-                        'mime_type' => $media->mime_type,
-                        'size' => $media->size,
-                        'url' => $media->getUrl(),
-                    ];
-
-                    // Add thumbnail URL for images
-                    if (str_starts_with($media->mime_type, 'image/')) {
-                        $data['thumbnail_url'] = $media->getUrl('thumb');
-                    }
-
-                    return $data;
                 });
             }),
 

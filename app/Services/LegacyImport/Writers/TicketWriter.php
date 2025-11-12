@@ -295,9 +295,11 @@ class TicketWriter
     protected function resolveDocumentPath(string $filename): string
     {
         $legacyDocsPath = config('legacy_import.legacy_docs_path');
+        $legacyImagesPath = config('legacy_import.legacy_images_path');
         
-        // Try multiple possible paths
+        // Try multiple possible paths (images first, then docs)
         $paths = [
+            $legacyImagesPath . '/' . $filename,
             $legacyDocsPath . '/' . $filename,
             dirname($legacyDocsPath) . '/images/' . $filename,
             dirname($legacyDocsPath) . '/upload/' . $filename,

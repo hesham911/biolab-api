@@ -29,12 +29,12 @@ class SubmitReportFormRequest extends FormRequest
             // Step 2: Job details
             'job_completed' => 'required|boolean',
             'instrument_working' => 'required|boolean',
-            'mat_no' => 'sometimes|string|max:100',
+            'mat_no' => 'sometimes|string|max:255',// TODO:- make it as text not string
             'description' => 'sometimes|string|max:1000',
             'quantity' => 'sometimes|integer|min:1',
             
             // Step 3: Alarm and action
-            'alarm_code' => 'required|string|max:100',
+            'alarm_code' => 'required|string|max:255',// TODO:- make it as text not string
             'alarm_description' => 'sometimes|string|max:1000',
             'action' => 'required|string|max:1000',
             'note' => 'sometimes|string|max:1000',

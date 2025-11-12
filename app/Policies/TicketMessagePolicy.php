@@ -33,12 +33,21 @@ class TicketMessagePolicy
     {
         // Only super admin or message owner can delete
         if ($user instanceof \App\Models\User) {
-            // Admin users
-            return $user->hasRole(['super-admin', 'super_admin']);
+            // Admin users can delete if they are super admin OR if they are the message owner
+            if ($user->hasRole(['super-admin', 'super_admin'])) {
+                return true;
+            }
+            
+            // Check if admin is the message owner
+            return $message->sender_type === 'App\Models\User' && $message->sender_id === $user->id;
         }
 
-        // Message owner
-        return $message->user_id === $user->id;
+        // For employees, check if they are the message owner
+        if ($user instanceof \App\Models\Employee) {
+            return $message->sender_type === 'App\Models\Employee' && $message->sender_id === $user->id;
+        }
+
+        return false;
     }
 }
 

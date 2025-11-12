@@ -62,7 +62,7 @@ class Part1Importer
             foreach ($rows as $r) {
                 $payload = [
                     'name_ar'    => $r['type_name'] ?? '',
-                    'name_en'    => $r['type_desc'] ?? ($r['type_name'] ?? ''),
+                    'name_en'    => $r['type_name'] ?? '',
                     'role_scope' => 'client',
                     'code'       => 'legacy-'.$r['type_id'],
                     'is_active'  => 1,

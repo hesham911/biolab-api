@@ -616,6 +616,14 @@ class LegacyMigrateTickets extends Command
                         }
                     }
 
+                    // Attach images to ticket (pst_img from post table)
+                    $images = array_filter(array_map('trim', explode(',', $post['pst_img'] ?? '')));
+                    foreach ($images as $img) {
+                        if ($img) {
+                            $writer->attachDocument($ticket, $img, 'attachments');
+                        }
+                    }
+
                     $imported++;
                 }
             }

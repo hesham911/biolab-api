@@ -60,6 +60,9 @@ return [
     // Legacy documents path
     'legacy_docs_path' => env('LEGACY_DOCS_PATH', '/Users/hanafawy/Herd/old-biolab/docs'),
 
+    // Legacy images path
+    'legacy_images_path' => env('LEGACY_IMAGES_PATH', '/Users/hanafawy/Herd/old-biolab/images'),
+
     // Reports output path
     'reports_output_path' => storage_path('app/public/reports'),
 

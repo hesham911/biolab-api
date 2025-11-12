@@ -50,7 +50,7 @@ class UpdateCustomerRequest extends FormRequest
             'branches.id'           => ['sometimes','nullable', Rule::exists('branches', 'id')],
             'customers.*.id'        => ['nullable', 'integer'],
             'customers.*.name'      => ['sometimes', 'string', 'max:255'],
-            'customers.*.username'  => ['sometimes', 'string', 'max:255'],
+            'customers.*.username'  => ['sometimes', 'string', 'max:255'], //TODO:- add validation for username unique
             'customers.*.password'  => ['sometimes','string', 'min:8'],
             'customers.*.phones'    => ['sometimes', 'array'],
             'customers.*.phones.*.number'  => ['required_with:phones', 'string', 'max:32'],

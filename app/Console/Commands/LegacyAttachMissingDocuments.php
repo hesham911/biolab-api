@@ -30,8 +30,8 @@ class LegacyAttachMissingDocuments extends Command
         $attached = 0;
 
         $searchPaths = [
-            '/Users/hanafawy/Herd/old-biolab/images/',
-            '/Users/hanafawy/Herd/old-biolab/docs/',
+            config('legacy_import.legacy_images_path'),
+            config('legacy_import.legacy_docs_path'),
         ];
 
         foreach ($csv as $row) {
@@ -48,8 +48,8 @@ class LegacyAttachMissingDocuments extends Command
 
             $filePath = null;
             foreach ($searchPaths as $basePath) {
-                if (file_exists($basePath . $filename)) {
-                    $filePath = $basePath . $filename;
+                if (file_exists($basePath . '/' . $filename)) {
+                    $filePath = $basePath . '/' . $filename;
                     $found++;
                     break;
                 }

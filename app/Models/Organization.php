@@ -22,6 +22,9 @@ class Organization extends Model implements HasMedia
         'is_active' => 'boolean'
     ];
 
+    public $appends =[
+        'organization_type'
+    ];
     public function type(): BelongsTo
     {
         return $this->belongsTo(OrganizationType::class,'type_id');
@@ -59,5 +62,18 @@ class Organization extends Model implements HasMedia
 
         $this->addMediaConversion('square-center')
             ->crop(400, 400, CropPosition::Center);
+    }
+
+    public function getOrganizationTypeAttribute()
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->type?->name_ar;
+        }elseif (str_starts_with($locale, 'en')){
+            return $this->type?->name_en;
+        }else{
+            return '33';
+        }
+
     }
 }
