@@ -73,7 +73,7 @@ class AuthController extends Controller
             );
         }
 
-        if (! $employee->is_active) {
+        if (! $employee->employable?->is_active) {
             return $this->apiResponse(
                 'error',
                 __('auth.failed'),
