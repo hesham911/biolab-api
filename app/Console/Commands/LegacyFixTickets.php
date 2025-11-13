@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 class LegacyFixTickets extends Command
 {
     protected $signature = 'legacy:fix:tickets';
-    protected $description = 'إصلاح التذاكر المنقولة لتحقيق نقل 100%';
+	protected $description = 'إصلاح التذاكر المنقولة لتحقيق نقل 100% [Deprecated: استخدم legacy:migrate:all]';
 
     public function handle(): int
     {

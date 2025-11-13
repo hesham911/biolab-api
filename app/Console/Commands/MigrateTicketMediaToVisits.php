@@ -22,7 +22,7 @@ class MigrateTicketMediaToVisits extends Command
      *
      * @var string
      */
-    protected $description = 'Migrate media files from Ticket to TicketVisit';
+	protected $description = 'Migrate media files from Ticket to TicketVisit [Deprecated: Use legacy:migrate:all]';
 
     /**
      * Execute the console command.

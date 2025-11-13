@@ -5,6 +5,12 @@ namespace App\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use App\Models\Ticket;
+use App\Models\TicketVisit;
+use App\Services\LegacyImport\Readers\PostsReader;
+use App\Services\LegacyImport\Transformers\TicketTransformer;
+use App\Services\LegacyImport\Writers\TicketWriter;
 use Symfony\Component\Process\Process;
 
 class LegacyMigrateAll extends Command
@@ -12,7 +18,7 @@ class LegacyMigrateAll extends Command
     protected $signature = 'legacy:migrate:all
                 {--dry : Dry-run mode}
                 {--limit= : Limit per section}
-                {--skip= : Skip phases (comma-separated: seeders,part1,part2,users,tickets,sales)}
+				{--skip= : Skip phases (comma-separated: seeders,part1,part2,branches,users,tickets,visits_repair,media,fixes,analysis,status,sales)}
             ';
 
     protected $description = 'تشغيل جميع عمليات النقل بالترتيب الصحيح';
@@ -213,49 +219,57 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 6: Fix ticket visits from pst_repair
-        if (!in_array('tickets', $skip)) {
-            $this->runPhase('Fix Ticket Visits from pst_repair', function() use ($limit, $dry) {
-                $options = array_filter([
-                    '--limit' => $limit,
-                    '--dry-run' => $dry ? true : null,
-                ]);
-                
-                Artisan::call('legacy:fix:ticket-visits-from-pst-repair', $options);
-                $output = Artisan::output();
-                
-                preg_match('/Fixed \(converted to visits\): (\d+)/', $output, $fixed);
-                preg_match('/Skipped: (\d+)/', $output, $skipped);
-                preg_match('/Errors: (\d+)/', $output, $errors);
-                
-                return [
-                    'fixed' => (int)($fixed[1] ?? 0),
-                    'skipped' => (int)($skipped[1] ?? 0),
-                    'errors' => (int)($errors[1] ?? 0),
-                ];
-            });
-        }
+		// Phase 6: Fix ticket visits from pst_repair (inlined)
+		if (!in_array('visits_repair', $skip)) {
+			$this->runPhase('Fix Ticket Visits from pst_repair', function() use ($limit, $dry) {
+				$stats = $this->inlineFixTicketVisitsFromPstRepair(
+					$limit ? (int)$limit : null,
+					(bool)$dry
+				);
+				return $stats;
+			});
+		}
 
-        // Phase 7: Fix missing tickets and equipment (if not dry run)
-        if (!in_array('tickets', $skip) && !$dry) {
-            $this->runPhase('Fix Missing Tickets & Equipment', function() {
-                Artisan::call('legacy:fix:tickets');
-                $output = Artisan::output();
-                
-                preg_match('/تم إنشاء (\d+) product_serial/', $output, $serials);
-                preg_match('/تم تعيين (\d+) تذكرة/', $output, $assigned);
-                preg_match('/تم العثور على (\d+) ملف/', $output, $docs);
-                
-                return [
-                    'created_serials' => (int)($serials[1] ?? 0),
-                    'assigned_tickets' => (int)($assigned[1] ?? 0),
-                    'found_documents' => (int)($docs[1] ?? 0),
-                ];
-            });
-        }
+		// Phase 7: Media handling (attach missing docs + migrate attachments to visits)
+		if (!in_array('media', $skip)) {
+			$this->runPhase('Media Handling', function() use ($dry) {
+				$attachStats = $this->attachMissingDocumentsFromReport((bool)$dry);
+				$migrateStats = $this->migrateTicketAttachmentsToVisits((bool)$dry);
+				return [
+					'attach_found' => $attachStats['found'] ?? 0,
+					'attach_attached' => $attachStats['attached'] ?? 0,
+					'attach_not_found' => $attachStats['not_found'] ?? 0,
+					'migrated' => $migrateStats['migrated'] ?? 0,
+					'migrated_skipped' => $migrateStats['skipped'] ?? 0,
+					'migrated_errors' => $migrateStats['errors'] ?? 0,
+				];
+			});
+		}
 
-        // Phase 8: Analyze missing posts
-        if (!in_array('tickets', $skip) && !$dry) {
+		// Phase 8: Ticket fixes (serials + assignments) - inlined
+		if (!in_array('fixes', $skip)) {
+			$this->runPhase('Fix Missing Tickets & Equipment', function() use ($dry) {
+				if ($dry) {
+					// Estimate only
+					return [
+						'created_serials' => 0,
+						'assigned_tickets' => 0,
+						'found_documents' => 0,
+						'dry_run' => true,
+					];
+				}
+				$createdSerials = $this->createMissingProductSerials();
+				$assignedTickets = $this->assignEngineersAndBranches();
+				// Reuse earlier attach results not needed; already in media phase
+				return [
+					'created_serials' => $createdSerials,
+					'assigned_tickets' => $assignedTickets,
+				];
+			});
+		}
+
+		// Phase 9: Analyze missing posts
+		if (!in_array('analysis', $skip) && !$dry) {
             $this->runPhase('Analyze Missing Posts', function() {
                 $ticketMap = json_decode(
                     DB::table('import_state')->where('section', 'ticket_map')->value('id_map') ?? '{}',
@@ -367,8 +381,8 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 9: Verify and fix ticket statuses (if not dry run)
-        if (!in_array('tickets', $skip) && !$dry) {
+		// Phase 10: Verify and fix ticket statuses (if not dry run)
+		if (!in_array('status', $skip) && !$dry) {
             $this->runPhase('Verify & Fix Ticket Statuses', function() {
                 // Analyze ticket statuses
                 $analysis = $this->analyzeTicketStatuses();
@@ -393,7 +407,7 @@ class LegacyMigrateAll extends Command
             });
         }
 
-        // Phase 10: Sales Orders
+		// Phase 11: Sales Orders
         if (!in_array('sales', $skip)) {
             $this->runPhase('Sales Orders', function() use ($limit) {
                 $options = array_filter([
@@ -425,15 +439,496 @@ class LegacyMigrateAll extends Command
             $this->runPostMigrationTests();
         }
 
-        $elapsed = round(microtime(true) - $this->startTime, 2);
-        $this->newLine();
-        $this->info("⏱️  Total time: {$elapsed}s");
-        $this->info('══════════════════════════════════════════════════════════════');
-        $this->info('✅ Migration completed successfully!');
-        $this->info('══════════════════════════════════════════════════════════════');
+		$elapsed = round(microtime(true) - $this->startTime, 2);
+		$this->newLine();
+		$this->info("⏱️  Total time: {$elapsed}s");
+		$this->info('══════════════════════════════════════════════════════════════');
+		$this->info('✅ Migration completed successfully!');
+		$this->info('══════════════════════════════════════════════════════════════');
 
-        return 0;
-    }
+		return 0;
+	}
+
+	/**
+	 * Attach missing documents from the tickets_missing_documents.csv report.
+	 * Honors dry-run by counting without writing.
+	 */
+	protected function attachMissingDocumentsFromReport(bool $isDryRun): array
+	{
+		$reportPath = storage_path('app/public/import-reports/tickets_missing_documents.csv');
+		if (!file_exists($reportPath)) {
+			return ['found' => 0, 'attached' => 0, 'not_found' => 0];
+		}
+
+		$rows = array_map('str_getcsv', file($reportPath));
+		if (!empty($rows)) {
+			array_shift($rows);
+		}
+
+		$searchPaths = [
+			config('legacy_import.legacy_images_path'),
+			config('legacy_import.legacy_docs_path'),
+		];
+
+		$found = 0;
+		$attached = 0;
+		$notFound = 0;
+
+		foreach ($rows as $row) {
+			if (count($row) < 3) {
+				continue;
+			}
+			$ticketId = (int)($row[1] ?? 0);
+			$filename = trim((string)($row[2] ?? ''));
+			if ($ticketId <= 0 || $filename === '') {
+				continue;
+			}
+			$filePath = null;
+			foreach ($searchPaths as $base) {
+				if ($base && file_exists(rtrim($base, '/') . '/' . $filename)) {
+					$filePath = rtrim($base, '/') . '/' . $filename;
+					break;
+				}
+			}
+			if (!$filePath) {
+				$notFound++;
+				continue;
+			}
+			$found++;
+			if ($isDryRun) {
+				continue;
+			}
+			$ticket = Ticket::find($ticketId);
+			if (!$ticket) {
+				continue;
+			}
+			try {
+				$ticket->addMedia($filePath)
+					->preservingOriginal()
+					->toMediaCollection('attachments');
+				$attached++;
+			} catch (\Throwable $e) {
+				// ignore and continue
+			}
+		}
+
+		return ['found' => $found, 'attached' => $attached, 'not_found' => $notFound];
+	}
+
+	/**
+	 * Migrate Ticket attachments to TicketVisit report_pdf collection.
+	 */
+	protected function migrateTicketAttachmentsToVisits(bool $isDryRun): array
+	{
+		$mediaFiles = Media::where('model_type', Ticket::class)
+			->where('collection_name', 'attachments')
+			->get();
+
+		$migrated = 0;
+		$skipped = 0;
+		$errors = 0;
+
+		foreach ($mediaFiles as $media) {
+			try {
+				$ticket = Ticket::find($media->model_id);
+				if (!$ticket) {
+					$skipped++;
+					continue;
+				}
+				$visit = $ticket->visits()
+					->with('reportForm')
+					->orderBy('visit_no', 'desc')
+					->get()
+					->firstWhere('reportForm', '!=', null);
+				if (!$visit) {
+					$visit = $ticket->visits()->orderBy('visit_no', 'desc')->first();
+				}
+				if (!$visit) {
+					$skipped++;
+					continue;
+				}
+				$existing = $visit->getMedia('report_pdf')
+					->where('file_name', $media->file_name)
+					->first();
+				if ($existing) {
+					if (!$isDryRun) {
+						$media->delete();
+					}
+					$migrated++;
+					continue;
+				}
+				if ($isDryRun) {
+					$migrated++;
+					continue;
+				}
+				$filePath = $media->getPath();
+				if (!file_exists($filePath)) {
+					$skipped++;
+					continue;
+				}
+				$visit->addMedia($filePath)
+					->usingName($media->name)
+					->usingFileName($media->file_name)
+					->toMediaCollection('report_pdf');
+				$media->delete();
+				$migrated++;
+			} catch (\Throwable $e) {
+				$errors++;
+				continue;
+			}
+		}
+
+		return ['migrated' => $migrated, 'skipped' => $skipped, 'errors' => $errors];
+	}
+
+	/**
+	 * From LegacyFixTickets: create missing product_serials.
+	 */
+	protected function createMissingProductSerials(): int
+	{
+		$created = 0;
+		$tickets = DB::table('tickets')->whereNull('product_serial_id')->get();
+		$ticketMap = json_decode(
+			DB::table('import_state')->where('section', 'ticket_map')->value('id_map') ?? '{}',
+			true
+		);
+		$reverseMap = array_flip($ticketMap);
+
+		foreach ($tickets as $ticket) {
+			$postId = $reverseMap[$ticket->id] ?? null;
+			if (!$postId) {
+				continue;
+			}
+			$post = DB::connection('mysql_legacy')->table('post')->where('pst_id', $postId)->first();
+			if (!$post || !$post->pst_equipment) {
+				continue;
+			}
+			$eqp = DB::connection('mysql_legacy')->table('equipment')->where('eqp_id', $post->pst_equipment)->first();
+			if (!$eqp) {
+				continue;
+			}
+			$productName = trim($eqp->eqp_name) ?: 'Unknown Equipment';
+			$product = DB::table('products')
+				->where('name_en', $productName)
+				->where('manufacturer', $eqp->eqp_mnfctr ?? '')
+				->where('model', $eqp->eqp_model ?? '')
+				->first();
+			$productId = $product ? $product->id : DB::table('products')->insertGetId([
+				'name_en' => $productName,
+				'name_ar' => $productName,
+				'manufacturer' => $eqp->eqp_mnfctr ?? '',
+				'model' => $eqp->eqp_model ?? '',
+				'description_en' => $eqp->eqp_details ?? '',
+				'description_ar' => $eqp->eqp_details ?? '',
+				'price' => $eqp->eqp_price ?? 0,
+				'is_active' => true,
+				'created_at' => now(),
+				'updated_at' => now(),
+			]);
+
+			$serialNumber = 'EQP_' . $post->pst_equipment;
+			$existingSerial = DB::table('product_serials')->where('serial_number', $serialNumber)->first();
+			$serialIdToUse = $existingSerial->id ?? null;
+			if (!$serialIdToUse) {
+				$customer = DB::table('customers')->where('id', $ticket->customer_id)->first();
+				$serialIdToUse = DB::table('product_serials')->insertGetId([
+					'product_id' => $productId,
+					'serial_number' => $serialNumber,
+					'organization_id' => $customer->organization_id ?? null,
+					'status' => 'working',
+					'legacy_customer_id' => $post->pst_cstm,
+					'created_at' => now(),
+					'updated_at' => now(),
+				]);
+				$created++;
+			}
+			DB::table('tickets')->where('id', $ticket->id)->update(['product_serial_id' => $serialIdToUse]);
+		}
+		return $created;
+	}
+
+	/**
+	 * From LegacyFixTickets: assign engineers and branches heuristically.
+	 */
+	protected function assignEngineersAndBranches(): int
+	{
+		$assigned = 0;
+		$tickets = DB::table('tickets')->whereNull('assigned_engineer_id')->get();
+		$ticketMap = json_decode(
+			DB::table('import_state')->where('section', 'ticket_map')->value('id_map') ?? '{}',
+			true
+		);
+		$reverseMap = array_flip($ticketMap);
+		$engineerMap = DB::table('legacy_user_ids')
+			->where('legacy_job_type', 'Technical Support')
+			->pluck('userable_id', 'legacy_usr_id')
+			->toArray();
+
+		foreach ($tickets as $ticket) {
+			$postId = $reverseMap[$ticket->id] ?? null;
+			if (!$postId) {
+				continue;
+			}
+			$post = DB::connection('mysql_legacy')->table('post')->where('pst_id', $postId)->first();
+			if (!$post) {
+				continue;
+			}
+			$engineerId = null;
+			$branchId = null;
+			if ($post->pst_usr && $post->pst_usr > 0) {
+				$engineerId = $engineerMap[$post->pst_usr] ?? null;
+			}
+			if (!$engineerId && $ticket->assigned_branch_id) {
+				$branchable = DB::table('branchables')
+					->where('branch_id', $ticket->assigned_branch_id)
+					->where('branchable_type', 'App\\Models\\Engineer')
+					->first();
+				if ($branchable) {
+					$engineerId = $branchable->branchable_id;
+					$branchId = $ticket->assigned_branch_id;
+				}
+			}
+			if (!$engineerId) {
+				$customer = DB::table('customers')->where('id', $ticket->customer_id)->first();
+				if ($customer) {
+					$customerBranch = DB::table('branch_customer')->where('customer_id', $customer->id)->first();
+					if ($customerBranch) {
+						$clientBranch = DB::table('branches')->where('id', $customerBranch->branch_id)->first();
+						if ($clientBranch) {
+							$companyBranch = DB::table('branches')
+								->where('organization_id', config('legacy_import.company_org_id'))
+								->where('city_id', $clientBranch->city_id)
+								->first();
+							if ($companyBranch) {
+								$branchId = $companyBranch->id;
+								$branchable = DB::table('branchables')
+									->where('branch_id', $branchId)
+									->where('branchable_type', 'App\\Models\\Engineer')
+									->first();
+								if ($branchable) {
+                                    $engineerId = $branchable->branchable_id;
+                                }
+							}
+						}
+					}
+				}
+			}
+			if (!$engineerId) {
+				$engineerId = DB::table('engineers')->orderBy('id')->value('id');
+			}
+			if ($engineerId || $branchId) {
+				$updates = [];
+				if ($engineerId) {
+					$updates['assigned_engineer_id'] = $engineerId;
+					if (!$branchId) {
+						$engineer = DB::table('engineers')->where('id', $engineerId)->first();
+						if ($engineer && $engineer->current_branch_id) {
+							$branchId = $engineer->current_branch_id;
+						}
+					}
+				}
+				if ($branchId) {
+					$updates['assigned_branch_id'] = $branchId;
+				}
+				if (!empty($updates)) {
+					DB::table('tickets')->where('id', $ticket->id)->update($updates);
+					$assigned++;
+				}
+			}
+		}
+		return $assigned;
+	}
+
+	/**
+	 * Inline logic from LegacyFixTicketVisitsFromPstRepair.
+	 */
+	protected function inlineFixTicketVisitsFromPstRepair(?int $limit, bool $isDryRun): array
+	{
+		/** @var PostsReader $reader */
+		$reader = app(PostsReader::class);
+		/** @var TicketTransformer $transformer */
+		$transformer = app(TicketTransformer::class);
+		/** @var TicketWriter $writer */
+		$writer = app(TicketWriter::class);
+
+		$ticketMapJson = DB::table('import_state')->where('section', 'ticket_map')->value('id_map');
+		$ticketMap = $ticketMapJson ? json_decode($ticketMapJson, true) : [];
+		$engineerMap = DB::table('legacy_user_ids')
+			->where('legacy_job_type', 'Technical Support')
+			->pluck('userable_id', 'legacy_usr_id')
+			->toArray();
+
+		$query = DB::connection('mysql_legacy')
+			->table('post')
+			->where('pst_repair', '!=', 0)
+			->whereNotNull('pst_repair')
+			->orderBy('pst_id');
+		if ($limit) {
+			$query->limit($limit);
+		}
+		$posts = $query->get();
+
+		$fixed = 0;
+		$skipped = 0;
+		$errors = 0;
+
+		foreach ($posts as $post) {
+			try {
+				$postId = (int)$post->pst_id;
+				$parentPostId = (int)$post->pst_repair;
+				$parentTicketId = $ticketMap[$parentPostId] ?? null;
+				if (!$parentTicketId) {
+					$skipped++;
+					continue;
+				}
+				$parentTicket = Ticket::find($parentTicketId);
+				if (!$parentTicket) {
+					$skipped++;
+					continue;
+				}
+				$currentTicketId = $ticketMap[$postId] ?? null;
+				$currentTicket = $currentTicketId ? Ticket::find($currentTicketId) : null;
+
+				$maxVisitNo = DB::table('ticket_visits')
+					->where('ticket_id', $parentTicket->id)
+					->max('visit_no');
+				$nextVisitNo = ($maxVisitNo ?? 0) + 1;
+
+				$transfers = $reader->getTransfers($postId);
+				$achievementReport = $reader->getAchievementReport($postId);
+				$documents = $reader->getDocuments($postId);
+				$statusHistory = $reader->getStatusHistory($postId);
+				$completionTimestamp = null;
+				foreach ($statusHistory as $entry) {
+					$status = (int)($entry['order_status'] ?? 0);
+					if ($status == 5) {
+						$completionTimestamp = $entry['date_status'] ?? null;
+						break;
+					}
+				}
+				$postArray = (array)$post;
+				$visitPayload = $transformer->buildVisitFromPost(
+					$postArray,
+					$transfers,
+					$engineerMap,
+					$achievementReport,
+					$completionTimestamp,
+					$nextVisitNo
+				);
+				if (!$visitPayload) {
+					$parentEngineerId = $parentTicket->assigned_engineer_id;
+					if ($parentEngineerId) {
+						$postDate = $postArray['pst_cdate'] ?? now();
+						$startedAt = !empty($transfers) ? ($transfers[0]['cdate'] ?? $postDate) : $postDate;
+						$endedAt = null;
+						$isFinal = false;
+						if ($achievementReport !== null) {
+							$endedAt = $completionTimestamp ?? $startedAt;
+							$isFinal = true;
+						}
+						$pstType = (int)($postArray['pst_type'] ?? 0);
+						$source = ($pstType == 1) ? 'periodic' : 'client_request';
+						$visitPayload = [
+							'visit_no' => $nextVisitNo,
+							'engineer_id' => $parentEngineerId,
+							'source' => $source,
+							'scheduled_for' => $startedAt,
+							'started_at' => $startedAt,
+							'ended_at' => $endedAt,
+							'is_final' => $isFinal,
+						];
+					}
+				}
+				if (!$visitPayload) {
+					$skipped++;
+					continue;
+				}
+				if (!$isDryRun) {
+					DB::transaction(function () use (
+						$writer,
+						$parentTicket,
+						$currentTicket,
+						$visitPayload,
+						$achievementReport,
+						$documents,
+						$postArray,
+						$postId,
+						$ticketMap
+					) {
+						$visit = $writer->createVisit($parentTicket->id, $visitPayload);
+						if ($visit) {
+							if ($achievementReport !== null) {
+								$jobCompleted = isset($achievementReport['ach_done']) ? ($achievementReport['ach_done'] == 1) : false;
+								$writer->createReportForm($visit->id, [
+									'description' => $postArray['pst_content'] ?? null,
+									'note' => $postArray['pst_note_trans'] ?? null,
+									'job_completed' => $jobCompleted,
+								]);
+							}
+							if (!empty($documents)) {
+								foreach ($documents as $doc) {
+									if ($doc['pst_sign_img'] ?? null) {
+										$writer->createSignature($visit->id, [
+											'signed_by_role' => 'customer',
+											'name' => $doc['pst_cstm_name'] ?? null,
+											'signed_at' => $doc['pst_cdate'] ?? now(),
+										]);
+									}
+								}
+								if ($achievementReport && $visit->engineer_id) {
+									$writer->createSignature($visit->id, [
+										'signed_by_role' => 'engineer',
+										'name' => null,
+										'signed_at' => $visitPayload['ended_at'] ?? now(),
+									]);
+								}
+							}
+							foreach ($documents as $doc) {
+								$files = explode(',', $doc['pst_doc'] ?? '');
+								foreach ($files as $file) {
+									$file = trim($file);
+									if ($file) {
+										$writer->attachDocumentToVisit($visit, $file, 'report_pdf');
+									}
+								}
+							}
+							$ticketMapJson = DB::table('import_state')->where('section', 'ticket_map')->value('id_map');
+							$ticketMap = $ticketMapJson ? json_decode($ticketMapJson, true) : [];
+							$visitMapJson = DB::table('import_state')->where('section', 'visit_map')->value('id_map');
+							$visitMap = $visitMapJson ? json_decode($visitMapJson, true) : [];
+							if ($currentTicket) {
+								unset($ticketMap[$postId]);
+								$currentTicket->delete();
+							}
+							$ticketMap[$postId] = $parentTicket->id;
+							$visitMap[$postId] = $visit->id;
+							DB::table('import_state')->updateOrInsert(
+								['section' => 'ticket_map'],
+								[
+									'id_map' => json_encode($ticketMap),
+									'updated_at' => now(),
+									'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+								]
+							);
+							DB::table('import_state')->updateOrInsert(
+								['section' => 'visit_map'],
+								[
+									'id_map' => json_encode($visitMap),
+									'updated_at' => now(),
+									'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+								]
+							);
+						}
+					});
+				}
+				$fixed++;
+			} catch (\Throwable $e) {
+				$errors++;
+			}
+		}
+
+		return ['fixed' => $fixed, 'skipped' => $skipped, 'errors' => $errors];
+	}
 
     protected function runPhase(string $name, callable $callback): void
     {

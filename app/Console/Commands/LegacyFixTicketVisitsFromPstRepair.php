@@ -16,7 +16,7 @@ class LegacyFixTicketVisitsFromPstRepair extends Command
                             {--dry-run : Dry-run mode (no changes)}
                             {--limit= : Limit number of posts to process}';
 
-    protected $description = 'Fix tickets that should be visits: Find posts with pst_repair != 0 and convert their tickets to visits on parent tickets';
+	protected $description = 'Fix tickets that should be visits (pst_repair != 0) [Deprecated: Use legacy:migrate:all]';
 
     public function handle(
         PostsReader $reader,

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\DB;
 class LegacyAttachMissingDocuments extends Command
 {
     protected $signature = 'legacy:attach:missing-docs';
-    protected $description = 'إضافة الملفات المفقودة من مجلد images';
+	protected $description = 'إضافة الملفات المفقودة من مجلد images [Deprecated: استخدم legacy:migrate:all]';
 
     public function handle(): int
     {
