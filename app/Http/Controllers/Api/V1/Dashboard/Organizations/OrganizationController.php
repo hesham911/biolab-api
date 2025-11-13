@@ -16,6 +16,7 @@ use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use App\Support\Geo\TerritoryResolver;
 
@@ -170,7 +171,6 @@ class OrganizationController extends Controller
                     ['is_active' => true]
                 );
 
-                // تحديث أو إنشاء الـ employee المرتبط بالـ owner
                 if (!empty($mgr['name']) || !empty($mgr['email'])) {
                     $employee = $owner->employee;
                     if (!$employee) {
@@ -197,18 +197,23 @@ class OrganizationController extends Controller
                 }
 
                 if (array_key_exists('phones', $mgr)) {
-                    $owner->phones()->forceDelete();
-
                     $newPhones = is_array($mgr['phones']) ? $mgr['phones'] : [];
-                    if (!empty($newPhones)) {
-                        $phones->addMany($owner, $newPhones);
 
-                        $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
-                        if (!$hasPrimary) {
-                            $first = $owner->phones()->orderBy('id')->first();
-                            if ($first) {
-                                $phones->setPrimary($first);
+                    if (!empty($newPhones)) {
+
+                        try {
+                            $owner->phones()->forceDelete();
+                            $phones->addMany($owner, $newPhones);
+
+                            $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
+                            if (!$hasPrimary) {
+                                $first = $owner->phones()->orderBy('id')->first();
+                                if ($first) {
+                                    $phones->setPrimary($first);
+                                }
                             }
+                        }catch (\Exception $exception){
+                            Log::info('error for add phones',['error' => $exception]);
                         }
                     }
                 }
