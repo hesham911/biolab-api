@@ -32,7 +32,7 @@ class UpdateAdminRequest extends FormRequest
             'name'  => ['sometimes', 'string', 'max:255'],
             'email' => [
                 'sometimes',
-                'email:rfc,dns',
+                'email',
                 'max:255',
                 Rule::unique('users', 'email')->ignore($this->currentUserId()),
             ],

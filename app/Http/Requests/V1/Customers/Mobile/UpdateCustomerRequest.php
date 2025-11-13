@@ -27,7 +27,7 @@ class UpdateCustomerRequest extends FormRequest
             'owner.username'  => ['sometimes', 'string', 'max:255',
                 Rule::unique('employees', 'username')->ignore(Auth::id()),
             ],
-            'owner.email'     => ['sometimes', 'nullable', 'email:rfc,dns', 'max:255',
+            'owner.email'     => ['sometimes', 'nullable', 'email', 'max:255',
                 Rule::unique('employees', 'email')->ignore(Auth::id()),
             ],
             'owner.password'  => ['sometimes','string', 'min:8'],
@@ -78,7 +78,7 @@ class UpdateCustomerRequest extends FormRequest
             }
 
             $dynamic["customers.$i.email"] = [
-                'sometimes', 'nullable', 'email:rfc,dns', 'max:255', $uniqueEmail,
+                'sometimes', 'nullable', 'email', 'max:255', $uniqueEmail,
             ];
         }
 

@@ -20,7 +20,7 @@ class OtpController extends Controller
         $data = $request->validate([
             'channel'   => ['required', Rule::in(['email','whatsapp'])],
             'purpose'   => ['nullable', Rule::in(['forgot_password','change_password'])],
-            'email'     => ['nullable','email:rfc,dns','max:255','required_without:phone'],
+            'email'     => ['nullable','email','max:255','required_without:phone'],
             'phone'     => ['nullable','string','max:32','required_without:email'],
         ]);
         $data['purpose'] = $data['purpose'] ?? 'forgot_password';

@@ -34,7 +34,7 @@ class UpdateOrganizationRequest extends FormRequest
             'manager'       => ['sometimes','array'],
             'manager.name'  => ['sometimes','nullable','string','max:255'],
             'manager.email' => [
-                'sometimes','nullable','email:rfc,dns','max:255',
+                'sometimes','nullable','email','max:255',
                 Rule::unique('employees','email')->ignore($ownerId)->whereNull('deleted_at'),
             ],
 

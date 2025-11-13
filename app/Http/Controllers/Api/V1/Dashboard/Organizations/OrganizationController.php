@@ -167,29 +167,42 @@ class OrganizationController extends Controller
                 /** @var Customer $owner */
                 $owner = Customer::query()->firstOrCreate(
                     ['organization_id' => $organization->id, 'type' => 'owner'],
-                    [
-                        'name'      => $mgr['name']  ?? 'Owner',
-                        'email'     => $mgr['email'] ?? null,
-                        'password'  => bcrypt(Str::random(16)),
-                        'is_active' => true,
-                    ]
+                    ['is_active' => true]
                 );
 
-                // تحدّيث الاسم/الإيميل لو مبعوتين
-                $owner->fill(collect($mgr)->only(['name','email'])
-                    ->filter(fn($v)=>!is_null($v))->all())->save();
+                // تحديث أو إنشاء الـ employee المرتبط بالـ owner
+                if (!empty($mgr['name']) || !empty($mgr['email'])) {
+                    $employee = $owner->employee;
+                    if (!$employee) {
+                        // إنشاء employee جديد
+                        $password = Str::password(8);
+                        $employee = $owner->employee()->create([
+                            'name'      => $mgr['name'] ?? 'Owner',
+                            'username'  => $mgr['email'] ?? null,
+                            'email'     => $mgr['email'] ?? null,
+                            'password'  => $password,
+                            'type'      => 'customer',
+                            'is_active' => true,
+                        ]);
+                    } else {
+                        // تحديث employee موجود
+                        $employee->fill(collect($mgr)->only(['name','email'])
+                            ->filter(fn($v) => !is_null($v))
+                            ->all());
+                        if (!empty($mgr['email'])) {
+                            $employee->username = $mgr['email'];
+                        }
+                        $employee->save();
+                    }
+                }
 
-                // استبدال كامل للهواتف (بدون استخدام id/delete)
                 if (array_key_exists('phones', $mgr)) {
-                    // امسح الحالي (SoftDelete)
-                    $owner->phones()->delete();
+                    $owner->phones()->forceDelete();
 
-                    // أضف الجديدة (لو اتبعت قائمة فارغة: يبقى خلاص اتشالوا كلهم)
                     $newPhones = is_array($mgr['phones']) ? $mgr['phones'] : [];
                     if (!empty($newPhones)) {
                         $phones->addMany($owner, $newPhones);
 
-                        // ضمن وجود رقم أساسي واحد على الأقل
                         $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
                         if (!$hasPrimary) {
                             $first = $owner->phones()->orderBy('id')->first();

@@ -40,7 +40,7 @@ class StoreOrganizationRequest extends FormRequest
             'manager'                    => ['nullable','array'],
             'manager.name'               => ['nullable','string','max:255'],
             'manager.email'             => [
-                'nullable','email:rfc,dns','max:255',
+                'nullable','email','max:255',
                 Rule::unique('employees','email')->whereNull('deleted_at'), // يمنع التكرار قبل الـ DB
             ],
 

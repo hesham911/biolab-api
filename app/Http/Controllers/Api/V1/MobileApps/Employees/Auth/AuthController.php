@@ -224,7 +224,7 @@ class AuthController extends Controller
             'email' => [
                 'sometimes',
                 'nullable',
-                'email:rfc,dns',
+                'email',
                 'max:255',
                 Rule::unique('employees', 'email')->ignore($employee->id),
             ],
