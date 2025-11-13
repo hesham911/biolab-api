@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Log;
 
 class SendsnefruService
 {
-    private string $baseUrl = 'https://wa.sendsnefru.xyz/api';
+    private string $baseUrl = 'https://wa.snefru.cloud/api';
 
     private string $appKey;
     private string $authKey;

@@ -153,7 +153,7 @@ class TicketsController extends Controller
         $customer = $user->employable;
 
         $products = Product::query()->whereHas('serials',function ($q)use ($customer){
-            $q->where('organization_id',$customer->organization_id);
+            $q->where('organization_id',$customer->organization_id)->where('is_blocked',0);
         })->get(['id','name_ar','name_en']);
 
         return $this->apiResponse(
