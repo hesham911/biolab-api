@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 
 use App\Enum\SignatureRoleEnum;
+use App\Enum\TicketTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\Customers\CustomerResource;
 use App\Http\Resources\V1\EngineerVisitReportResource;
@@ -136,7 +137,16 @@ class EngineerReportsController extends Controller
         $perPage = (int) ($request->input('per_page', 15));
 
         $customers = Customer::query()
-            ->with(['employee'])
+            ->with([
+                'employee',
+                'phones',
+                'organization',
+                'branches',
+                'productSerials.product',
+            ])
+            ->whereHas('tickets',function ($q){
+                $q->where('type',TicketTypeEnum::CLIENT_REQUEST);
+            })
             ->whereHas('tickets.visits', function ($q) use ($engineer) {
                 $q->where('engineer_id', $engineer->id);
             })
@@ -177,7 +187,8 @@ class EngineerReportsController extends Controller
             ])
             ->where('engineer_id', $engineer->id)
             ->whereHas('ticket', function ($q) use ($customer) {
-                $q->where('customer_id', $customer->id);
+                $q->where('customer_id', $customer->id)
+                    ->where('type', TicketTypeEnum::CLIENT_REQUEST);
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);

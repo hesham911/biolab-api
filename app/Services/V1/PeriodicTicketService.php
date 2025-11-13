@@ -149,7 +149,9 @@ class PeriodicTicketService
             'customer.employee',
             'productSerial.product',
             'assignedBranch',
-            'visits'
+            'visits',
+            'visits.media',
+            'media'
         ])
         ->where('assigned_engineer_id', $engineerId)
         ->where('type', TicketTypeEnum::PERIODIC);

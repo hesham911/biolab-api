@@ -179,6 +179,16 @@ class Ticket extends Model implements HasMedia
             : $query->whereNull('archived_at');
     }
 
+    /**
+     * Scope: tickets considered "open".
+     * Open = any status except COMPLETE, and not archived.
+     */
+    public function scopeOpen($query)
+    {
+        return $query->where('status', '!=', TicketStatusEnum::COMPLETE)
+            ->whereNull('archived_at');
+    }
+
     // Helper methods
     public function isClientRequest(): bool
     {
@@ -226,6 +236,14 @@ class Ticket extends Model implements HasMedia
     public function isIncomplete(): bool
     {
         return $this->status === TicketStatusEnum::INCOMPLETE;
+    }
+
+    /**
+     * Helper: whether the ticket is considered open.
+     */
+    public function isOpen(): bool
+    {
+        return $this->status !== TicketStatusEnum::COMPLETE && $this->archived_at === null;
     }
 
     public function getCurrentVisit(): ?TicketVisit

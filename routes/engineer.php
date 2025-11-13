@@ -69,6 +69,11 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/', [PeriodicTicketsController::class, 'store']);
             Route::post('/schedule-multiple', [PeriodicTicketsController::class, 'scheduleMultiple']);
 
+            Route::prefix('tickets-customers')->controller(PeriodicTicketsController::class)->group(function (){
+                Route::get('/','customersHavePeriodicTickets');
+                Route::get('tickets/{customer}/','customerPeriodicTickets');
+                Route::get('tickets/{ticket}/visits','customerPeriodicTicketVisits');
+            });
             // Helper routes
             Route::get('/customers', [PeriodicTicketsController::class, 'customers']);
             Route::get('/product-serials', [PeriodicTicketsController::class, 'productSerials']);

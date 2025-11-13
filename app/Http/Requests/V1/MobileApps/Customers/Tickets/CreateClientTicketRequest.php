@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests\V1\MobileApps\Customers\Tickets;
 
+use App\Enum\TicketTypeEnum;
+use App\Models\Ticket;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator as LaravelValidator;
 
 class CreateClientTicketRequest extends FormRequest
 {
@@ -27,6 +30,30 @@ class CreateClientTicketRequest extends FormRequest
             'attachments' => 'sometimes|array|max:5',
             'attachments.*' => 'file|mimes:jpeg,png,jpg,gif,pdf|max:10240', // 10MB max
         ];
+    }
+
+    public function withValidator(LaravelValidator $validator): void
+    {
+        $validator->after(function (LaravelValidator $v) {
+            if (!$this->filled('product_serial_id')) {
+                return;
+            }
+
+            $customer = $this->user()?->employable;
+            if (!$customer) {
+                return;
+            }
+
+            $exists = Ticket::forCustomer($customer->id)
+                ->where('product_serial_id', $this->input('product_serial_id'))
+                ->byType(TicketTypeEnum::CLIENT_REQUEST)
+                ->open()
+                ->exists();
+
+            if ($exists) {
+                $v->errors()->add('product_serial_id', 'You already have an open ticket for this equipment.');
+            }
+        });
     }
 
 

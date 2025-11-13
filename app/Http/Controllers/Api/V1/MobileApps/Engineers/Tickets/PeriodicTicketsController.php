@@ -2,10 +2,16 @@
 
 namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 
+use App\Enum\TicketTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\CreatePeriodicTicketRequest;
+use App\Http\Resources\V1\Customers\CustomerResource;
+use App\Http\Resources\V1\EngineerVisitReportResource;
 use App\Http\Resources\V1\TicketResource;
+use App\Models\Customer;
 use App\Models\ProductSerial;
+use App\Models\Ticket;
+use App\Models\TicketVisit;
 use App\Services\V1\PeriodicTicketService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -152,6 +158,101 @@ class PeriodicTicketsController extends Controller
             null,
             TicketResource::collection($scheduledTickets),
             201
+        );
+    }
+
+    public function customersHavePeriodicTickets(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        $perPage = (int) ($request->input('per_page', 15));
+
+        $customers = Customer::query()
+            ->with([
+                'employee',
+                'phones',
+                'organization',
+                'branches',
+                'productSerials.product',
+            ])
+            ->whereHas('tickets.visits', function ($q) use ($engineer) {
+                $q->where('engineer_id', $engineer->id)
+                    ->where('source',TicketTypeEnum::PERIODIC);
+            })
+            ->orderByDesc('id')
+            ->paginate($perPage);
+
+        return $this->apiResponse(
+            'success',
+            'Customers retrieved successfully',
+            null,
+            CustomerResource::collection($customers)
+        );
+    }
+
+    public function customerPeriodicTickets(Request $request, Customer $customer): JsonResponse
+    {
+
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        $filters = $request->only([
+            'status',
+            'type',
+            'priority',
+            'date_from',
+            'date_to',
+            'per_page'
+        ]);
+        $query = Ticket::with([
+            'productSerial.product',
+            'visits.reportForm',
+            'visits.signatures',
+        ])
+            ->where('customer_id', $customer->id)
+            ->where('type',TicketTypeEnum::PERIODIC)
+            ->whereHas('visits',function ($q) use ($engineer){
+                $q->where('engineer_id', $engineer->id);
+            });
+        if ($engineer->current_branch_id) {
+            $query->where('assigned_branch_id', $engineer->current_branch_id);
+        }
+
+        $tickets = $query->filter($filters)->paginate($filters['per_page'] ?? 15);
+        return $this->apiResponse(
+            'success',
+            'Tickets retrieved successfully',
+            null,
+            TicketResource::collection($tickets)
+        );
+    }
+
+    public function customerPeriodicTicketVisits(Request $request, Ticket $ticket): JsonResponse
+    {
+        $user = $request->user();
+        $engineer = $user->employable;
+
+        $perPage = (int) ($request->input('per_page', 15));
+
+        $visits = TicketVisit::with([
+            'ticket.customer.employee',
+            'ticket.productSerial.product',
+            'ticket.assignedBranch',
+            'signatures',
+            'reportForm',
+            'media',
+        ])
+            ->where('engineer_id', $engineer->id)
+            ->where('ticket_id',$ticket->id)
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return $this->apiResponse(
+            'success',
+            'Customer visits retrieved successfully',
+            null,
+            EngineerVisitReportResource::collection($visits)
         );
     }
 }
