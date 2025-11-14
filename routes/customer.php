@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Organizations\OrganizationsController;
+use App\Http\Controllers\Api\V1\MobileApps\Engineers\ReceivedByOption\ReceivedByOptionController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\CustomerTicketReportsController;
 use App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets\TicketsController;
@@ -34,7 +35,9 @@ Route::prefix('v1/customers')->group(function () {
             Route::get('/','getProducts');
             Route::get('/product/{product}','getSerials');
         });
-
+        Route::prefix('ReceivedByOption')->controller(ReceivedByOptionController::class)->group(function (){
+            Route::get('/','index');
+        });
     });
 });
 
