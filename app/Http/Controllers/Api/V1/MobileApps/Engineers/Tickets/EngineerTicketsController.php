@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 
+use App\Enum\TicketStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
@@ -89,6 +90,7 @@ class EngineerTicketsController extends Controller
             'visits.reportForm',
             'visits.signatures'
         ])
+        ->where('status',TicketStatusEnum::COMPLETE)
         ->where('product_serial_id', $ticket->product_serial_id)
         ->where('id', '!=', $ticket->id); // Exclude current ticket
 
