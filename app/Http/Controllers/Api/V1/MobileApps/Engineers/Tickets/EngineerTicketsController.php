@@ -133,11 +133,11 @@ class EngineerTicketsController extends Controller
         $engineer = $user->employable;
 
         // Verify engineer is assigned to this ticket
-        abort_unless(
-            $ticket->assigned_engineer_id === $engineer->id,
-            403,
-            'You are not assigned to this ticket'
-        );
+//        abort_unless(
+//            $ticket->assigned_engineer_id === $engineer->id,
+//            403,
+//            'You are not assigned to this ticket'
+//        );
 
         // Load relationships
         $ticket->load([
