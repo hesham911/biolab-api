@@ -23,6 +23,7 @@ class OldReportsController
     use ApiResponse;
     public function TicketReport(Request $request)
     {
+
         $filters = $request->only([
             'status',
             'type',
@@ -251,7 +252,7 @@ class OldReportsController
             'customer' => $ticket->customer ? [
                 'id' => $ticket->customer->id,
                 'name' => $ticket->customer->employee->name ?? null,
-                'organization' => $ticket->customer->organization->name ?? null,
+                'organization' => $ticket->customer->organization_name ?? null,
             ] : null,
             'product' => $ticket->productSerial && $ticket->productSerial->product ? [
                 'id' => $ticket->productSerial->product->id,

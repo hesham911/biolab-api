@@ -6,6 +6,7 @@ use App\Trait\HasActiveFlag;
 use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -47,7 +48,7 @@ class Customer extends Model
         return $this->morphOne(Employee::class, 'employable');
     }
 
-    public function organization()
+    public function organization(): BelongsTo
     {
         return $this->belongsTo(Organization::class,'organization_id');
     }
