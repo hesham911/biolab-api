@@ -29,3 +29,5 @@ Homestead.json
 .phpactor.json
 .idea/*
 auth.json
+/storage/media-library
+/MIGRATION_FIXES_SUMMARY.md
