@@ -143,8 +143,8 @@
     <div class="header">
         <img src="{{ public_path('bio-logo.png') }}" class="logo" alt="Logo">
         <div class="header-text">
-            <div><strong>للأجهزة والمستلزمات الطبية بيولاب</strong></div>
-            <div>إدارة نظام الجودة والحاسوب / ورقة</div>
+            <div><strong>ﺑﺎﻳﻮﻻﺏ ﺍﻟﻄﺒﻴﺔ</strong></div>
+            <div>إدارة نظام الجوده والتطوير</div>
         </div>
         <div style="clear:both;"></div>
         <div class="service-report">Service Report</div>
