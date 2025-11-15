@@ -28,6 +28,10 @@ class Customer extends Model
         'is_active' => 'boolean',
     ];
 
+    public $appends =[
+        'organization_name'
+    ];
+
     public function branches(): BelongsToMany
     {
         return $this->belongsToMany(Branch::class,'branch_customer');
@@ -56,6 +60,18 @@ class Customer extends Model
     public function productSerials(): HasMany
     {
         return $this->hasMany(ProductSerial::class, 'organization_id');
+    }
+
+    public function getOrganizationNameAttribute()
+    {
+        $locale = app()->getLocale();
+        if (str_starts_with($locale, 'ar')) {
+            return $this->organization?->name_ar;
+        }elseif (str_starts_with($locale, 'en')){
+            return $this->organization?->name_en;
+        }else{
+            return null;
+        }
     }
 
 }

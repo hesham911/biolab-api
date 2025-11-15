@@ -39,7 +39,7 @@ class TicketResource extends JsonResource
                     'id' => $this->customer->id,
                     'name' => $this->customer->employee->name ?? null,
                     'email' => $this->customer->employee->email ?? null,
-                    'organization' => $this->customer->organization->name ?? null,
+                    'organization' => $this->customer->organization_name ?? null,
                 ];
             }),
 

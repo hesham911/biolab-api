@@ -72,7 +72,7 @@ class Organization extends Model implements HasMedia
         }elseif (str_starts_with($locale, 'en')){
             return $this->type?->name_en;
         }else{
-            return '33';
+            return null;
         }
 
     }

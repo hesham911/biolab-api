@@ -46,6 +46,7 @@ class TicketsController extends Controller
 
         }
         $tickets = Ticket::with([
+            'customer.employee',
             'productSerial.product',
             'assignedEngineer.employee',
             'assignedBranch',
