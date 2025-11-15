@@ -3,10 +3,12 @@
 namespace App\Events;
 
 use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
 
 class NotificationSent implements ShouldBroadcastNow
 {
@@ -16,6 +18,11 @@ class NotificationSent implements ShouldBroadcastNow
         public int $userId,
         public array $notification
     ) {
+        // Log عند كل إرسال Event عشان نتأكد إنه بيتنفذ
+        Log::info('NotificationSent event dispatched', [
+            'user_id' => $this->userId,
+            'notification' => $this->notification,
+        ]);
     }
 
     /**
@@ -23,8 +30,13 @@ class NotificationSent implements ShouldBroadcastNow
      */
     public function broadcastOn(): array
     {
+        // Log القناة اللي هيتم البث عليها (مفيدة لو في مشكلة في الاسم)
+        Log::info('NotificationSent broadcasting on channel', [
+            'channel' => "private-user.{$this->userId}",
+        ]);
+
         return [
-            new Channel("user.{$this->userId}"),
+            new PrivateChannel("user.{$this->userId}"),
         ];
     }
 

@@ -53,7 +53,11 @@ class NotificationRecipientResolver
         $users = User::query()
             ->where('is_active', true)
             ->permission($permission)
-            ->get();
+            ->get()
+            // في بعض الحالات نفس اليوزر بيرجع أكتر من مرة لو عنده أكتر من رول/برميشن
+            // علشان كده بنضمن إن كل يوزر يبقى مرة واحدة بس
+            ->unique('id')
+            ->values();
 
         return $users->filter(function (User $user) use ($branchIds) {
             // Check if user is super admin (has access to all branches)

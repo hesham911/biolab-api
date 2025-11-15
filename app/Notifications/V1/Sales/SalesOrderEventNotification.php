@@ -96,7 +96,7 @@ class SalesOrderEventNotification extends Notification
         ];
 
         // Broadcast real-time notification for dashboard users
-        if (method_exists($notifiable, 'id') && get_class($notifiable) === \App\Models\User::class) {
+        if ($notifiable instanceof \App\Models\User) {
             try {
                 event(new NotificationSent($notifiable->id, $notificationData));
             } catch (\Throwable $e) {

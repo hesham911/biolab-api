@@ -16,6 +16,9 @@ class NotificationResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            // Useful for debugging which user owns this notification
+            'notifiable_id' => $this->notifiable_id,
+            'notifiable_type' => $this->notifiable_type,
             'type' => $this->data['type'] ?? null,
             'entity' => $this->data['entity'] ?? null,
             'entity_id' => $this->data['entity_id'] ?? null,

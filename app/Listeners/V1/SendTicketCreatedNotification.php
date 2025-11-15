@@ -39,6 +39,23 @@ class SendTicketCreatedNotification
             // Notify dashboard users
             foreach ($dashboardUsers as $user) {
                 try {
+                    // Prevent duplicate "created" notifications for the same ticket & user
+                    $alreadyExists = $user->notifications()
+                        ->where('type', TicketEventNotification::class)
+                        ->where('data->type', 'ticket')
+                        ->where('data->entity', 'ticket')
+                        ->where('data->entity_id', $ticket->id)
+                        ->where('data->event_type', 'created')
+                        ->exists();
+
+                    if ($alreadyExists) {
+                        Log::info('SendTicketCreatedNotification: skipping duplicate notification for user', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'user_id' => $user->id ?? null,
+                        ]);
+                        continue;
+                    }
+
                     $user->notify(new TicketEventNotification($ticket, 'created'));
                 } catch (\Throwable $e) {
                     Log::error('SendTicketCreatedNotification: failed to notify user', [
