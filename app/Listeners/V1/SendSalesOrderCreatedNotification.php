@@ -6,6 +6,7 @@ use App\Events\SalesOrderCreated;
 use App\Notifications\V1\Sales\SalesOrderEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 
 class SendSalesOrderCreatedNotification
 {
@@ -25,15 +26,49 @@ class SendSalesOrderCreatedNotification
     {
         $salesOrder = $event->salesOrder;
 
-        // Notify dashboard users
-        $dashboardUsers = $this->resolver->getSalesOrderRecipients($salesOrder);
-        foreach ($dashboardUsers as $user) {
-            $user->notify(new SalesOrderEventNotification($salesOrder, 'created'));
-        }
+        try {
+            // Notify dashboard users
+            $dashboardUsers = $this->resolver->getSalesOrderRecipients($salesOrder);
 
-        // If created by seller, notify exhibition
-        if ($salesOrder->source === 'seller' && $salesOrder->exhibition) {
-            $salesOrder->exhibition->notify(new SalesOrderEventNotification($salesOrder, 'assigned_to_exhibition'));
+            Log::info('SendSalesOrderCreatedNotification: resolved dashboard recipients', [
+                'sales_order_id' => $salesOrder->id ?? null,
+                'recipients_count' => $dashboardUsers->count(),
+                'recipient_ids' => $dashboardUsers->pluck('id')->all(),
+            ]);
+
+            foreach ($dashboardUsers as $user) {
+                try {
+                    $user->notify(new SalesOrderEventNotification($salesOrder, 'created'));
+                } catch (\Throwable $e) {
+                    Log::error('SendSalesOrderCreatedNotification: failed to notify user', [
+                        'sales_order_id' => $salesOrder->id ?? null,
+                        'user_id' => $user->id ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            // If created by seller, notify exhibition
+            if ($salesOrder->source === 'seller' && $salesOrder->exhibition) {
+                try {
+                    $salesOrder->exhibition->notify(new SalesOrderEventNotification($salesOrder, 'assigned_to_exhibition'));
+                    Log::info('SendSalesOrderCreatedNotification: notified exhibition', [
+                        'sales_order_id' => $salesOrder->id ?? null,
+                        'exhibition_id' => $salesOrder->exhibition_id ?? null,
+                    ]);
+                } catch (\Throwable $e) {
+                    Log::error('SendSalesOrderCreatedNotification: failed to notify exhibition', [
+                        'sales_order_id' => $salesOrder->id ?? null,
+                        'exhibition_id' => $salesOrder->exhibition_id ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('SendSalesOrderCreatedNotification: handle failed', [
+                'sales_order_id' => $salesOrder->id ?? null,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

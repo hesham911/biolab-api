@@ -110,8 +110,16 @@ class TicketsController extends Controller
             'clientRequestDetails'
         ]);
 
-        // Fire ticket requested event for dashboard notifications
-        event(new TicketRequested($ticket, $customer));
+        // Fire ticket requested event for dashboard notifications (with logging)
+        try {
+            event(new TicketRequested($ticket, $customer));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Failed to fire TicketRequested event', [
+                'ticket_id' => $ticket->id ?? null,
+                'customer_id' => $customer->id ?? null,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         return $this->apiResponse(
             statusMessage: 'success',

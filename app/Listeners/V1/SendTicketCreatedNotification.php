@@ -6,6 +6,7 @@ use App\Events\Api\TicketRequested;
 use App\Notifications\V1\Tickets\TicketEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 
 class SendTicketCreatedNotification
 {
@@ -25,10 +26,33 @@ class SendTicketCreatedNotification
     {
         $ticket = $event->ticket;
 
-        // Notify dashboard users
-        $dashboardUsers = $this->resolver->getTicketRecipients($ticket);
-        foreach ($dashboardUsers as $user) {
-            $user->notify(new TicketEventNotification($ticket, 'created'));
+        try {
+            // Resolve recipients
+            $dashboardUsers = $this->resolver->getTicketRecipients($ticket);
+
+            Log::info('SendTicketCreatedNotification: resolved recipients', [
+                'ticket_id' => $ticket->id ?? null,
+                'recipients_count' => $dashboardUsers->count(),
+                'recipient_ids' => $dashboardUsers->pluck('id')->all(),
+            ]);
+
+            // Notify dashboard users
+            foreach ($dashboardUsers as $user) {
+                try {
+                    $user->notify(new TicketEventNotification($ticket, 'created'));
+                } catch (\Throwable $e) {
+                    Log::error('SendTicketCreatedNotification: failed to notify user', [
+                        'ticket_id' => $ticket->id ?? null,
+                        'user_id' => $user->id ?? null,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::error('SendTicketCreatedNotification: handle failed', [
+                'ticket_id' => $ticket->id ?? null,
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 }

@@ -90,7 +90,15 @@ class TicketEventNotification extends Notification
 
         // Broadcast real-time notification for dashboard users
         if (method_exists($notifiable, 'id') && get_class($notifiable) === \App\Models\User::class) {
-            event(new NotificationSent($notifiable->id, $notificationData));
+            try {
+                event(new NotificationSent($notifiable->id, $notificationData));
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('TicketEventNotification: failed to broadcast NotificationSent', [
+                    'user_id' => $notifiable->id ?? null,
+                    'notification' => $notificationData,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return $notificationData;

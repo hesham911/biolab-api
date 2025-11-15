@@ -49,12 +49,13 @@ class FcmService
         $notification = FcmNotification::create($title, $body);
 
         // Android configuration with sound
+        // Note: "priority" is valid on AndroidConfig level, but NOT inside "notification"
+        // to avoid "Unknown name \"priority\" at 'message.android.notification'" errors from FCM.
         $androidConfig = [
             'priority' => 'high',
             'notification' => [
                 'sound' => $withSound ? 'default' : null,
                 'channel_id' => 'biolab_notifications',
-                'priority' => 'high',
             ],
         ];
 
