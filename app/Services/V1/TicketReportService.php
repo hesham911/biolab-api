@@ -12,6 +12,7 @@ use App\Models\Ticket;
 use App\Models\TicketReportForm;
 use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
+use App\Notifications\V1\Tickets\TicketEventNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Auth;
@@ -107,7 +108,20 @@ class TicketReportService
             // Transition ticket status based on job completion
             $actor = Auth::user();
             $actor = $actor instanceof \App\Models\User ? $actor : null;
-            $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
+            $ticket = $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
+
+            // Send notifications based on who signed
+            if ($role === SignatureRoleEnum::ENGINEER) {
+                // Notify customer that engineer has signed (in addition to WhatsApp job if enabled)
+                if ($ticket->customer) {
+                    $ticket->customer->notify(new TicketEventNotification($ticket, 'engineer_signed'));
+                }
+            } elseif ($role === SignatureRoleEnum::CUSTOMER) {
+                // Notify assigned engineer that customer has signed
+                if ($ticket->assignedEngineer) {
+                    $ticket->assignedEngineer->notify(new TicketEventNotification($ticket, 'customer_signed'));
+                }
+            }
 
             // If signature came from engineer app and engineer has WhatsApp enabled,
             // send WhatsApp notification immediately

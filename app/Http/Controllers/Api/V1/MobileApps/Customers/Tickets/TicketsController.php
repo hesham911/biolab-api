@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Customers\Tickets;
 
 use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
+use App\Events\Api\TicketRequested;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Customers\Tickets\CreateClientTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
@@ -108,6 +109,9 @@ class TicketsController extends Controller
             'productSerial.product',
             'clientRequestDetails'
         ]);
+
+        // Fire ticket requested event for dashboard notifications
+        event(new TicketRequested($ticket, $customer));
 
         return $this->apiResponse(
             statusMessage: 'success',

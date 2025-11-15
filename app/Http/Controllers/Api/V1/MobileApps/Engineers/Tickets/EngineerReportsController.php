@@ -163,7 +163,13 @@ class EngineerReportsController extends Controller
 
     public function customer(Request $request,Customer $customer)
     {
-        return $customer->load(['tickets','productSerials','productSerials.product']);
+        return $customer->load([
+            'employee',
+            'phones',
+            'organization',
+            'branches',
+            'productSerials.product'
+        ]);
 
     }
 
