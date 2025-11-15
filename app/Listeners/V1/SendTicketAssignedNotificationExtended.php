@@ -5,7 +5,6 @@ namespace App\Listeners\V1;
 use App\Events\TicketAssigned;
 use App\Notifications\V1\Tickets\TicketEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
 class SendTicketAssignedNotificationExtended

@@ -21,7 +21,7 @@ class Branch extends Model implements HasMedia
 {
     use InteractsWithMedia,HasPhones, HasActiveFlag;
 
-    protected $fillable=['name_en','name_ar','organization_id','address_ar','address_en','latitude','longitude','is_active','state_id','city_id','country_id'];
+    protected $fillable=['name_en','name_ar','organization_id','biolab_branch_id','address_ar','address_en','latitude','longitude','is_active','state_id','city_id','country_id'];
    protected $appends=
        [
            'name',
@@ -123,6 +123,16 @@ class Branch extends Model implements HasMedia
     public function ticketTransfersTo()
     {
         return $this->hasMany(TicketTransfer::class, 'to_branch_id');
+    }
+
+    public function biolabBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'biolab_branch_id');
+    }
+
+    public function linkedCustomerBranches(): HasMany
+    {
+        return $this->hasMany(Branch::class, 'biolab_branch_id');
     }
 
     public function getNameAttribute($value)

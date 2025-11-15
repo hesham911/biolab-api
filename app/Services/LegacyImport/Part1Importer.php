@@ -48,11 +48,16 @@ class Part1Importer
         $this->importOrganizations($dry, $limit, $areasMap, $out);
 
         $out->writeln('');
+        $out->writeln('<info>=== Phase 3.5: Ensure All Organizations Have Head Branches</info>');
+        $this->ensureAllOrganizationsHaveBranches($dry, $out);
+
+        $out->writeln('');
         $out->writeln('<info>=== Phase 4: Company Branches → Branches (vendor)</info>');
         $this->importCompanyBranches($companyOrgId, $dry, $limit, $out);
 
         $out->writeln('');
         $out->writeln('<info>✅ Done. Reports in storage/app/import-reports</info>');
+        $out->writeln('<comment>Note: biolab_branch_id is now set automatically during Phase 3 (head branch creation)</comment>');
     }
 
     protected function importOrgTypes(bool $dry, ?int $limit, OutputInterface $out): void
@@ -261,5 +266,114 @@ class Part1Importer
             }
         }, $limit);
         $out->writeln("  ✓ Imported company branches: {$count} (organization_id={$companyOrgId})");
+    }
+
+    /**
+     * Ensure every organization (except vendor) has at least one head branch
+     * This phase catches any organizations that failed to get a branch in Phase 3
+     */
+    protected function ensureAllOrganizationsHaveBranches(bool $dry, OutputInterface $out): void
+    {
+        $vendorOrgId = (int) config('legacy_import.company_org_id', 1);
+        $created = 0;
+
+        // Get organizations without branches
+        $orgsWithoutBranches = \DB::table('organizations as o')
+            ->leftJoin('branches as b', 'o.id', '=', 'b.organization_id')
+            ->whereNull('b.id')
+            ->where('o.id', '!=', $vendorOrgId)
+            ->select('o.*')
+            ->get();
+
+        foreach ($orgsWithoutBranches as $org) {
+            if ($dry) {
+                $created++;
+                continue;
+            }
+
+            // Get legacy customer data to extract cstm_branch
+            $legacyCustomer = null;
+            if ($org->legacy_cstm_id) {
+                $legacyCustomer = \DB::connection('mysql_legacy')
+                    ->table('customers')
+                    ->where('cstm_id', $org->legacy_cstm_id)
+                    ->first();
+            }
+
+            $biolabBranchId = ($legacyCustomer && $legacyCustomer->cstm_branch) 
+                ? (int)$legacyCustomer->cstm_branch 
+                : 1; // Default to Aden (branch ID 1)
+
+            // Create head branch
+            \DB::table('branches')->insert([
+                'name_en' => config('legacy_import.default_branch_name_en', 'Head Office'),
+                'name_ar' => config('legacy_import.default_branch_name_ar', 'المقر الرئيسي'),
+                'organization_id' => $org->id,
+                'address_en' => 'Main Branch',
+                'address_ar' => 'الفرع الرئيسي',
+                'country_id' => config('legacy_import.target_country_id', 248),
+                'state_id' => config('legacy_import.fallback_state_id', 4960),
+                'city_id' => config('legacy_import.fallback_city_id', 150195),
+                'is_active' => 1,
+                'biolab_branch_id' => $biolabBranchId,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $created++;
+        }
+
+        $out->writeln("  ✓ Ensured all organizations have branches (created {$created} missing branches)");
+    }
+
+    /**
+     * بعد ما نفذنا إدخال فروع الشركة (Biolab)، نربط فرع العميل الرئيسي بفرع Biolab
+     * باستخدام قيمة cstm_branch من قاعدة البيانات القديمة.
+     *
+     * Note: نفذنا الخطوة دي هنا علشان نتأكد إن فروع Biolab موجودة بالفعل
+     */
+    protected function linkHeadBranchesToVendorByLegacy(bool $dry, ?int $limit, OutputInterface $out): void
+    {
+        $companyOrgId = (int) config('legacy_import.company_org_id', 1);
+        $updated = 0;
+
+        $this->customersReader->chunk(function($rows) use (&$updated, $dry, $companyOrgId) {
+            foreach ($rows as $r) {
+                $legacyCstmId = (int) ($r['cstm_id'] ?? 0);
+                $legacyVendorBranchId = (int) ($r['cstm_branch'] ?? 0);
+
+                if ($legacyCstmId <= 0 || $legacyVendorBranchId <= 0) {
+                    continue;
+                }
+
+                // تحقق من وجود فرع Biolab بنفس الـ ID (إدخال الفروع يحافظ على نفس الـ IDs)
+                $vendorExists = DB::table('branches')
+                    ->where('id', $legacyVendorBranchId)
+                    ->where('organization_id', $companyOrgId)
+                    ->exists();
+                if (!$vendorExists) {
+                    continue;
+                }
+
+                // جيب الـ organization اللي ليه legacy_cstm_id
+                $orgId = DB::table('organizations')
+                    ->where('legacy_cstm_id', $legacyCstmId)
+                    ->value('id');
+                if (!$orgId) {
+                    continue;
+                }
+
+                // حدث أول فرع (الفرع الرئيسي) لهذا الـ organization
+                if (!$dry) {
+                    DB::table('branches')
+                        ->where('organization_id', $orgId)
+                        ->orderBy('id')
+                        ->limit(1)
+                        ->update(['biolab_branch_id' => $legacyVendorBranchId]);
+                }
+                $updated++;
+            }
+        }, $limit);
+
+        $out->writeln("  ✓ Linked head branches to vendor branches: {$updated}");
     }
 }

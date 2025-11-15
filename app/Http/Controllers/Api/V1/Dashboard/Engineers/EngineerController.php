@@ -197,7 +197,7 @@ class EngineerController extends Controller
 
             return $this->apiResponse(
                 'success Data return',
-                __('engineers.responses.update'),
+                __('engineers.responses.send-password'),
                 null,
                 new EngineerResource($engineer->fresh(['employee'])),
                 200

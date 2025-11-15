@@ -4,10 +4,9 @@ namespace App\Listeners;
 
 use App\Events\TicketCompleted;
 use App\Services\V1\PdfReportService;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
-class GenerateTicketPdfReport implements ShouldQueue
+class GenerateTicketPdfReport
 {
     use InteractsWithQueue;
 

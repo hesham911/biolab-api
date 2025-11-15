@@ -5,6 +5,7 @@ namespace App\Http\Requests\V1\Branch;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateBranchRequest extends FormRequest
 {
@@ -38,6 +39,13 @@ class UpdateBranchRequest extends FormRequest
             'phones.*.country_code' => ['nullable', 'string', 'max:5'],
             'phones.*.type'         => ['nullable', 'in:' . implode(',', config('phones.types', []))],
             'phones.*.is_primary'   => ['nullable', 'boolean'],
+            'biolab_branch_id'       => [
+                'nullable',
+                'integer',
+                Rule::exists('branches', 'id')
+                    ->where('organization_id', config('branches.vendor_organization_id'))
+                    ->where('is_active', true),
+            ],
         ];
     }
 
@@ -48,6 +56,7 @@ class UpdateBranchRequest extends FormRequest
             'name_er'   => $this->filled('name_er') ? trim($this->name_er) : $this->name_er,
             'latitude'  => $this->filled('latitude') ? (float) $this->latitude : $this->latitude,
             'longitude' => $this->filled('longitude') ? (float) $this->longitude : $this->longitude,
+            'biolab_branch_id' => $this->filled('biolab_branch_id') ? (int) $this->biolab_branch_id : null,
         ]);
 
         if ($this->has('phone') && is_array($this->phone) && !$this->has('phones')) {

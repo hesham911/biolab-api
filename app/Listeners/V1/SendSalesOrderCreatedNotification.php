@@ -5,7 +5,6 @@ namespace App\Listeners\V1;
 use App\Events\SalesOrderCreated;
 use App\Notifications\V1\Sales\SalesOrderEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
 class SendSalesOrderCreatedNotification

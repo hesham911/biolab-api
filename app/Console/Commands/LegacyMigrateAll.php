@@ -155,8 +155,30 @@ class LegacyMigrateAll extends Command
         }
 
         // Phase 3: Branches (before users to satisfy FK constraints)
+        //
+        // NOTE:
+        // - Company (Biolab) branches are already imported in Part 1 (legacy:migrate:part1)
+        //   via Part1Importer::importCompanyBranches(), preserving legacy IDs.
+        // - Running legacy:migrate:branches again here would re-import the same branches
+        //   using auto-increment IDs, causing duplicated Biolab branches.
+        // - To keep legacy:migrate:all idempotent and avoid duplicates, we now skip
+        //   this phase automatically if vendor branches already exist.
         if (!in_array('branches', $skip)) {
             $this->runPhase('Branches', function() use ($limit) {
+                // If vendor (company) branches already exist, assume Part 1 handled them
+                $vendorOrgId = (int) config('legacy_import.company_org_id', 1);
+                $vendorBranchesCount = DB::table('branches')
+                    ->where('organization_id', $vendorOrgId)
+                    ->count();
+
+                if ($vendorBranchesCount > 0 && !$this->option('dry')) {
+                    // Skip re-running legacy:migrate:branches to avoid duplicates
+                    return [
+                        'branches' => $vendorBranchesCount,
+                        'skipped_reason' => 'Vendor branches already imported in Part 1',
+                    ];
+                }
+
                 $options = array_filter([
                     '--limit' => $limit,
                     '--dry' => $this->option('dry'),
@@ -260,10 +282,14 @@ class LegacyMigrateAll extends Command
 				}
 				$createdSerials = $this->createMissingProductSerials();
 				$assignedTickets = $this->assignEngineersAndBranches();
+				// Ensure branches & serials consistency (no orgs/serials left without branches)
+				$fixedBranchesAndSerials = $this->fixMissingBranchesAndSerials();
 				// Reuse earlier attach results not needed; already in media phase
 				return [
 					'created_serials' => $createdSerials,
 					'assigned_tickets' => $assignedTickets,
+					'fixed_branches' => $fixedBranchesAndSerials['branches'] ?? 0,
+					'fixed_serials' => $fixedBranchesAndSerials['serials'] ?? 0,
 				];
 			});
 		}
@@ -645,6 +671,86 @@ class LegacyMigrateAll extends Command
 			DB::table('tickets')->where('id', $ticket->id)->update(['product_serial_id' => $serialIdToUse]);
 		}
 		return $created;
+	}
+
+	/**
+	 * Final safety net:
+	 * - Ensure every organization (except vendor) has at least one head branch.
+	 * - Ensure every product_serial with organization_id has a branch_id.
+	 *
+	 * This mirrors the manual fixes we applied during testing so that
+	 * `legacy:migrate:all` is safe to run end-to-end on a fresh database.
+	 */
+	protected function fixMissingBranchesAndSerials(): array
+	{
+		$vendorOrgId = (int) config('legacy_import.company_org_id', 1);
+
+		$branchesCreated = 0;
+		$serialsUpdated = 0;
+
+		// 1) Ensure all organizations have at least one branch
+		$orgsWithoutBranches = DB::table('organizations as o')
+			->leftJoin('branches as b', 'o.id', '=', 'b.organization_id')
+			->whereNull('b.id')
+			->where('o.id', '!=', $vendorOrgId)
+			->select('o.*')
+			->get();
+
+		foreach ($orgsWithoutBranches as $org) {
+			// Try to read legacy customer to get preferred Biolab branch
+			$legacyCustomer = null;
+			if ($org->legacy_cstm_id) {
+				$legacyCustomer = DB::connection('mysql_legacy')
+					->table('customers')
+					->where('cstm_id', $org->legacy_cstm_id)
+					->first();
+			}
+
+			$biolabBranchId = ($legacyCustomer && $legacyCustomer->cstm_branch)
+				? (int) $legacyCustomer->cstm_branch
+				: 1; // Default to Aden
+
+			DB::table('branches')->insert([
+				'name_en'        => config('legacy_import.default_branch_name_en', 'Head Office'),
+				'name_ar'        => config('legacy_import.default_branch_name_ar', 'المقر الرئيسي'),
+				'organization_id'=> $org->id,
+				'address_en'     => 'Main Branch',
+				'address_ar'     => 'الفرع الرئيسي',
+				'country_id'     => config('legacy_import.target_country_id', 248),
+				'state_id'       => config('legacy_import.fallback_state_id', 4960),
+				'city_id'        => config('legacy_import.fallback_city_id', 150195),
+				'is_active'      => 1,
+				'biolab_branch_id'=> $biolabBranchId,
+				'created_at'     => now(),
+				'updated_at'     => now(),
+			]);
+			$branchesCreated++;
+		}
+
+		// 2) Ensure all product_serials with organization_id have branch_id
+		$serials = DB::table('product_serials')
+			->whereNotNull('organization_id')
+			->whereNull('branch_id')
+			->get();
+
+		foreach ($serials as $serial) {
+			$headBranchId = DB::table('branches')
+				->where('organization_id', $serial->organization_id)
+				->orderBy('id')
+				->value('id');
+
+			if ($headBranchId) {
+				DB::table('product_serials')
+					->where('id', $serial->id)
+					->update(['branch_id' => $headBranchId]);
+				$serialsUpdated++;
+			}
+		}
+
+		return [
+			'branches' => $branchesCreated,
+			'serials'  => $serialsUpdated,
+		];
 	}
 
 	/**

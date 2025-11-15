@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\V1\MobileApps\Customers\Tickets;
 
+use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
 use App\Models\Ticket;
 use App\Trait\ApiResponse;
@@ -41,6 +42,13 @@ class CreateClientTicketRequest extends FormRequest
 
             $customer = $this->user()?->employable;
             if (!$customer) {
+                return;
+            }
+
+            // Check if the equipment belongs to the customer's organization
+            $serial = \App\Models\ProductSerial::find($this->input('product_serial_id'));
+            if ($serial && $serial->organization_id !== $customer->organization_id) {
+                $v->errors()->add('product_serial_id', 'You can only create tickets for equipment that belongs to your organization.');
                 return;
             }
 

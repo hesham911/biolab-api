@@ -8,6 +8,7 @@ use App\Rules\ValidPhoneNumber;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class StoreBranchRequest extends FormRequest
 {
@@ -31,6 +32,13 @@ class StoreBranchRequest extends FormRequest
             'longitude'              => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
 
             'city_id'                => ['nullable', 'integer', 'exists:cities,id'],
+            'biolab_branch_id'       => [
+                'nullable',
+                'integer',
+                Rule::exists('branches', 'id')
+                    ->where('organization_id', config('branches.vendor_organization_id'))
+                    ->where('is_active', true),
+            ],
             'image'                  => ['nullable', new StrictImage()],
             'phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
             'phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
@@ -57,6 +65,7 @@ class StoreBranchRequest extends FormRequest
             'organization_id'   => $this->organization_id,
             'address_ar'        => $this->address_ar,
             'address_en'        => $this->address_en,
+            'biolab_branch_id'  => $this->filled('biolab_branch_id') ? (int) $this->biolab_branch_id : null,
             'phones'            => $this->phones,
         ]);
     }

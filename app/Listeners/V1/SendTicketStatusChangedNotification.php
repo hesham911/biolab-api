@@ -6,7 +6,6 @@ use App\Enum\SalesOrderStatusEnum;
 use App\Events\TicketStatusChanged;
 use App\Notifications\V1\Tickets\TicketEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
 class SendTicketStatusChangedNotification

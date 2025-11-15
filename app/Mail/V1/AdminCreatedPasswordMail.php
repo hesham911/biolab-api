@@ -3,11 +3,10 @@
 namespace App\Mail\V1;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class AdminCreatedPasswordMail extends Mailable implements ShouldQueue
+class AdminCreatedPasswordMail extends Mailable
 {
     use Queueable, SerializesModels;
 

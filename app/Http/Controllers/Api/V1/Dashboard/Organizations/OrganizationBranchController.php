@@ -54,6 +54,12 @@ class OrganizationBranchController extends Controller
         $territory = TerritoryResolver::byCityIdOrFail($request->city_id);
         $data['country_id'] = $territory['country_id'] ?? null;
         $data['state_id']   = $territory['state_id'] ?? null;
+
+        // لو الفرع تابع لـ Biolab خلي الربط فارغ
+        if ((int) $data['organization_id'] === (int) config('branches.vendor_organization_id')) {
+            $data['biolab_branch_id'] = null;
+        }
+
         $organizationBranch = Branch::query()->create($data);
 
         return $this->apiResponse(
@@ -67,7 +73,14 @@ class OrganizationBranchController extends Controller
 
     public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
     {
-        $branch->update($request->validated());
+        $data = $request->validated();
+
+        // لو الفرع تابع لـ Biolab خلي الربط فارغ
+        if ((int) $branch->organization_id === (int) config('branches.vendor_organization_id')) {
+            $data['biolab_branch_id'] = null;
+        }
+
+        $branch->update($data);
 
         return $this->apiResponse(
             'success Data return',

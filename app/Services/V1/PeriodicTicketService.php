@@ -13,7 +13,6 @@ use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\PdfReportService;
-use App\Services\V1\VendorBranchResolver;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -29,9 +28,8 @@ class PeriodicTicketService
             $engineer = Engineer::findOrFail($engineerId);
             
             // Resolve vendor branch considering engineer context and customer branch location
-            $resolver = app(VendorBranchResolver::class);
             $serial = ProductSerial::with('branch')->findOrFail($productSerialId);
-            $vendorBranch = $resolver->resolveForPeriodic($engineer, $serial->branch);
+            $assignedBranchId = $serial->branch?->biolab_branch_id;
 
             // Check for existing incomplete tickets for this serial
             if (Ticket::where('product_serial_id', $productSerialId)
@@ -47,7 +45,7 @@ class PeriodicTicketService
                 'type' => TicketTypeEnum::PERIODIC,
                 'status' => TicketStatusEnum::NEED_SIGNATURE,
                 'priority' => $additionalData['priority'] ?? 'normal',
-                'assigned_branch_id' => $vendorBranch?->id,
+                'assigned_branch_id' => $assignedBranchId,
                 'assigned_engineer_id' => $engineerId,
                 'assigned_at' => now(),
                 'accepted_at' => now(),

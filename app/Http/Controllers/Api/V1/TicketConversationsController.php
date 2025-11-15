@@ -22,7 +22,7 @@ class TicketConversationsController extends Controller
     public function index(Request $request, Ticket $ticket): JsonResponse
     {
         $conversations = $ticket->conversations()
-            ->with(['openedBy', 'messages.attachments'])
+            ->with(['openedBy', 'messages.media'])
             ->orderBy('created_at', 'desc')
             ->paginate($request->query('per_page', 15));
 

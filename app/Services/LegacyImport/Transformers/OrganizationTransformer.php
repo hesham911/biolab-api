@@ -52,6 +52,9 @@ class OrganizationTransformer {
             $countryId = $mapped['country_id'] ?? $countryId;
         }
 
+        // Get biolab_branch_id from legacy cstm_branch
+        $biolabBranchId = !empty($r['cstm_branch']) ? (int)$r['cstm_branch'] : null;
+
         return [
             'name_en'        => $nameEn,
             'name_ar'        => $nameAr,
@@ -64,6 +67,7 @@ class OrganizationTransformer {
             'is_active'      => 1,
             'address_ar'     => $addressAr,
             'address_en'     => $addressEn,
+            'biolab_branch_id' => $biolabBranchId,
         ];
     }
 

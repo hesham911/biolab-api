@@ -5,13 +5,11 @@ namespace App\Jobs;
 use App\Models\TicketReportSignature;
 use App\Services\V1\PdfReportService;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-class EmbedSignatureJob implements ShouldQueue, ShouldBeUnique
+class EmbedSignatureJob
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -46,21 +44,5 @@ class EmbedSignatureJob implements ShouldQueue, ShouldBeUnique
         } catch (\Exception $e) {
             $this->fail($e);
         }
-    }
-
-    /**
-     * Get the unique ID for the job.
-     */
-    public function uniqueId(): string
-    {
-        return "embed_signature_{$this->signature->id}";
-    }
-
-    /**
-     * The number of seconds after which the job's unique lock will be released.
-     */
-    public function uniqueFor(): int
-    {
-        return 300; // 5 minutes
     }
 }

@@ -4,10 +4,9 @@ namespace App\Listeners;
 
 use App\Events\TicketAssigned;
 use App\Notifications\V1\TicketAssignedNotification;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
-class SendTicketAssignedNotification implements ShouldQueue
+class SendTicketAssignedNotification
 {
     use InteractsWithQueue;
 

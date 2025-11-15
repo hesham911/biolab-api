@@ -6,13 +6,11 @@ use App\Enum\TicketStatusEnum;
 use App\Models\Ticket;
 use App\Services\V1\Auth\Otp\WhatsappSender;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
-class RemindPendingSignatureJob implements ShouldQueue, ShouldBeUnique
+class RemindPendingSignatureJob
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
@@ -76,21 +74,5 @@ class RemindPendingSignatureJob implements ShouldQueue, ShouldBeUnique
         } catch (\Exception $e) {
             $this->fail($e);
         }
-    }
-
-    /**
-     * Get the unique ID for the job.
-     */
-    public function uniqueId(): string
-    {
-        return 'remind_pending_signatures_' . now()->format('Y-m-d');
-    }
-
-    /**
-     * The number of seconds after which the job's unique lock will be released.
-     */
-    public function uniqueFor(): int
-    {
-        return 86400; // 24 hours
     }
 }

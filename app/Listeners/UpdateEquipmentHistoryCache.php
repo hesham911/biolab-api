@@ -4,10 +4,9 @@ namespace App\Listeners;
 
 use App\Events\TicketCompleted;
 use App\Models\EquipmentHistoryCache;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 
-class UpdateEquipmentHistoryCache implements ShouldQueue
+class UpdateEquipmentHistoryCache
 {
     use InteractsWithQueue;
 

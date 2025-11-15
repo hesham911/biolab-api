@@ -22,6 +22,18 @@ class VendorBranchResolver
 
     public function resolveForCustomerBranch(Branch $customerBranch): ?Branch
     {
+        // أولوية: لو الفرع العميل مرتبط بفرع Biolab محدد استخدمه مباشرة
+        if (!empty($customerBranch->biolab_branch_id)) {
+            $linked = Branch::query()
+                ->where('id', $customerBranch->biolab_branch_id)
+                ->where('organization_id', $this->vendorOrganizationId)
+                ->where('is_active', true)
+                ->first();
+            if ($linked) {
+                return $linked;
+            }
+        }
+
         $base = $this->queryBaseVendorBranches();
 
         // Try by same city
@@ -72,6 +84,18 @@ class VendorBranchResolver
 
     public function resolveForPeriodic(Engineer $engineer, Branch $customerBranch): ?Branch
     {
+        // أولوية: لو الفرع العميل مرتبط بفرع Biolab محدد استخدمه مباشرة
+        if (!empty($customerBranch->biolab_branch_id)) {
+            $linked = Branch::query()
+                ->where('id', $customerBranch->biolab_branch_id)
+                ->where('organization_id', $this->vendorOrganizationId)
+                ->where('is_active', true)
+                ->first();
+            if ($linked) {
+                return $linked;
+            }
+        }
+
         // Candidate set: engineer's branches ∩ vendor branches (org_id=1 & vendor/both) & active
         $engineerVendorBranches = $this->queryBaseVendorBranches()
             ->whereIn('branches.id', $engineer->branches()->pluck('branch_id'));

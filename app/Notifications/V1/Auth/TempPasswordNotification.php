@@ -4,10 +4,9 @@ namespace App\Notifications\V1\Auth;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
 
-class TempPasswordNotification extends Notification implements ShouldQueue
+class TempPasswordNotification extends Notification
 {
     use Queueable;
 

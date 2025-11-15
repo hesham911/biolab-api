@@ -110,9 +110,9 @@ class TicketReportService
             $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
 
             // If signature came from engineer app and engineer has WhatsApp enabled,
-            // dispatch notification job
+            // send WhatsApp notification immediately
             if ($source === 'engineer_app' && $visit->engineer->whatsapp_notifications) {
-                SendWhatsAppOnEngineerSignatureJob::dispatch($visit->ticket);
+                SendWhatsAppOnEngineerSignatureJob::dispatchSync($visit->ticket);
             }
 
             return $signature;
