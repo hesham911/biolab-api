@@ -37,10 +37,12 @@ class EngineerTicketsController extends Controller
         $query = Ticket::with([
             'customer.employee',
             'productSerial.product',
+            'assignedEngineer.employee',
             'assignedBranch',
             'clientRequestDetails',
-            'visits.reportForm',
-            'visits.signatures',
+            'visits',
+            'visits.media',
+            'media'
         ])
         ->where('assigned_engineer_id', $engineer->id);
 
@@ -87,8 +89,14 @@ class EngineerTicketsController extends Controller
             'productSerial.product',
             'assignedEngineer.employee',
             'assignedBranch',
+            'clientRequestDetails',
             'visits.reportForm',
-            'visits.signatures'
+            'visits.signatures',
+            'visits.media',
+            'transfers.fromBranch',
+            'transfers.toBranch',
+            'transfers.transferredBy',
+            'media'
         ])
         ->where('status',TicketStatusEnum::COMPLETE)
         ->where('product_serial_id', $ticket->product_serial_id)
@@ -150,6 +158,7 @@ class EngineerTicketsController extends Controller
             'clientRequestDetails',
             'visits.reportForm',
             'visits.signatures',
+            'visits.media',
             'transfers.fromBranch',
             'transfers.toBranch',
             'transfers.transferredBy',
