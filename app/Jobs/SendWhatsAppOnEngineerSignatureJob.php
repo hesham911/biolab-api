@@ -26,10 +26,16 @@ class SendWhatsAppOnEngineerSignatureJob
      */
     public function handle(WhatsappSender $whatsapp): void
     {
-        // Get customer phone
-        $customerPhone = $this->ticket->customer->employee->phone;
+        // Get customer phone safely (customer/employee may be missing)
+        $customerPhone = optional(optional($this->ticket->customer)->employee)->phone;
+
+        // If there's no phone, just skip sending WhatsApp instead of failing the job
         if (!$customerPhone) {
-            $this->fail(new \RuntimeException('Customer has no phone number'));
+            // You can log here if needed, but don't mark the job as failed
+            // \Log::warning('Ticket engineer signature WhatsApp skipped because customer has no phone', [
+            //     'ticket_id' => $this->ticket->id,
+            // ]);
+
             return;
         }
 
