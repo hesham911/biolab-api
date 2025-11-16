@@ -99,7 +99,7 @@ class TicketsController extends Controller
         // Handle attachments
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
-                $ticket->addMediaFromRequest('attachments')
+                $ticket->addMedia($file)
                     ->toMediaCollection('attachments');
             }
         }
