@@ -38,7 +38,30 @@ class SendSalesOrderCreatedNotification
 
             foreach ($dashboardUsers as $user) {
                 try {
-                    $user->notify(new SalesOrderEventNotification($salesOrder, 'created'));
+                    $notification = new SalesOrderEventNotification($salesOrder, 'created');
+
+                    // Prevent duplicate "created" notifications for the same order & user
+                    $alreadyExists = $user->notifications()
+                        ->where('type', SalesOrderEventNotification::class)
+                        ->where('data->type', 'sales')
+                        ->where('data->entity', 'sales_order')
+                        ->where('data->entity_id', $salesOrder->id)
+                        ->where('data->event_type', 'created')
+                        ->exists();
+
+                    if ($alreadyExists) {
+                        Log::info('SendSalesOrderCreatedNotification: skipping duplicate DB notification for user, broadcasting only', [
+                            'sales_order_id' => $salesOrder->id ?? null,
+                            'user_id' => $user->id ?? null,
+                        ]);
+
+                        // Trigger realtime broadcast (Pusher) without creating a new DB row
+                        $notification->toArray($user);
+                        continue;
+                    }
+
+                    // Normal path: create DB notification + broadcast realtime
+                    $user->notify($notification);
                 } catch (\Throwable $e) {
                     Log::error('SendSalesOrderCreatedNotification: failed to notify user', [
                         'sales_order_id' => $salesOrder->id ?? null,

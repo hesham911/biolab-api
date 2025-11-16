@@ -149,7 +149,7 @@
         <div style="clear:both;"></div>
         <div class="service-report">Service Report</div>
         <div class="ticket-num">2025/1007-3152</div>
-        <div class="vendor">Roche Diagnostic</div>
+        <div class="vendor">{{ $ticket->productSerial->product->manufacturer ??  'N/A' }}</div>
     </div>
 
     <table>

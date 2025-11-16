@@ -95,6 +95,12 @@ class SalesOrderEventNotification extends Notification
             'event_type' => $this->eventType,
         ];
 
+        // For status_changed events, persist structured old/new status values
+        if ($this->eventType === 'status_changed') {
+            $notificationData['old_status'] = $this->extraData['old_status'] ?? null;
+            $notificationData['new_status'] = $this->extraData['new_status'] ?? null;
+        }
+
         // Broadcast real-time notification for dashboard users
         if ($notifiable instanceof \App\Models\User) {
             try {

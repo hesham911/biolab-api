@@ -5,6 +5,7 @@ namespace App\Services\V1;
 use App\Enum\SignatureRoleEnum;
 use App\Enum\TicketStatusEnum;
 use App\Enum\VisitSourceEnum;
+use App\Events\TicketStatusChanged;
 use App\Events\TicketCompleted;
 use App\Jobs\SendWhatsAppOnEngineerSignatureJob;
 use App\Models\ReceivedByOption;
@@ -205,6 +206,9 @@ class TicketReportService
     public function rejectTicket(Ticket $ticket, int $engineerId, string $reason): Ticket
     {
         return DB::transaction(function () use ($ticket, $engineerId, $reason) {
+            // Capture old status for notification
+            $oldStatus = $ticket->status?->value ?? null;
+
             // Validate engineer assignment
             if ($ticket->assigned_engineer_id !== $engineerId) {
                 throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
@@ -222,7 +226,14 @@ class TicketReportService
                 'assigned_engineer_id' => null,
             ]);
 
-            return $ticket->fresh();
+            $ticket->refresh();
+
+            // Fire status changed event for dashboard notifications (if we had a previous status)
+            if ($oldStatus !== null) {
+                event(new TicketStatusChanged($ticket, $oldStatus, TicketStatusEnum::REJECT->value));
+            }
+
+            return $ticket;
         });
     }
 

@@ -5,6 +5,7 @@ namespace App\Services\V1;
 use App\Enum\TicketStatusEnum;
 use App\Events\TicketAssigned;
 use App\Events\TicketTransferred;
+use App\Events\TicketStatusChanged;
 use App\Models\Branch;
 use App\Models\Engineer;
 use App\Models\Ticket;
@@ -14,27 +15,37 @@ use Illuminate\Support\Facades\DB;
 
 class TicketAssignmentService
 {
-    public function assignTicket(Ticket $ticket, int $branchId, int $engineerId, User $assignedBy): Ticket
+    public function assignTicket(Ticket $ticket,  int $engineerId, User $assignedBy): Ticket
     {
-        return DB::transaction(function () use ($ticket, $branchId, $engineerId, $assignedBy) {
+        return DB::transaction(function () use ($ticket,  $engineerId, $assignedBy) {
             // Validate that engineer belongs to the branch
             $engineer = Engineer::findOrFail($engineerId);
-            if (!$engineer->branches()->where('branch_id', $branchId)->exists()) {
-                throw new \InvalidArgumentException('Engineer does not belong to the specified branch');
-            }
+//            if (!$engineer->branches()->where('branch_id', $branchId)->exists()) {
+//                throw new \InvalidArgumentException('Engineer does not belong to the specified branch');
+//            }
+
+            // Capture old status before assignment (for status_changed notifications)
+            $oldStatus = $ticket->status?->value ?? null;
 
             // Update ticket assignment
             $ticket->update([
-                'assigned_branch_id' => $branchId,
                 'assigned_engineer_id' => $engineerId,
                 'status' => TicketStatusEnum::ASSIGN,
                 'assigned_at' => now(),
             ]);
 
-            // Fire event for notifications
+            // Refresh ticket instance after update
+            $ticket->refresh();
+
+            // Fire event for assignment-specific notifications (engineer, etc.)
             event(new TicketAssigned($ticket, $assignedBy));
 
-            return $ticket->fresh();
+            // Also fire a generic status change event for dashboard users (Pusher, sounds, etc.)
+            if ($oldStatus !== null) {
+                event(new TicketStatusChanged($ticket, $oldStatus, TicketStatusEnum::ASSIGN->value));
+            }
+
+            return $ticket;
         });
     }
 

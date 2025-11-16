@@ -43,10 +43,37 @@ class SendTicketStatusChangedNotification
 
             foreach ($dashboardUsers as $user) {
                 try {
-                    $user->notify(new TicketEventNotification($ticket, 'status_changed', [
+                    $notification = new TicketEventNotification($ticket, 'status_changed', [
                         'old_status' => $oldStatus,
                         'new_status' => $newStatus,
-                    ]));
+                    ]);
+
+                    // Prevent duplicate status_changed notifications for the same ticket, same new_status & user
+                    $duplicateExists = $user->notifications()
+                        ->where('type', TicketEventNotification::class)
+                        ->where('data->type', 'ticket')
+                        ->where('data->entity', 'ticket')
+                        ->where('data->entity_id', $ticket->id)
+                        ->where('data->event_type', 'status_changed')
+                        ->where('data->new_status', $newStatus)
+                        ->where('created_at', '>=', now()->subSeconds(5))
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        Log::info('SendTicketStatusChangedNotification: skipping duplicate DB notification for user, broadcasting only', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'user_id' => $user->id ?? null,
+                            'old_status' => $oldStatus,
+                            'new_status' => $newStatus,
+                        ]);
+
+                        // Trigger realtime broadcast (Pusher) without creating a new DB row
+                        $notification->toArray($user);
+                        continue;
+                    }
+
+                    // Normal path: create DB notification + broadcast realtime
+                    $user->notify($notification);
                 } catch (\Throwable $e) {
                     Log::error('SendTicketStatusChangedNotification: failed to notify user', [
                         'ticket_id' => $ticket->id ?? null,

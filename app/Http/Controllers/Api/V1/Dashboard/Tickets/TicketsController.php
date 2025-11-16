@@ -108,7 +108,6 @@ class TicketsController extends Controller
 
         $assignedTicket = $this->assignmentService->assignTicket(
             $ticket,
-            $data['branch_id'],
             $data['engineer_id'],
             $user
         );

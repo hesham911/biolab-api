@@ -42,10 +42,37 @@ class SendSalesOrderStatusChangedNotification
 
             foreach ($dashboardUsers as $user) {
                 try {
-                    $user->notify(new SalesOrderEventNotification($salesOrder, 'status_changed', [
+                    $notification = new SalesOrderEventNotification($salesOrder, 'status_changed', [
                         'old_status' => $oldStatus,
                         'new_status' => $newStatus,
-                    ]));
+                    ]);
+
+                    // Prevent duplicate status_changed notifications for the same order, same new_status & user
+                    $duplicateExists = $user->notifications()
+                        ->where('type', SalesOrderEventNotification::class)
+                        ->where('data->type', 'sales')
+                        ->where('data->entity', 'sales_order')
+                        ->where('data->entity_id', $salesOrder->id)
+                        ->where('data->event_type', 'status_changed')
+                        ->where('data->new_status', $newStatus)
+                        ->where('created_at', '>=', now()->subSeconds(5))
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        Log::info('SendSalesOrderStatusChangedNotification: skipping duplicate DB notification for dashboard user, broadcasting only', [
+                            'sales_order_id' => $salesOrder->id ?? null,
+                            'user_id' => $user->id ?? null,
+                            'old_status' => $oldStatus,
+                            'new_status' => $newStatus,
+                        ]);
+
+                        // Trigger realtime broadcast (Pusher) without creating a new DB row
+                        $notification->toArray($user);
+                        continue;
+                    }
+
+                    // Normal path: create DB notification + broadcast realtime
+                    $user->notify($notification);
                 } catch (\Throwable $e) {
                     Log::error('SendSalesOrderStatusChangedNotification: failed to notify dashboard user', [
                         'sales_order_id' => $salesOrder->id ?? null,

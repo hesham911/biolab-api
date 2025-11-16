@@ -27,9 +27,29 @@ class SendTicketAssignedNotificationExtended
         $ticket = $event->ticket;
 
         try {
-            // Notify the assigned engineer
+            // Notify the assigned engineer (mobile app)
             if ($ticket->assignedEngineer) {
                 try {
+                    // Prevent duplicate "assigned" notifications for the same ticket & engineer
+                    $duplicateExists = $ticket->assignedEngineer->notifications()
+                        ->where('type', TicketEventNotification::class)
+                        ->where('data->type', 'ticket')
+                        ->where('data->entity', 'ticket')
+                        ->where('data->entity_id', $ticket->id)
+                        ->where('data->event_type', 'assigned')
+                        // Only consider very recent notifications (avoid double-click / retry duplicates)
+                        ->where('created_at', '>=', now()->subSeconds(10))
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        Log::info('SendTicketAssignedNotificationExtended: skipping duplicate engineer notification', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'engineer_id' => $ticket->assigned_engineer_id ?? null,
+                        ]);
+                        // Skip sending a duplicate notification
+                        return;
+                    }
+
                     $ticket->assignedEngineer->notify(new TicketEventNotification($ticket, 'assigned'));
                     Log::info('SendTicketAssignedNotificationExtended: notified engineer', [
                         'ticket_id' => $ticket->id ?? null,
@@ -39,28 +59,6 @@ class SendTicketAssignedNotificationExtended
                     Log::error('SendTicketAssignedNotificationExtended: failed to notify engineer', [
                         'ticket_id' => $ticket->id ?? null,
                         'engineer_id' => $ticket->assigned_engineer_id ?? null,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
-            }
-
-            // Notify dashboard users
-            $dashboardUsers = $this->resolver->getTicketRecipients($ticket);
-            Log::info('SendTicketAssignedNotificationExtended: resolved dashboard recipients', [
-                'ticket_id' => $ticket->id ?? null,
-                'recipients_count' => $dashboardUsers->count(),
-                'recipient_ids' => $dashboardUsers->pluck('id')->all(),
-            ]);
-
-            foreach ($dashboardUsers as $user) {
-                try {
-                    $user->notify(new TicketEventNotification($ticket, 'status_changed', [
-                        'new_status' => 'assigned',
-                    ]));
-                } catch (\Throwable $e) {
-                    Log::error('SendTicketAssignedNotificationExtended: failed to notify user', [
-                        'ticket_id' => $ticket->id ?? null,
-                        'user_id' => $user->id ?? null,
                         'error' => $e->getMessage(),
                     ]);
                 }

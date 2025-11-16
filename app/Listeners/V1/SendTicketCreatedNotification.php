@@ -39,6 +39,8 @@ class SendTicketCreatedNotification
             // Notify dashboard users
             foreach ($dashboardUsers as $user) {
                 try {
+                    $notification = new TicketEventNotification($ticket, 'created');
+
                     // Prevent duplicate "created" notifications for the same ticket & user
                     $alreadyExists = $user->notifications()
                         ->where('type', TicketEventNotification::class)
@@ -49,14 +51,18 @@ class SendTicketCreatedNotification
                         ->exists();
 
                     if ($alreadyExists) {
-                        Log::info('SendTicketCreatedNotification: skipping duplicate notification for user', [
+                        Log::info('SendTicketCreatedNotification: skipping duplicate DB notification for user, broadcasting only', [
                             'ticket_id' => $ticket->id ?? null,
                             'user_id' => $user->id ?? null,
                         ]);
+
+                        // Trigger realtime broadcast (Pusher) without creating a new DB row
+                        $notification->toArray($user);
                         continue;
                     }
 
-                    $user->notify(new TicketEventNotification($ticket, 'created'));
+                    // Normal path: create DB notification + broadcast realtime
+                    $user->notify($notification);
                 } catch (\Throwable $e) {
                     Log::error('SendTicketCreatedNotification: failed to notify user', [
                         'ticket_id' => $ticket->id ?? null,

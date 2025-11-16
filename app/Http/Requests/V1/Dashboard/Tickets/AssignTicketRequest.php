@@ -22,7 +22,7 @@ class AssignTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'branch_id' => 'required|exists:branches,id',
+//            'branch_id' => 'required|exists:branches,id',
             'engineer_id' => 'required|exists:engineers,id',
         ];
     }
