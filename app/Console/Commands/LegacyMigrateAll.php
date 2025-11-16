@@ -268,28 +268,34 @@ class LegacyMigrateAll extends Command
 			});
 		}
 
-		// Phase 8: Ticket fixes (serials + assignments) - inlined
+		// Phase 8: Ticket fixes (serials + assignments + branch relations) - inlined
 		if (!in_array('fixes', $skip)) {
 			$this->runPhase('Fix Missing Tickets & Equipment', function() use ($dry) {
 				if ($dry) {
 					// Estimate only
 					return [
 						'created_serials' => 0,
-						'assigned_tickets' => 0,
-						'found_documents' => 0,
-						'dry_run' => true,
+						'assigned_tickets'    => 0,
+						'found_documents'     => 0,
+						'fixed_vendor_branches' => 0,
+						'fixed_branch_customers' => 0,
+						'dry_run'             => true,
 					];
 				}
 				$createdSerials = $this->createMissingProductSerials();
 				$assignedTickets = $this->assignEngineersAndBranches();
 				// Ensure branches & serials consistency (no orgs/serials left without branches)
 				$fixedBranchesAndSerials = $this->fixMissingBranchesAndSerials();
+				// Ensure vendor branches and branch_customer relations are consistent
+				$fixedBranchRelations = $this->fixBranchRelations();
 				// Reuse earlier attach results not needed; already in media phase
 				return [
-					'created_serials' => $createdSerials,
-					'assigned_tickets' => $assignedTickets,
-					'fixed_branches' => $fixedBranchesAndSerials['branches'] ?? 0,
-					'fixed_serials' => $fixedBranchesAndSerials['serials'] ?? 0,
+					'created_serials'        => $createdSerials,
+					'assigned_tickets'       => $assignedTickets,
+					'fixed_branches'         => $fixedBranchesAndSerials['branches'] ?? 0,
+					'fixed_serials'          => $fixedBranchesAndSerials['serials'] ?? 0,
+					'fixed_vendor_branches'  => $fixedBranchRelations['vendor_branches_updated'] ?? 0,
+					'fixed_branch_customers' => $fixedBranchRelations['branch_customer_fixed'] ?? 0,
 				];
 			});
 		}
@@ -750,6 +756,55 @@ class LegacyMigrateAll extends Command
 		return [
 			'branches' => $branchesCreated,
 			'serials'  => $serialsUpdated,
+		];
+	}
+
+	/**
+	 * Ensure Biolab (vendor) branches and branch_customer relations are consistent.
+	 *
+	 * - All vendor branches must have NULL biolab_branch_id (we only use this on client branches
+	 *   to link them to a vendor branch).
+	 * - All branch_customer records must point to the client's own organization head branch,
+	 *   not to a Biolab/vendor branch.
+	 */
+	protected function fixBranchRelations(): array
+	{
+		$vendorOrgId = (int) config('legacy_import.company_org_id', 1);
+
+		// 1) Vendor branches: force biolab_branch_id to NULL
+		$vendorBranchesUpdated = DB::table('branches')
+			->where('organization_id', $vendorOrgId)
+			->whereNotNull('biolab_branch_id')
+			->update(['biolab_branch_id' => null]);
+
+		// 2) branch_customer: any relation currently pointing to a vendor branch
+		//    should be moved to the client's head branch (first branch for the org).
+		$affected = 0;
+
+		$rows = DB::table('branch_customer as bc')
+			->join('customers as c', 'bc.customer_id', '=', 'c.id')
+			->join('branches as b', 'bc.branch_id', '=', 'b.id')
+			->where('b.organization_id', $vendorOrgId)
+			->select('bc.id', 'c.organization_id')
+			->get();
+
+		foreach ($rows as $row) {
+			$headBranchId = DB::table('branches')
+				->where('organization_id', $row->organization_id)
+				->orderBy('id')
+				->value('id');
+
+			if ($headBranchId) {
+				DB::table('branch_customer')
+					->where('id', $row->id)
+					->update(['branch_id' => $headBranchId]);
+				$affected++;
+			}
+		}
+
+		return [
+			'vendor_branches_updated' => $vendorBranchesUpdated,
+			'branch_customer_fixed'   => $affected,
 		];
 	}
 
@@ -1370,7 +1425,7 @@ class LegacyMigrateAll extends Command
         // Disable foreign key checks temporarily
         DB::statement('SET FOREIGN_KEY_CHECKS=0;');
 
-        // Truncate migration tables in correct order to respect foreign keys
+		// Truncate migration tables in correct order to respect foreign keys
         $tables = [
             'sales_order_events',
             'sales_orders',
@@ -1389,6 +1444,7 @@ class LegacyMigrateAll extends Command
             'exhibitions',
             'sellers',
             'engineers',
+			'branch_customer',
             'users',
             'branches',
             'customers',
