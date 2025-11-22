@@ -9,6 +9,7 @@ class Otp extends Model
 {
     protected $fillable = [
         'employee_id',
+        'user_id',
         'channel',
         'destination',
         'destination_normalized',
@@ -31,5 +32,10 @@ class Otp extends Model
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class);
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 }

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\V1\Dashboard\Admins\AdminsController;
 use App\Http\Controllers\Api\V1\Dashboard\Auth\AuthController;
+use App\Http\Controllers\Api\V1\Dashboard\Auth\DashboardOtpController;
 use App\Http\Controllers\Api\V1\Dashboard\Branches\BranchController;
 use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
 use App\Http\Controllers\Api\V1\Dashboard\Deliveries\DeliveryController;
@@ -33,7 +34,21 @@ Route::prefix('v1/dashboard')->group(function () {
     Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.emails');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 
+    // Dashboard User OTP (forgot/change password via code)
+    Route::prefix('otp')->group(function () {
+        Route::post('request', [DashboardOtpController::class, 'requestGuest']);
+        Route::post('verify', [DashboardOtpController::class, 'verifyGuest']);
+        Route::post('reset', [DashboardOtpController::class, 'resetWithToken']);
+    });
+
     Route::middleware(['auth:sanctum'])->group(function (){
+
+        // Dashboard User OTP for authenticated users (change password)
+        Route::prefix('otp')->group(function () {
+            Route::post('request-auth', [DashboardOtpController::class, 'requestAuth']);
+            Route::post('verify-auth', [DashboardOtpController::class, 'verifyAuth']);
+            Route::post('change', [DashboardOtpController::class, 'changeWithToken']);
+        });
         //Start Roles routes
         Route::prefix('roles')->controller(RoleController::class)->group(function (){
             Route::get('/', 'getAllRoles')->name('roles.index');
