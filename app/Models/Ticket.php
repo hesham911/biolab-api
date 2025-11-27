@@ -174,7 +174,7 @@ class Ticket extends Model implements HasMedia
 
     public function scopeArchived($query, $archived = true)
     {
-        return $archived 
+        return $archived
             ? $query->whereNotNull('archived_at')
             : $query->whereNull('archived_at');
     }
@@ -219,7 +219,7 @@ class Ticket extends Model implements HasMedia
     {
         return in_array($this->status, [
             TicketStatusEnum::ACCEPT,
-            TicketStatusEnum::INCOMPLETE
+            TicketStatusEnum::INCOMPLETE,
         ]);
     }
 
@@ -274,42 +274,62 @@ class Ticket extends Model implements HasMedia
     /**
      * Scope to filter tickets based on various criteria.
      */
-public function scopeFilter($query, array $filters)
+    public function scopeFilter($query, array $filters)
     {
+        $query->distinct();
+
         return $query->when($filters['status'] ?? null, function ($query, $status) {
             $query->where('status', $status);
         })
-        ->when($filters['type'] ?? null, function ($query, $type) {
-            $query->where('type', $type);
-        })
-        ->when($filters['priority'] ?? null, function ($query, $priority) {
-            $query->where('priority', $priority);
-        })
-        ->when($filters['branch_id'] ?? null, function ($query, $branchId) {
-            $query->where('assigned_branch_id', $branchId);
-        })
-        ->when($filters['engineer_id'] ?? null, function ($query, $engineerId) {
-            $query->where('assigned_engineer_id', $engineerId);
-        })
-        ->when($filters['date_from'] ?? null, function ($query, $date) {
-            $query->whereDate('created_at', '>=', $date);
-        })
-        ->when($filters['date_to'] ?? null, function ($query, $date) {
-            $query->whereDate('created_at', '<=', $date);
-        })
-        ->when($filters['search'] ?? null, function ($query, $search) {
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('customer.employee', function ($customerQuery) use ($search) {
-                    $customerQuery->where('name', 'like', "%{$search}%");
-                })
-                ->orWhereHas('productSerial.product', function ($productQuery) use ($search) {
-                    $productQuery->where('name', 'like', "%{$search}%")
+            ->when($filters['type'] ?? null, function ($query, $type) {
+                $query->where('type', $type);
+            })
+            ->when($filters['priority'] ?? null, function ($query, $priority) {
+                $query->where('priority', $priority);
+            })
+            ->when($filters['branch_id'] ?? null, function ($query, $branchId) {
+                $query->where('assigned_branch_id', $branchId);
+            })
+            ->when($filters['engineer_id'] ?? null, function ($query, $engineerId) {
+                $query->where('assigned_engineer_id', $engineerId);
+            })
+            ->when($filters['date_from'] ?? null, function ($query, $date) {
+                $query->whereDate('created_at', '>=', $date);
+            })
+            ->when($filters['date_to'] ?? null, function ($query, $date) {
+                $query->whereDate('created_at', '<=', $date);
+            })
+            ->when($filters['search'] ?? null, function ($query, $search) {
+                $query->where(function ($q) use ($search) {
+                    $q->whereHas('customer.employee', function ($customerQuery) use ($search) {
+                        $customerQuery->where('name', 'like', "%{$search}%");
+                    })
+                        ->orWhereHas('productSerial.product', function ($productQuery) use ($search) {
+                            $productQuery->where('name_en', 'like', "%{$search}%")
+                                ->orWhere('name_ar', 'like', "%{$search}%")
                                 ->orWhere('model', 'like', "%{$search}%");
-                })
-                ->orWhereHas('productSerial', function ($serialQuery) use ($search) {
-                    $serialQuery->where('serial_number', 'like', "%{$search}%");
+                        })
+                        ->orWhereHas('productSerial', function ($serialQuery) use ($search) {
+                            $serialQuery->where('serial_number', 'like', "%{$search}%");
+                        });
                 });
+            })
+            ->when($filters['received_by_option_id'] ?? null, function ($query, $receivedByOptionId) {
+                $ids = is_array($receivedByOptionId) ? $receivedByOptionId : [$receivedByOptionId];
+                $query->whereHas('visits.reportForm', function ($visitQuery) use ($ids) {
+                    $visitQuery->where(function ($q) use ($ids) {
+                        foreach ($ids as $id) {
+                            $q->orWhereJsonContains('received_by', $id);
+                        }
+                    });
+                });
+            })
+            ->when($filters['sort_by'] ?? null, function ($query, $sortBy) {
+                $direction = in_array($sortBy, ['oldest', 'asc']) ? 'asc' : 'desc';
+                $query->orderBy('id', $direction);
+            }, function ($query) {
+                // Default sorting: newest first (highest ID)
+                $query->orderBy('id', 'desc');
             });
-        });
     }
 }

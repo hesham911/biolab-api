@@ -23,28 +23,41 @@ class EngineerTicketsController extends Controller
     {
         $user = $request->user();
         $engineer = $user->employable;
-        
+
         $filters = $request->only([
             'status',
             'type',
             'priority',
             'date_from',
             'date_to',
-            'per_page'
+            'per_page',
+            'search',
+            'sort_by',
+            'received_by_option_id',
         ]);
 
+        // Convert received_by_option_id to integers if it's an array
+        if (isset($filters['received_by_option_id'])) {
+            if (is_array($filters['received_by_option_id'])) {
+                $filters['received_by_option_id'] = array_map('intval', $filters['received_by_option_id']);
+            } else {
+                $filters['received_by_option_id'] = (int) $filters['received_by_option_id'];
+            }
+        }
+
         // Build query for engineer's assigned tickets
-        $query = Ticket::with([
-            'customer.employee',
-            'productSerial.product',
-            'assignedEngineer.employee',
-            'assignedBranch',
-            'clientRequestDetails',
-            'visits',
-            'visits.media',
-            'media'
-        ])
-        ->where('assigned_engineer_id', $engineer->id);
+        $query = Ticket::select('tickets.*')
+            ->with([
+                'customer.employee',
+                'productSerial.product',
+                'assignedEngineer.employee',
+                'assignedBranch',
+                'clientRequestDetails',
+                'visits',
+                'visits.media',
+                'media',
+            ])
+            ->where('assigned_engineer_id', $engineer->id);
 
         // Filter by current selected branch if set
         if ($engineer->current_branch_id) {
@@ -71,8 +84,8 @@ class EngineerTicketsController extends Controller
      */
     public function equipmentHistory(Request $request, Ticket $ticket): JsonResponse
     {
-//        $user = $request->user();
-//        $engineer = $user->employable;
+        //        $user = $request->user();
+        //        $engineer = $user->employable;
 
         // Get filters
         $filters = $request->only([
@@ -80,7 +93,7 @@ class EngineerTicketsController extends Controller
             'date_to',
             'sort_by',
             'sort_order',
-            'per_page'
+            'per_page',
         ]);
 
         // Build query for tickets with same serial
@@ -96,11 +109,11 @@ class EngineerTicketsController extends Controller
             'transfers.fromBranch',
             'transfers.toBranch',
             'transfers.transferredBy',
-            'media'
+            'media',
         ])
-        ->where('status',TicketStatusEnum::COMPLETE)
-        ->where('product_serial_id', $ticket->product_serial_id)
-        ->where('id', '!=', $ticket->id); // Exclude current ticket
+            ->where('status', TicketStatusEnum::COMPLETE)
+            ->where('product_serial_id', $ticket->product_serial_id)
+            ->where('id', '!=', $ticket->id); // Exclude current ticket
 
         // Apply date filters
         if (isset($filters['date_from'])) {
@@ -143,11 +156,11 @@ class EngineerTicketsController extends Controller
         $engineer = $user->employable;
 
         // Verify engineer is assigned to this ticket
-//        abort_unless(
-//            $ticket->assigned_engineer_id === $engineer->id,
-//            403,
-//            'You are not assigned to this ticket'
-//        );
+        //        abort_unless(
+        //            $ticket->assigned_engineer_id === $engineer->id,
+        //            403,
+        //            'You are not assigned to this ticket'
+        //        );
 
         // Load relationships
         $ticket->load([
@@ -162,7 +175,7 @@ class EngineerTicketsController extends Controller
             'transfers.fromBranch',
             'transfers.toBranch',
             'transfers.transferredBy',
-            'media'
+            'media',
         ]);
 
         return $this->apiResponse(
@@ -173,4 +186,3 @@ class EngineerTicketsController extends Controller
         );
     }
 }
-
