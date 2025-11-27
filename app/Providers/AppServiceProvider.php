@@ -4,16 +4,12 @@ namespace App\Providers;
 
 use App\Models\Branch;
 use App\Models\Customer;
-use App\Models\Delivery;
-use App\Models\Engineer;
-use App\Models\Exhibition;
-use App\Models\Seller;
-use App\Models\Stocker;
-use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\ServiceProvider;
-use App\Services\V1\Phone\PhoneService;
+use App\Observers\BranchObserver;
+use App\Observers\CustomerObserver;
 use App\Services\V1\Contracts\PhoneServiceInterface;
 use App\Services\V1\Phone\PhoneNormalizer;
+use App\Services\V1\Phone\PhoneService;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +32,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Customer::observe(CustomerObserver::class);
+        Branch::observe(BranchObserver::class);
         $this->configureOtpRateLimiting();
     }
 
@@ -45,8 +43,9 @@ class AppServiceProvider extends ServiceProvider
     protected function configureOtpRateLimiting(): void
     {
         \Illuminate\Support\Facades\RateLimiter::for('otp', function (\Illuminate\Http\Request $request) {
-            $destination = strtolower(trim((string)($request->input('email') ?? $request->input('phone') ?? '')));
-            $key = $request->ip() . '|' . $request->input('channel') . '|' . $destination;
+            $destination = strtolower(trim((string) ($request->input('email') ?? $request->input('phone') ?? '')));
+            $key = $request->ip().'|'.$request->input('channel').'|'.$destination;
+
             return \Illuminate\Cache\RateLimiting\Limit::perMinute(5)->by($key);
         });
     }

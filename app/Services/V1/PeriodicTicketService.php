@@ -5,14 +5,12 @@ namespace App\Services\V1;
 use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
 use App\Enum\VisitSourceEnum;
-use App\Http\Resources\V1\Customers\CustomerResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
-use App\Services\V1\PdfReportService;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -20,13 +18,14 @@ use Illuminate\Support\Facades\DB;
 
 class PeriodicTicketService
 {
-    use  ApiResponse;
+    use ApiResponse;
+
     public function createPeriodicTicket(int $engineerId, int $customerId, int $productSerialId, array $additionalData = []): Ticket
     {
         return DB::transaction(function () use ($engineerId, $customerId, $productSerialId, $additionalData) {
             // Validate engineer
             $engineer = Engineer::findOrFail($engineerId);
-            
+
             // Resolve vendor branch considering engineer context and customer branch location
             $serial = ProductSerial::with('branch')->findOrFail($productSerialId);
             $assignedBranchId = $serial->branch?->biolab_branch_id;
@@ -86,7 +85,7 @@ class PeriodicTicketService
                 'productSerial.product',
                 'assignedEngineer.employee',
                 'assignedBranch',
-                'visits.reportForm'
+                'visits.reportForm',
             ]);
         });
     }
@@ -95,49 +94,58 @@ class PeriodicTicketService
     {
         $engineerCurrentBranch = Engineer::query()->findOrFail($engineerId)->currentBranch;
 
-        if (!$engineerCurrentBranch){
+        if (! $engineerCurrentBranch) {
             return $this->validationApiResponse(
-              statusMessage: 'not find current branch engineer',
-              errors: 'Not Find Current Branch Engineer',
-              status: 404
+                statusMessage: 'not find current branch engineer',
+                errors: 'Not Find Current Branch Engineer',
+                status: 404
             );
         }
 
         $customers = Customer::query()->whereHas('branches', function ($query) use ($engineerCurrentBranch) {
-            $query->where('city_id', $engineerCurrentBranch->city_id);
+            $query->where('biolab_branch_id', $engineerCurrentBranch->id);
         })
-        ->active()
-        ->with(['branches' => function ($q) use ($engineerCurrentBranch) {
-            $q->select('branches.id','branches.city_id')
-                ->where('city_id', $engineerCurrentBranch->city_id);
-        }])
-        ->select('id')
-        ->selectSub(function ($q) {
+            ->active()
+            ->with([
+                'branches' => function ($q) use ($engineerCurrentBranch) {
+                    $q->select('branches.id', 'branches.biolab_branch_id', 'branches.name_ar', 'branches.name_en', 'branches.city_id')
+                        ->where('biolab_branch_id', $engineerCurrentBranch->id)
+                        ->with('city:id,name');
+                },
+                'organization:id,name_ar,name_en',
+                'organization.media',
+            ])
+            ->select('id', 'organization_id')
+            ->selectSub(function ($q) {
                 $q->from('employees')
                     ->select('name')
                     ->whereColumn('employees.employable_id', 'customers.id')
                     ->where('employees.employable_type', Customer::class);
             }, 'name')
-        ->get();
+            ->get();
 
-        if ($customers->isEmpty()){
+        if ($customers->isEmpty()) {
             return $this->validationApiResponse(
                 statusMessage: 'not find clients',
                 errors: 'not find clients',
                 status: 404
             );
         }
-        $customers->each(fn($c) => $c->branches->each->makeHidden(['pivot']));
+
+        $customers->each(function ($c) {
+            $c->branches->each->makeHidden(['pivot']);
+            $c->makeHidden(['organization']);
+        });
+
         return $customers;
     }
 
     public function getProductSerialsForEngineer($branchId = null): Collection|JsonResponse
     {
 
-        return ProductSerial::query()->where('branch_id',$branchId)
+        return ProductSerial::query()->where('branch_id', $branchId)
             ->with(['product', 'organization'])
-        ->get();
-
+            ->get();
 
     }
 
@@ -149,10 +157,10 @@ class PeriodicTicketService
             'assignedBranch',
             'visits',
             'visits.media',
-            'media'
+            'media',
         ])
-        ->where('assigned_engineer_id', $engineerId)
-        ->where('type', TicketTypeEnum::PERIODIC);
+            ->where('assigned_engineer_id', $engineerId)
+            ->where('type', TicketTypeEnum::PERIODIC);
 
         // Apply filters
         if (isset($filters['status'])) {
@@ -182,14 +190,14 @@ class PeriodicTicketService
         // Validate customer belongs to engineer's branch
         $customer = Customer::findOrFail($customerId);
         $customerBranchIds = $customer->branches()->pluck('branch_id');
-        if (!$branchIds->intersect($customerBranchIds)->count()) {
+        if (! $branchIds->intersect($customerBranchIds)->count()) {
             throw new \InvalidArgumentException('Customer does not belong to engineer\'s branch');
         }
 
         // Validate product serial belongs to engineer's branch
         $productSerial = ProductSerial::findOrFail($productSerialId);
-        
-        if (!$branchIds->contains($productSerial->branch_id)) {
+
+        if (! $branchIds->contains($productSerial->branch_id)) {
             throw new \InvalidArgumentException('Product serial does not belong to engineer\'s branch');
         }
 
@@ -229,14 +237,14 @@ class PeriodicTicketService
         return Ticket::with([
             'customer.employee',
             'productSerial.product',
-            'visits'
+            'visits',
         ])
-        ->where('assigned_engineer_id', $engineerId)
-        ->where('type', TicketTypeEnum::PERIODIC)
-        ->whereHas('visits', function ($query) use ($from, $to) {
-            $query->whereBetween('scheduled_for', [$from, $to]);
-        })
-        ->orderBy('created_at', 'asc')
-        ->get();
+            ->where('assigned_engineer_id', $engineerId)
+            ->where('type', TicketTypeEnum::PERIODIC)
+            ->whereHas('visits', function ($query) use ($from, $to) {
+                $query->whereBetween('scheduled_for', [$from, $to]);
+            })
+            ->orderBy('created_at', 'asc')
+            ->get();
     }
 }

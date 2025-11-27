@@ -7,20 +7,21 @@ use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 
 class Customer extends Model
 {
-    use SoftDeletes, HasActiveFlag, HasPhones, Notifiable, HasDeviceTokens;
+    use HasActiveFlag, HasDeviceTokens, HasPhones, Notifiable, SoftDeletes;
 
     public $role_label = 'عميل';
 
     protected $fillable = [
         'organization_id',
+        'type',
         'is_active',
         'legacy_cstm_id',
     ];
@@ -29,13 +30,14 @@ class Customer extends Model
         'is_active' => 'boolean',
     ];
 
-    public $appends =[
-        'organization_name'
+    public $appends = [
+        'organization_name',
+        'organization_logo',
     ];
 
     public function branches(): BelongsToMany
     {
-        return $this->belongsToMany(Branch::class,'branch_customer');
+        return $this->belongsToMany(Branch::class, 'branch_customer');
     }
 
     public function loginUrl(): string
@@ -50,7 +52,7 @@ class Customer extends Model
 
     public function organization(): BelongsTo
     {
-        return $this->belongsTo(Organization::class,'organization_id');
+        return $this->belongsTo(Organization::class, 'organization_id');
     }
 
     public function tickets(): HasMany
@@ -68,11 +70,15 @@ class Customer extends Model
         $locale = app()->getLocale();
         if (str_starts_with($locale, 'ar')) {
             return $this->organization?->name_ar;
-        }elseif (str_starts_with($locale, 'en')){
+        } elseif (str_starts_with($locale, 'en')) {
             return $this->organization?->name_en;
-        }else{
+        } else {
             return null;
         }
     }
 
+    public function getOrganizationLogoAttribute(): ?string
+    {
+        return $this->organization?->getFirstMediaUrl('images') ?: null;
+    }
 }
