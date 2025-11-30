@@ -7,12 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Product\StoreProductRequest;
 use App\Http\Requests\V1\Product\UpdateProductRequest;
 use App\Http\Resources\V1\Products\ProductResource;
+use App\Models\Product;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Models\Product;
 
 class ProductController extends Controller
 {
@@ -24,8 +24,30 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Product::query()
-            ->with(['media'])
-            ->orderByDesc('id');
+            ->with(['media']);
+
+        // Sorting
+        $sortBy = $request->query('sort_by', 'id');
+        $sortDirection = $request->query('sort_direction', 'desc');
+
+        // Validate sort direction
+        if (! in_array(strtolower($sortDirection), ['asc', 'desc'])) {
+            $sortDirection = 'desc';
+        }
+
+        // Validate sort by field (security)
+        $allowedSortFields = ['id', 'name_en', 'name_ar', 'model', 'created_at', 'updated_at'];
+        if (! in_array($sortBy, $allowedSortFields)) {
+            $sortBy = 'id';
+        }
+
+        $query->orderBy($sortBy, $sortDirection);
+
+        $query->when($request->has('search'), function ($q) use ($request) {
+            $q->where('name_en', 'like', "%{$request->search}%")
+                ->orWhere('name_ar', 'like', "%{$request->search}%")
+                ->orWhere('model', 'like', "%{$request->search}%");
+        });
 
         $perPageParam = $request->query('per_page', 10);
         // Support returning all without pagination via per_page=all
@@ -54,7 +76,13 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product): JsonResponse
     {
-        $data = $product->load(['media','serials']);
+        $data = $product->load([
+            'media',
+            'serials' => function ($query) {
+                $query->with(['organization:id,name_ar,name_en'])
+                    ->withCount('tickets');
+            },
+        ]);
 
         return $this->apiResponse(
             'success Data return',
@@ -69,7 +97,6 @@ class ProductController extends Controller
     {
 
         $product = DB::transaction(function () use ($request) {
-
 
             $data = $request->safe()->except(['image']);
 
@@ -116,7 +143,6 @@ class ProductController extends Controller
             200
         );
     }
-
 
     public function updateStatus(Product $product, ToggleActive $toggle): JsonResponse
     {
