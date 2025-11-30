@@ -11,6 +11,8 @@ use App\Http\Requests\V1\Engineers\UpdateEngineerRequest;
 use App\Http\Resources\V1\Engineers\EngineerResource;
 use App\Models\Engineer;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Media\UpdateImageService;
+use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -19,19 +21,34 @@ use Illuminate\Support\Str;
 
 class EngineerController extends Controller
 {
+    public function __construct(
+        private readonly UploadImageService $uploader,
+        private readonly UpdateImageService $updater,
+    ) {}
+
     public function index(\Illuminate\Http\Request $request): JsonResponse
     {
         $query = Engineer::query()
-            ->with(['phones', 'employee', 'branches'])
+            ->with(['phones', 'employee', 'branches', 'media'])
             ->orderByDesc('id');
+
+        $query->when($request->has('search'), function ($q) use ($request) {
+            $q->whereHas('employee', function ($employeeQuery) use ($request) {
+                $employeeQuery->where('name', 'like', "%{$request->search}%");
+            });
+        });
 
         $perPageParam = $request->query('per_page', 10);
         if ($perPageParam === 'all') {
             $engineers = $query->get();
         } else {
             $perPage = (int) $perPageParam;
-            if ($perPage <= 0) $perPage = 10;
-            if ($perPage > 1000) $perPage = 1000;
+            if ($perPage <= 0) {
+                $perPage = 10;
+            }
+            if ($perPage > 1000) {
+                $perPage = 1000;
+            }
             $engineers = $query->paginate($perPage);
         }
 
@@ -46,7 +63,7 @@ class EngineerController extends Controller
 
     public function show(Engineer $engineer): JsonResponse
     {
-        $data = $engineer->load(['phones', 'employee', 'branches']);
+        $data = $engineer->load(['phones', 'employee', 'branches', 'media','tickets']);
 
         return $this->apiResponse(
             'success Data return',
@@ -69,7 +86,7 @@ class EngineerController extends Controller
             // Create associated employee record
             $employee = $engineer->employee()->create([
                 'name' => $request->string('name'),
-                'username' => $request->string('email'),
+                'username' => $request->string('username'),
                 'email' => $request->string('email'),
                 'password' => bcrypt($password),
                 'type' => 'engineer',
@@ -95,7 +112,14 @@ class EngineerController extends Controller
                 $engineer->branches()->syncWithoutDetaching($attachPayload);
             }
 
-            return $engineer->load(['phones', 'employee']);
+            if ($request->hasFile('image')) {
+                $this->uploader->handle(
+                    model: $engineer,
+                    file: $request->file('image')
+                );
+            }
+
+            return $engineer->load(['phones', 'employee', 'branches', 'media']);
         });
 
         return $this->apiResponse(
@@ -110,20 +134,20 @@ class EngineerController extends Controller
     public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
         $engineer = DB::transaction(function () use ($engineer, $request, $phones, $replaceBranchesAssignments) {
-            $payload = $request->safe()->only(['name', 'email']);
+            $payload = $request->safe()->only(['name', 'email', 'username']);
 
             // Update employee record
             if ($engineer->employee) {
                 $engineer->employee->update([
                     'name' => $payload['name'] ?? $engineer->employee->name,
                     'email' => $payload['email'] ?? $engineer->employee->email,
-                    'username' => $payload['email'] ?? $engineer->employee->email,
+                    'username' => $payload['username'] ?? $engineer->employee->username,
                 ]);
-            }else{
+            } else {
                 $engineer->employee()->create([
                     'name' => $payload['name'] ?? $engineer->employee->name,
                     'email' => $payload['email'] ?? $engineer->employee->email,
-                    'username' => $payload['email'] ?? $engineer->employee->email,
+                    'username' => $payload['username'] ?? $engineer->employee->username,
                     'password' => bcrypt(Str::random(8)),
                 ]);
             }
@@ -133,7 +157,7 @@ class EngineerController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($engineer, $phonesData);
-                if (!$engineer->phones()->where('is_primary', true)->exists()) {
+                if (! $engineer->phones()->where('is_primary', true)->exists()) {
                     $firstId = $engineer->phones()->value('id');
                     if ($firstId) {
                         $engineer->phones()->update(['is_primary' => false]);
@@ -146,7 +170,16 @@ class EngineerController extends Controller
                 $replaceBranchesAssignments($engineer, $request->input('branch_ids', []));
             }
 
-            return $engineer->load(['phones', 'employee']);
+            if ($request->hasFile('image')) {
+                $this->updater->handle(
+                    model: $engineer,
+                    file: $request->file('image'),
+                    collection: config('media.defaults.collection', 'images'),
+                    replaceMediaId: $request->integer('media_id') ?: null
+                );
+            }
+
+            return $engineer->load(['phones', 'employee', 'branches', 'media']);
         });
 
         return $this->apiResponse(
@@ -176,7 +209,7 @@ class EngineerController extends Controller
 
     public function sendPassword(Engineer $engineer, IssueTempPassword $issue): JsonResponse
     {
-        if (!$engineer->employee) {
+        if (! $engineer->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Engineer has no associated employee account',
@@ -188,11 +221,11 @@ class EngineerController extends Controller
 
         try {
             $issue(
-                userLike:  $engineer->employee,
-                subject:   __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
+                userLike: $engineer->employee,
+                subject: __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
-                length:    10
+                extra: ['subject' => __('engineers.mail.subject') ?? 'تفاصيل حساب المهندس'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -215,5 +248,4 @@ class EngineerController extends Controller
             );
         }
     }
-
 }

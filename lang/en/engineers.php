@@ -3,80 +3,85 @@
 return [
     'attributes' => [
         // Customer
-        'name'       => 'Name',
-        'email'      => 'Email',
-        'password'   => 'Password',
-        'is_active'  => 'Status',
+        'name' => 'Name',
+        'email' => 'Email',
+        'password' => 'Password',
+        'is_active' => 'Status',
 
         // Phones (array or single)
-        'phones'                   => 'Phones',
-        'phones.*.id'              => 'Phone ID',
-        'phones.*.number'          => 'Phone number',
-        'phones.*.country_code'    => 'Country code',
-        'phones.*.type'            => 'Phone type',
-        'phones.*.is_primary'      => 'Primary phone',
+        'phones' => 'Phones',
+        'phones.*.id' => 'Phone ID',
+        'phones.*.number' => 'Phone number',
+        'phones.*.country_code' => 'Country code',
+        'phones.*.type' => 'Phone type',
+        'phones.*.is_primary' => 'Primary phone',
 
-        'phone'                    => 'Phone',
-        'phone.id'                 => 'Phone ID',
-        'phone.number'             => 'Phone number',
-        'phone.country_code'       => 'Country code',
-        'phone.type'               => 'Phone type',
-        'phone.is_primary'         => 'Primary phone',
+        'phone' => 'Phone',
+        'phone.id' => 'Phone ID',
+        'phone.number' => 'Phone number',
+        'phone.country_code' => 'Country code',
+        'phone.type' => 'Phone type',
+        'phone.is_primary' => 'Primary phone',
     ],
 
     'responses' => [
-        'create'             => 'Engineer created successfully.',
-        'update'             => 'Engineer updated successfully.',
-        'delete'             => 'Engineer deleted successfully.',
-        'index'              => 'Engineer fetched successfully.',
-        'show'               => 'Engineer fetched successfully.',
-        'un-send-password'   => 'Fail sent password to Engineer',
-        'send-password'      => 'success sent password to Engineer',
+        'create' => 'Engineer created successfully.',
+        'update' => 'Engineer updated successfully.',
+        'delete' => 'Engineer deleted successfully.',
+        'index' => 'Engineer fetched successfully.',
+        'show' => 'Engineer fetched successfully.',
+        'un-send-password' => 'Fail sent password to Engineer',
+        'send-password' => 'success sent password to Engineer',
     ],
 
-    'mail'       => [
-        'subject'       => 'Your customer account details'
+    'mail' => [
+        'subject' => 'Your customer account details',
     ],
 
     'validation' => [
         // name
         'name.required' => 'The name field is required.',
-        'name.string'   => 'The name must be a string.',
-        'name.max'      => 'The name may not be greater than :max characters.',
+        'name.string' => 'The name must be a string.',
+        'name.max' => 'The name may not be greater than :max characters.',
 
         // email
         'email.required' => 'The email field is required.',
-        'email.email'    => 'The email format is invalid.',
-        'email.max'      => 'The email may not be greater than :max characters.',
-        'email.unique'   => 'The email has already been taken.',
+        'email.email' => 'The email format is invalid.',
+        'email.max' => 'The email may not be greater than :max characters.',
+        'email.unique' => 'The email has already been taken.',
+
+        'username.required' => 'The username field is required.',
+        'username.string' => 'The username format is invalid.',
+        'username.max' => 'The username may not be greater than :max characters.',
+        'username.unique' => 'The username has already been taken.',
 
         // password
         'password.required' => 'The password field is required.',
-        'password.string'   => 'The password must be a string.',
-        'password.min'      => 'The password must be at least :min characters.',
+        'password.string' => 'The password must be a string.',
+        'password.min' => 'The password must be at least :min characters.',
 
         // is_active
         'is_active.boolean' => 'The status must be true or false.',
 
         // phones (array)
-        'phones.array'                 => 'The phones field must be an array.',
-        'phones.required'              => 'At least one phone is required.',
-        'phones.*.number.required'     => 'The phone number is required when phones are present.',
-        'phones.*.number.string'       => 'The phone number must be a string.',
-        'phones.*.number.max'          => 'The phone number may not be greater than :max characters.',
+        'phones.array' => 'The phones field must be an array.',
+        'phones.required' => 'At least one phone is required.',
+        'phones.*.number.required' => 'The phone number is required when phones are present.',
+        'phones.*.number.string' => 'The phone number must be a string.',
+        'phones.*.number.max' => 'The phone number may not be greater than :max characters.',
         'phones.*.country_code.string' => 'The country code must be a string.',
-        'phones.*.country_code.max'    => 'The country code may not be greater than :max characters.',
-        'phones.*.type.in'             => 'The selected phone type is invalid.',
-        'phones.*.is_primary.boolean'  => 'The primary phone must be a boolean value.',
+        'phones.*.country_code.max' => 'The country code may not be greater than :max characters.',
+        'phones.*.type.in' => 'The selected phone type is invalid.',
+        'phones.*.is_primary.boolean' => 'The primary phone must be a boolean value.',
 
         // single phone
-        'phone.array'                  => 'The phone field must be an array.',
-        'phone.number.required'        => 'The phone number is required.',
-        'phone.number.string'          => 'The phone number must be a string.',
-        'phone.number.max'             => 'The phone number may not be greater than :max characters.',
-        'phone.country_code.string'    => 'The country code must be a string.',
-        'phone.country_code.max'       => 'The country code may not be greater than :max characters.',
-        'phone.type.in'                => 'The selected phone type is invalid.',
-        'phone.is_primary.boolean'     => 'The primary phone must be a boolean value.',
+        'phone.array' => 'The phone field must be an array.',
+        'phone.number.required' => 'The phone number is required.',
+        'phone.number.string' => 'The phone number must be a string.',
+        'phone.number.max' => 'The phone number may not be greater than :max characters.',
+        'phone.country_code.string' => 'The country code must be a string.',
+        'phone.country_code.max' => 'The country code may not be greater than :max characters.',
+        'phone.type.in' => 'The selected phone type is invalid.',
+        'phone.is_primary.boolean' => 'The primary phone must be a boolean value.',
     ],
 ];

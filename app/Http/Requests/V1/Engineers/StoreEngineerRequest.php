@@ -3,7 +3,6 @@
 namespace App\Http\Requests\V1\Engineers;
 
 use App\Rules\PhoneRule;
-use App\Rules\StrictImage;
 use App\Rules\ValidPhoneNumber;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
@@ -22,17 +21,21 @@ class StoreEngineerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'                   => [
+            'name' => [
                 'required',
                 'string',
                 'max:255',
             ],
-            'email'                  => ['required', 'email', Rule::unique('employees', 'email')->whereNull('deleted_at')],
-            'phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
-            'phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
-            'phones.*.country_code'  => ['nullable','string','max:5'],
-            'phones.*.type'          => ['nullable','in:'.implode(',', config('phones.types', ['mobile','landline']))],
-            'phones.*.is_primary'    => ['nullable','boolean'],
+            'email' => ['required', 'email', Rule::unique('employees', 'email')->whereNull('deleted_at')],
+            'username' => ['required', 'string', Rule::unique('employees', 'username')->whereNull('deleted_at')],
+
+            'phones' => ['nullable', 'array', 'min:1', new PhoneRule(true)],
+            'phones.*.number' => ['required_with:manager.phones', 'string', 'max:32', new ValidPhoneNumber],
+            'phones.*.country_code' => ['nullable', 'string', 'max:5'],
+            'phones.*.type' => ['nullable', 'in:'.implode(',', config('phones.types', ['mobile', 'landline']))],
+            'phones.*.is_primary' => ['nullable', 'boolean'],
+
+            'image' => ['nullable', 'image', 'max:5120'], // 5MB max
         ];
     }
 
@@ -40,9 +43,10 @@ class StoreEngineerRequest extends FormRequest
     {
 
         $this->merge([
-            'name'        => $this->name,
-            'email'       => $this->email,
-            'phones'      => $this->phones,
+            'name' => $this->name,
+            'email' => $this->email,
+            'username' => $this->username,
+            'phones' => $this->phones,
         ]);
     }
 

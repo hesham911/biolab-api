@@ -2,12 +2,10 @@
 
 namespace App\Http\Requests\V1\Engineers;
 
-use App\Models\Customer;
 use App\Models\Engineer;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 
 class UpdateEngineerRequest extends FormRequest
@@ -25,6 +23,7 @@ class UpdateEngineerRequest extends FormRequest
         if ($engineer instanceof Engineer) {
             return $engineer->employee?->id;
         }
+
         return is_numeric($engineer) ? (int) $engineer : null;
     }
 
@@ -33,7 +32,7 @@ class UpdateEngineerRequest extends FormRequest
         $id = $this->engineerId();
 
         return [
-            'name'  => ['sometimes', 'filled', 'string', 'max:255'],
+            'name' => ['sometimes', 'filled', 'string', 'max:255'],
             'email' => [
                 'sometimes',
                 'nullable',
@@ -41,7 +40,7 @@ class UpdateEngineerRequest extends FormRequest
                 'max:255',
                 Rule::unique('employees', 'email')->ignore($id),
             ],
-            'username' =>[
+            'username' => [
                 'sometimes',
                 'nullable',
                 'max:255',
@@ -49,26 +48,30 @@ class UpdateEngineerRequest extends FormRequest
             ],
             // لو هتحدّث حالة التفعيل/الباسورد
             'is_active' => ['sometimes', 'boolean'],
-            'password'  => ['sometimes', 'filled', 'string', 'min:8'],
+            'password' => ['sometimes', 'filled', 'string', 'min:8'],
 
             // (اختياري) لو هتبعت الهواتف ضمن نفس الطلب
-            'phones'                => ['sometimes', 'array'],
-            'phones.*.number'       => ['required_with:phones', 'string', 'max:32'],
+            'phones' => ['sometimes', 'array'],
+            'phones.*.number' => ['required_with:phones', 'string', 'max:32'],
             'phones.*.country_code' => ['nullable', 'string', 'max:5'],
-            'phones.*.type'         => ['nullable', 'in:' . implode(',', config('phones.types', []))],
-            'phones.*.is_primary'   => ['nullable', 'boolean'],
+            'phones.*.type' => ['nullable', 'in:'.implode(',', config('phones.types', []))],
+            'phones.*.is_primary' => ['nullable', 'boolean'],
+
+            'image' => ['nullable', 'image', 'max:5120'], // 5MB max
+            'media_id' => ['nullable', 'integer', 'exists:media,id'],
         ];
     }
 
     public function prepareForValidation(): void
     {
         $this->merge([
-            'name'  => $this->filled('name')  ? trim((string) $this->name) : $this->name,
+            'name' => $this->filled('name') ? trim((string) $this->name) : $this->name,
             'email' => $this->filled('email') ? mb_strtolower(trim((string) $this->email)) : $this->email,
+            'username' => $this->filled('username') ? mb_strtolower(trim((string) $this->username)) : $this->username,
         ]);
 
         // دعم إدخال phone مفردة وتحويلها لمصفوفة
-        if ($this->has('phone') && is_array($this->phone) && !$this->has('phones')) {
+        if ($this->has('phone') && is_array($this->phone) && ! $this->has('phones')) {
             $this->merge(['phones' => [$this->phone]]);
         }
     }

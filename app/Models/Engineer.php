@@ -6,10 +6,11 @@ use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 use Spatie\Image\Enums\CropPosition;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -18,7 +19,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Engineer extends Model implements HasMedia
 {
-    use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches, Notifiable, HasDeviceTokens;
+    use BelongsToBranches, HasActiveFlag, HasDeviceTokens, HasFactory, HasPhones, InteractsWithMedia, Notifiable, SoftDeletes;
 
     protected $fillable = [
         'is_active',
