@@ -23,6 +23,18 @@ class EngineerResource extends JsonResource
             'phones' => $this->whenLoaded('phones'),
             'branches' => $this->whenLoaded('branches'),
             'tickets' => $this->whenLoaded('tickets'),
+            'statistics' => $this->when(
+                $this->pending_tickets_count !== null,
+                [
+                    'pending_tickets' => $this->pending_tickets_count ?? 0,
+                    'rejected_tickets' => $this->rejected_tickets_count ?? 0,
+                    'completed_tickets' => $this->completed_tickets_count ?? 0,
+                    'periodic_visits' => $this->periodic_visits_count ?? 0,
+                    'total_tickets' => ($this->pending_tickets_count ?? 0) +
+                                      ($this->rejected_tickets_count ?? 0) +
+                                      ($this->completed_tickets_count ?? 0),
+                ]
+            ),
             'image' => $this->getMedia('images')->map(function ($media) {
                 $data = [
                     'id' => $media->id,

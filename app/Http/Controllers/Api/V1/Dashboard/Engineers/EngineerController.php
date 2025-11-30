@@ -63,7 +63,31 @@ class EngineerController extends Controller
 
     public function show(Engineer $engineer): JsonResponse
     {
-        $data = $engineer->load(['phones', 'employee', 'branches', 'media','tickets']);
+        $data = $engineer->load([
+            'phones',
+            'employee',
+            'branches',
+            'media',
+        ])->loadCount([
+            'tickets as pending_tickets_count' => function ($query) {
+                $query->whereIn('status', [
+                    \App\Enum\TicketStatusEnum::ASSIGN,
+                    \App\Enum\TicketStatusEnum::ACCEPT,
+                    \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
+                    \App\Enum\TicketStatusEnum::INCOMPLETE,
+                ]);
+            },
+            'tickets as rejected_tickets_count' => function ($query) {
+                $query->where('status', \App\Enum\TicketStatusEnum::REJECT);
+            },
+            'tickets as completed_tickets_count' => function ($query) {
+                $query->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
+            },
+            'tickets as periodic_visits_count' => function ($query) {
+                $query->where('type', \App\Enum\TicketTypeEnum::PERIODIC)
+                    ->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
+            },
+        ]);
 
         return $this->apiResponse(
             'success Data return',
