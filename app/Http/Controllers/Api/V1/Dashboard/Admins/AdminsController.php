@@ -135,4 +135,36 @@ class AdminsController extends Controller
             200
         );
     }
+
+    public function sendPassword(User $admin, IssueTempPassword $issue): JsonResponse
+    {
+        try {
+            $issue(
+                userLike:  $admin,
+                subject:   __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
+                bladeView: 'emails.auth.temp-password',
+                extra:     ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
+                length:    10
+            );
+
+            return $this->apiResponse(
+                'success Data return',
+                __('admins.responses.password_sent') ?? 'Password sent successfully',
+                null,
+                new AdminResource($admin),
+                200
+            );
+        } catch (\Throwable $e) {
+            report($e);
+            Log::error('Send admin password failed', ['error' => $e->getMessage(), 'admin_id' => $admin->id]);
+            
+            return $this->apiResponse(
+                'fail Data return',
+                __('admins.responses.password_send_failed') ?? 'Failed to send password',
+                null,
+                null,
+                500
+            );
+        }
+    }
 }

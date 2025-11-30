@@ -67,6 +67,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/','store')->name('admin.store');
             Route::post('/{admin}','update')->name('admin.update');
             Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
+            Route::post('/{admin}/send-password','sendPassword')->name('admins.send-password');
         });
         //Start Engineers routes
         Route::prefix('engineers')->controller(EngineerController::class)->group(function (){
