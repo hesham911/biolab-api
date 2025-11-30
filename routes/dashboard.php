@@ -31,6 +31,8 @@ use App\Http\Controllers\Api\V1\Dashboard\Notifications\NotificationsController;
 
 Route::prefix('v1/dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
+    Route::get('/my-profile/', [AuthController::class, 'myProfile']);
+    Route::post('update/profile/', [AuthController::class, 'updateProfile']);
     Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.emails');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 

@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\Auth\UpdateProfileRequest;
+use App\Http\Resources\V1\Admins\AdminResource;
 use App\Models\User;
+use App\Services\V1\Media\UpdateImageService;
+use App\Services\V1\Phone\PhoneService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    public function __construct(
+        private readonly UpdateImageService $updater,
+    ) {}
     public function login(Request $request): JsonResponse
     {
         // 1) فاليديشن بسيط لحقل واحد
@@ -145,6 +153,68 @@ class AuthController extends Controller
         return response()->json([
             'message' => __($status),
         ], 422);
+    }
+
+    public function myProfile(Request $request): JsonResponse
+    {
+        $admin = Auth::user();
+        $data = $admin->load(['media','phones']);
+
+        return $this->apiResponse(
+            'success Data return',
+            __('admins.responses.show'),
+            null,
+            new AdminResource($data),
+            200
+        );
+    }
+
+    public function updateProfile(UpdateProfileRequest $request, PhoneService $phones): JsonResponse
+    {
+
+        $admin = User::query()->where('id',Auth::id())->first();
+        if(!$admin){
+            return $this->apiResponse(
+                'Not Find This User',
+                __('admins.responses.Notfound'),
+                null,
+                $request->all(),
+                200
+            );
+        }
+
+        $admin->update($request->safe()->except(['image']));
+
+        if ($request->hasFile('image')) {
+            $this->updater->handle(
+                model: $admin,
+                file: $request->file('image'),
+                collection: config('media.defaults.collection', 'images'),
+                replaceMediaId: $request->integer('media_id') ?: null
+            );
+        }
+
+        if ($request->has('phones')) {
+            $admin->phones()->delete();
+
+            $phonesData = $request->validated('phones', []);
+            $phones->addMany($admin, $phonesData);
+            if (!$admin->phones()->where('is_primary', true)->exists()) {
+                $firstId = $admin->phones()->value('id');
+                if ($firstId) {
+                    $admin->phones()->update(['is_primary' => false]);
+                    $admin->phones()->whereKey($firstId)->update(['is_primary' => true]);
+                }
+            }
+        }
+
+        return $this->apiResponse(
+            'success Data return',
+            __('admins.responses.update'),
+            null,
+            new AdminResource($admin->load('media')),
+            200
+        );
     }
 }
 

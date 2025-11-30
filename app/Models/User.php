@@ -7,6 +7,7 @@ use App\Trait\BelongsToBranches;
 use App\Trait\HasActiveFlag;
 use App\Trait\HasDeviceTokens;
 use App\Trait\HasLoginMeta;
+use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +22,7 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, BelongsToBranches, HasActiveFlag, HasLoginMeta, HasDeviceTokens;
+    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, BelongsToBranches, HasActiveFlag, HasLoginMeta, HasDeviceTokens, HasPhones;
 
     protected string $guard_name = 'api';
     /**
