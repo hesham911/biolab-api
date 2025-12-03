@@ -29,3 +29,4 @@ return [
         'is_active.boolean' => 'The status value must be true or false.',
     ],
 ];
+

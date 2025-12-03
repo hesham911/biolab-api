@@ -44,6 +44,10 @@ return [
         'show'   => 'Organization details retrieved successfully.',
     ],
 
+    'allTypes' => 'All Types',
+    'allBranches' => 'All Branches',
+    'biolabBranch' => 'Biolab Branch',
+
     'validation' => [
         // Organization fields
         'name_en.required' => 'English name is required.',

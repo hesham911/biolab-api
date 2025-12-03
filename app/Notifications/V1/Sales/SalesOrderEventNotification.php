@@ -18,8 +18,7 @@ class SalesOrderEventNotification extends Notification
         public SalesOrder $salesOrder,
         public string $eventType,
         public array $extraData = []
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.
@@ -52,19 +51,19 @@ class SalesOrderEventNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $data = $this->getNotificationData();
-        $orderUrl = config('app.dashboard_url') . "/sales-orders/{$this->salesOrder->id}";
+        $orderUrl = config('app.dashboard_url')."/sales-orders/{$this->salesOrder->id}";
 
         // Adjust URL based on notifiable type
         $notifiableClass = get_class($notifiable);
         if ($notifiableClass === \App\Models\Customer::class) {
-            $orderUrl = config('app.customer_mobile') . "/sales-orders/{$this->salesOrder->id}";
+            $orderUrl = config('app.customer_mobile')."/sales-orders/{$this->salesOrder->id}";
         } elseif (in_array($notifiableClass, [
             \App\Models\Seller::class,
             \App\Models\Exhibition::class,
             \App\Models\Stocker::class,
             \App\Models\Delivery::class,
         ])) {
-            $orderUrl = config('app.employee_mobile') . "/sales-orders/{$this->salesOrder->id}";
+            $orderUrl = config('app.employee_mobile')."/sales-orders/{$this->salesOrder->id}";
         }
 
         return (new MailMessage)
@@ -94,6 +93,13 @@ class SalesOrderEventNotification extends Notification
             'route' => $data['route'],
             'event_type' => $this->eventType,
         ];
+
+        // Add branch information if available
+        if ($this->salesOrder->branch_id) {
+            $this->salesOrder->loadMissing('branch');
+            $notificationData['branch_id'] = $this->salesOrder->branch_id;
+            $notificationData['branch_name'] = $this->salesOrder->branch?->name ?? null;
+        }
 
         // For status_changed events, persist structured old/new status values
         if ($this->eventType === 'status_changed') {
@@ -144,6 +150,7 @@ class SalesOrderEventNotification extends Notification
     public function toWhatsApp(object $notifiable): string
     {
         $data = $this->getNotificationData();
+
         return "*{$data['title']}*\n\n{$data['body']}\n\nرقم الطلب: {$this->salesOrder->code}";
     }
 
@@ -197,7 +204,7 @@ class SalesOrderEventNotification extends Notification
             ],
             'status_changed' => [
                 'title' => 'تغيير حالة طلب البيع',
-                'body' => "تم تغيير حالة الطلب {$orderCode} إلى " . ($this->extraData['new_status'] ?? 'حالة جديدة'),
+                'body' => "تم تغيير حالة الطلب {$orderCode} إلى ".($this->extraData['new_status'] ?? 'حالة جديدة'),
                 'route' => "/sales-orders/{$this->salesOrder->id}",
             ],
             default => [
@@ -210,12 +217,12 @@ class SalesOrderEventNotification extends Notification
 
     protected function hasEmail(object $notifiable): bool
     {
-        return !empty($notifiable->email);
+        return ! empty($notifiable->email);
     }
 
     protected function hasWhatsAppPhone(object $notifiable): bool
     {
-        if (!method_exists($notifiable, 'phones')) {
+        if (! method_exists($notifiable, 'phones')) {
             return false;
         }
 

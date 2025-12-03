@@ -14,11 +14,11 @@ use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
+use App\Support\Geo\TerritoryResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use App\Support\Geo\TerritoryResolver;
 
 class OrganizationController extends Controller
 {
@@ -26,6 +26,7 @@ class OrganizationController extends Controller
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
     ) {}
+
     public function index(\Illuminate\Http\Request $request): JsonResponse
     {
         $query = Organization::query()
@@ -33,13 +34,32 @@ class OrganizationController extends Controller
             ->Clients()
             ->orderByDesc('id');
 
+        $query->when($request->has('search'), function ($q) use ($request) {
+            $q->where('name_ar', 'like', "%{$request->search}%")
+                ->orWhere('name_en', 'like', "%{$request->search}%");
+        });
+
+        $query->when($request->has('type_id'), function ($q) use ($request) {
+            $q->where('type_id', $request->integer('type_id'));
+        });
+
+        $query->when($request->has('biolab_branch_id'), function ($q) use ($request) {
+            $q->whereHas('branches', function ($branchQuery) use ($request) {
+                $branchQuery->where('biolab_branch_id', $request->integer('biolab_branch_id'));
+            });
+        });
+
         $perPageParam = $request->query('per_page', 10);
         if ($perPageParam === 'all') {
             $organizations = $query->get();
         } else {
             $perPage = (int) $perPageParam;
-            if ($perPage <= 0) $perPage = 10;
-            if ($perPage > 1000) $perPage = 1000;
+            if ($perPage <= 0) {
+                $perPage = 10;
+            }
+            if ($perPage > 1000) {
+                $perPage = 1000;
+            }
             $organizations = $query->paginate($perPage);
         }
 
@@ -60,7 +80,7 @@ class OrganizationController extends Controller
             'branches.state',
             'branches.country',
             'type',
-            'customers' => fn($q) => $q->where('type','owner')->with(['phones','employee']),
+            'customers' => fn ($q) => $q->where('type', 'owner')->with(['phones', 'employee']),
 
         ]);
 
@@ -77,13 +97,13 @@ class OrganizationController extends Controller
     {
         $data = $request->validated();
 
-        $org = DB::transaction(function () use ($data, $phones,$request) {
+        $org = DB::transaction(function () use ($data, $phones, $request) {
             // 1) إنشاء المنظمة
             $org = Organization::query()->create([
-                'name_en'   => $data['name_en'],
-                'name_ar'   => $data['name_ar'],
-                'type_id'   => $data['type_id'],
-                'role'      =>  'client',
+                'name_en' => $data['name_en'],
+                'name_ar' => $data['name_ar'],
+                'type_id' => $data['type_id'],
+                'role' => 'client',
                 'is_active' => $data['is_active'] ?? true,
             ]);
 
@@ -99,27 +119,27 @@ class OrganizationController extends Controller
 
             Branch::query()->create([
                 'organization_id' => $org->id,
-                'name_en'         => 'Main Branch',
-                'name_ar'         => 'الفرع الرئيسي',
-                'address_en'      =>  'Main Branch',
-                'address_ar'      => 'الفرع الرئيسي',
-                'latitude'        => null,
-                'longitude'       => null,
-                'city_id'         => $data['city_id'],
-                'state_id'        => $territory['state_id'] ?? null,
-                'country_id'      => $territory['country_id'] ?? null,
-                'is_active'       => true,
+                'name_en' => 'Main Branch',
+                'name_ar' => 'الفرع الرئيسي',
+                'address_en' => 'Main Branch',
+                'address_ar' => 'الفرع الرئيسي',
+                'latitude' => null,
+                'longitude' => null,
+                'city_id' => $data['city_id'],
+                'state_id' => $territory['state_id'] ?? null,
+                'country_id' => $territory['country_id'] ?? null,
+                'is_active' => true,
             ]);
 
             // 3) إنشاء الـ owner (مدير الجهة) + هواتفه (اختياري)
-            if (!empty($data['manager']) &&
+            if (! empty($data['manager']) &&
                 (filled($data['manager']['name'] ?? null) || filled($data['manager']['email'] ?? null))
             ) {
                 /** @var Customer $owner */
                 $owner = Customer::query()->create([
                     'organization_id' => $org->id,
-                    'type'            => 'owner',
-                    'is_active'       => true,
+                    'type' => 'owner',
+                    'is_active' => true,
                 ]);
                 $password = Str::password(8);
                 $employee = $owner->employee()->create([
@@ -157,10 +177,10 @@ class OrganizationController extends Controller
     {
         $data = $request->validated();
 
-        $org = DB::transaction(function () use ($data, $organization, $phones,$request) {
+        $org = DB::transaction(function () use ($data, $organization, $phones, $request) {
             $organization->update(collect($data)->only([
                 'name_en', 'name_ar', 'type_id', 'is_active', 'website',
-            ])->filter(fn($v) => !is_null($v))->all());
+            ])->filter(fn ($v) => ! is_null($v))->all());
 
             if (array_key_exists('manager', $data) && is_array($data['manager'])) {
                 $mgr = $data['manager'];
@@ -171,25 +191,25 @@ class OrganizationController extends Controller
                     ['is_active' => true]
                 );
 
-                if (!empty($mgr['name']) || !empty($mgr['email'])) {
+                if (! empty($mgr['name']) || ! empty($mgr['email'])) {
                     $employee = $owner->employee;
-                    if (!$employee) {
+                    if (! $employee) {
                         // إنشاء employee جديد
                         $password = Str::password(8);
                         $employee = $owner->employee()->create([
-                            'name'      => $mgr['name'] ?? 'Owner',
-                            'username'  => $mgr['email'] ?? null,
-                            'email'     => $mgr['email'] ?? null,
-                            'password'  => $password,
-                            'type'      => 'customer',
+                            'name' => $mgr['name'] ?? 'Owner',
+                            'username' => $mgr['email'] ?? null,
+                            'email' => $mgr['email'] ?? null,
+                            'password' => $password,
+                            'type' => 'customer',
                             'is_active' => true,
                         ]);
                     } else {
                         // تحديث employee موجود
-                        $employee->fill(collect($mgr)->only(['name','email'])
-                            ->filter(fn($v) => !is_null($v))
+                        $employee->fill(collect($mgr)->only(['name', 'email'])
+                            ->filter(fn ($v) => ! is_null($v))
                             ->all());
-                        if (!empty($mgr['email'])) {
+                        if (! empty($mgr['email'])) {
                             $employee->username = $mgr['email'];
                         }
                         $employee->save();
@@ -199,21 +219,21 @@ class OrganizationController extends Controller
                 if (array_key_exists('phones', $mgr)) {
                     $newPhones = is_array($mgr['phones']) ? $mgr['phones'] : [];
 
-                    if (!empty($newPhones)) {
+                    if (! empty($newPhones)) {
 
                         try {
                             $owner->phones()->forceDelete();
                             $phones->addMany($owner, $newPhones);
 
                             $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
-                            if (!$hasPrimary) {
+                            if (! $hasPrimary) {
                                 $first = $owner->phones()->orderBy('id')->first();
                                 if ($first) {
                                     $phones->setPrimary($first);
                                 }
                             }
-                        }catch (\Exception $exception){
-                            Log::info('error for add phones',['error' => $exception]);
+                        } catch (\Exception $exception) {
+                            Log::info('error for add phones', ['error' => $exception]);
                         }
                     }
                 }
@@ -228,7 +248,7 @@ class OrganizationController extends Controller
                 );
             }
 
-            return $organization->load(['branches','media','type']);
+            return $organization->load(['branches', 'media', 'type']);
         });
 
         return $this->apiResponse(
@@ -252,6 +272,33 @@ class OrganizationController extends Controller
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
             new OrganizationResource($organization->fresh()),
+            200
+        );
+    }
+
+    public function biolabBranches(): JsonResponse
+    {
+        $branches = Branch::query()
+            ->where('organization_id', 1)
+            ->where('is_active', true)
+            ->with(['city', 'state', 'country'])
+            ->orderBy('name_ar')
+            ->orderBy('name_en')
+            ->get();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('branches.responses.index'),
+            null,
+            $branches->map(fn ($branch) => [
+                'id' => $branch->id,
+                'name_ar' => $branch->name_ar,
+                'name_en' => $branch->name_en,
+                'name' => $branch->name,
+                'city' => $branch->city?->name,
+                'state' => $branch->state?->name,
+                'country' => $branch->country?->name,
+            ]),
             200
         );
     }

@@ -44,6 +44,10 @@ return [
         'show'   => 'تم جلب بيانات المؤسسة بنجاح.',
     ],
 
+    'allTypes' => 'جميع الأنواع',
+    'allBranches' => 'جميع الفروع',
+    'biolabBranch' => 'فرع بيولاب',
+
     'validation' => [
         // Organization fields
         'name_en.required' => 'الاسم بالإنجليزية مطلوب.',

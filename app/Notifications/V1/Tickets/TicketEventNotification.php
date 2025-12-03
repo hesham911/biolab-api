@@ -18,8 +18,7 @@ class TicketEventNotification extends Notification
         public Ticket $ticket,
         public string $eventType,
         public array $extraData = []
-    ) {
-    }
+    ) {}
 
     /**
      * Get the notification's delivery channels.
@@ -52,12 +51,12 @@ class TicketEventNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $data = $this->getNotificationData();
-        $ticketUrl = config('app.dashboard_url') . "/tickets/{$this->ticket->id}";
+        $ticketUrl = config('app.dashboard_url')."/tickets/{$this->ticket->id}";
 
         if (get_class($notifiable) === \App\Models\Customer::class) {
-            $ticketUrl = config('app.customer_mobile') . "/tickets/{$this->ticket->id}";
+            $ticketUrl = config('app.customer_mobile')."/tickets/{$this->ticket->id}";
         } elseif (get_class($notifiable) === \App\Models\Engineer::class) {
-            $ticketUrl = config('app.engineer_mobile') . "/tickets/{$this->ticket->id}";
+            $ticketUrl = config('app.engineer_mobile')."/tickets/{$this->ticket->id}";
         }
 
         return (new MailMessage)
@@ -87,6 +86,13 @@ class TicketEventNotification extends Notification
             'route' => $data['route'],
             'event_type' => $this->eventType,
         ];
+
+        // Add branch information if available
+        if ($this->ticket->assigned_branch_id) {
+            $this->ticket->loadMissing('assignedBranch');
+            $notificationData['branch_id'] = $this->ticket->assigned_branch_id;
+            $notificationData['branch_name'] = $this->ticket->assignedBranch?->name ?? null;
+        }
 
         // For status_changed events, persist structured old/new status values
         if ($this->eventType === 'status_changed') {
@@ -146,6 +152,7 @@ class TicketEventNotification extends Notification
     public function toWhatsApp(object $notifiable): string
     {
         $data = $this->getNotificationData();
+
         return "*{$data['title']}*\n\n{$data['body']}\n\nرقم التذكرة: #{$this->ticket->id}";
     }
 
@@ -170,7 +177,7 @@ class TicketEventNotification extends Notification
             ],
             'status_changed' => [
                 'title' => 'تغيير حالة تذكرة الصيانة',
-                'body' => "تم تغيير حالة تذكرة الصيانة #{$ticketId} إلى " . ($this->extraData['new_status'] ?? 'حالة جديدة'),
+                'body' => "تم تغيير حالة تذكرة الصيانة #{$ticketId} إلى ".($this->extraData['new_status'] ?? 'حالة جديدة'),
                 'route' => "/tickets/{$ticketId}",
             ],
             'need_signature' => [
@@ -198,12 +205,12 @@ class TicketEventNotification extends Notification
 
     protected function hasEmail(object $notifiable): bool
     {
-        return !empty($notifiable->email);
+        return ! empty($notifiable->email);
     }
 
     protected function hasWhatsAppPhone(object $notifiable): bool
     {
-        if (!method_exists($notifiable, 'phones')) {
+        if (! method_exists($notifiable, 'phones')) {
             return false;
         }
 

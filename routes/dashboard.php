@@ -179,6 +179,7 @@ Route::prefix('v1/dashboard')->group(function () {
         // Start Organizations routes
         Route::prefix('organizations')->controller(OrganizationController::class)->group(function () {
             Route::get('/', 'index')->name('organizations.index');
+            Route::get('/biolab-branches', 'biolabBranches')->name('organizations.biolab-branches');
             Route::get('/{organization}', 'show')->name('organizations.show');
             Route::post('/', 'store')->name('organizations.store');
             Route::post('/{organization}', 'update')->name('organizations.update');
