@@ -293,6 +293,14 @@ class Ticket extends Model implements HasMedia
             ->when($filters['engineer_id'] ?? null, function ($query, $engineerId) {
                 $query->where('assigned_engineer_id', $engineerId);
             })
+            ->when($filters['customer_id'] ?? null, function ($query, $customerId) {
+                $query->where('customer_id', $customerId);
+            })
+            ->when($filters['product_id'] ?? null, function ($query, $productId) {
+                $query->whereHas('productSerial', function ($q) use ($productId) {
+                    $q->where('product_id', $productId);
+                });
+            })
             ->when($filters['date_from'] ?? null, function ($query, $date) {
                 $query->whereDate('created_at', '>=', $date);
             })

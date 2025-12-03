@@ -2,22 +2,20 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Tickets;
 
-use App\Enum\TicketStatusEnum;
-use App\Enum\TicketTypeEnum;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\V1\MobileApps\Customers\Tickets\CreateClientTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
-use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\TicketResource;
+use App\Models\Customer;
+use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class TicketsController extends Controller
 {
@@ -25,9 +23,7 @@ class TicketsController extends Controller
 
     public function __construct(
         private readonly TicketAssignmentService $assignmentService
-    ) {
-
-    }
+    ) {}
 
     /**
      * Display a listing of tickets.
@@ -36,7 +32,7 @@ class TicketsController extends Controller
     {
         $user = $request->user();
 
-        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'search', 'per_page']);
+        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'customer_id', 'product_id', 'date_from', 'date_to', 'search', 'per_page']);
 
         // Apply authorization filters based on user role
         if ($user->type == 'super-admin') {
@@ -48,7 +44,7 @@ class TicketsController extends Controller
                 'assignedEngineer.employee',
                 'assignedBranch',
                 'clientRequestDetails',
-                //'media'
+                // 'media'
             ])->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
         } else {
             $branchIds = $user->branches()->pluck('branch_id');
@@ -58,9 +54,10 @@ class TicketsController extends Controller
                 'assignedEngineer.employee.',
                 'assignedBranch',
                 'clientRequestDetails',
-                //'media'
+                // 'media'
             ])->whereIn('assigned_branch_id', $branchIds)->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
         }
+
         return $this->apiResponse(
             'success Data return',
             null,
@@ -69,7 +66,6 @@ class TicketsController extends Controller
             200
         );
     }
-
 
     /**
      * Display the specified ticket.
@@ -87,7 +83,7 @@ class TicketsController extends Controller
             'transfers.fromBranch',
             'transfers.toBranch',
             'transfers.transferredBy',
-            'media'
+            'media',
         ]);
 
         return $this->apiResponse(
@@ -181,6 +177,78 @@ class TicketsController extends Controller
     }
 
     /**
+     * Get customers for filter dropdown.
+     */
+    public function filterCustomers(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $query = Customer::query()
+            ->whereHas('tickets');
+
+        // If not super-admin, filter by user's branches
+        if ($user->type !== 'super-admin') {
+            $branchIds = $user->branches()->pluck('branch_id');
+            $query->whereHas('tickets', function ($q) use ($branchIds) {
+                $q->whereIn('assigned_branch_id', $branchIds);
+            });
+        }
+
+        $customers = $query
+            ->with('employee:id,name,employable_id,employable_type')
+            ->select('id')
+            ->distinct()
+            ->get()
+            ->map(function ($customer) {
+                return [
+                    'id' => $customer->id,
+                    'name' => $customer->employee?->name ?? 'N/A',
+                ];
+            })
+            ->sortBy('name')
+            ->values();
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'Customers retrieved successfully',
+            errors: null,
+            data: $customers
+        );
+    }
+
+    /**
+     * Get products for filter dropdown.
+     */
+    public function filterProducts(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $query = Product::query()
+            ->whereHas('serials.tickets');
+
+        // If not super-admin, filter by user's branches
+        if ($user->type !== 'super-admin') {
+            $branchIds = $user->branches()->pluck('branch_id');
+            $query->whereHas('serials.tickets', function ($q) use ($branchIds) {
+                $q->whereIn('assigned_branch_id', $branchIds);
+            });
+        }
+
+        $products = $query
+            ->select('id', 'name_en', 'name_ar')
+            ->distinct()
+            ->orderBy('name_en')
+            ->get();
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'Products retrieved successfully',
+            errors: null,
+            data: $products
+        );
+    }
+
+    /**
      * Download PDF report for a visit.
      */
     public function downloadVisitReport(Request $request, Ticket $ticket, TicketVisit $visit): \Symfony\Component\HttpFoundation\BinaryFileResponse
@@ -188,8 +256,8 @@ class TicketsController extends Controller
         $this->authorize('view', $ticket);
 
         $media = $visit->getFirstMedia('report_pdf');
-        
-        if (!$media) {
+
+        if (! $media) {
             abort(404, 'Report PDF not found for this visit');
         }
 
