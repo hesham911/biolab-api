@@ -24,7 +24,7 @@ class ProductController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = Product::query()
-            ->with(['media']);
+            ->with(['media', 'manufacturer']);
 
         // Sorting
         $sortBy = $request->query('sort_by', 'id');
@@ -78,6 +78,7 @@ class ProductController extends Controller
     {
         $data = $product->load([
             'media',
+            'manufacturer',
             'serials' => function ($query) {
                 $query->with(['organization:id,name_ar,name_en'])
                     ->withCount('tickets');
@@ -117,7 +118,7 @@ class ProductController extends Controller
             'success Data return',
             __('products.responses.create'),
             null,
-            new ProductResource($product->load(['media'])),
+            new ProductResource($product->load(['media', 'manufacturer'])),
             201
         );
     }
@@ -139,7 +140,7 @@ class ProductController extends Controller
             'success Data return',
             __('products.responses.update'),
             null,
-            new ProductResource($product->load(['media'])),
+            new ProductResource($product->load(['media', 'manufacturer'])),
             200
         );
     }

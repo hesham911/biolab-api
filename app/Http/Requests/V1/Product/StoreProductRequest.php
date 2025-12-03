@@ -5,8 +5,8 @@ namespace App\Http\Requests\V1\Product;
 use App\Rules\StrictImage;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
 
 class StoreProductRequest extends FormRequest
 {
@@ -23,14 +23,15 @@ class StoreProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name_en'         => ['required', 'string', 'max:255'],
-            'name_ar'         => ['required', 'string', 'max:255'],
+            'name_en' => ['required', 'string', 'max:255'],
+            'name_ar' => ['required', 'string', 'max:255'],
 
-            'description_en'  => ['required', 'string'],
-            'description_ar'  => ['required', 'string'],
-            'price'           =>['required','min:1'],
-            'is_active'       =>['nullable','boolean'],
-            'image'           => ['required', new StrictImage()],
+            'description_en' => ['required', 'string'],
+            'description_ar' => ['required', 'string'],
+            'price' => ['required', 'min:1'],
+            'is_active' => ['nullable', 'boolean'],
+            'manufacturer_id' => ['nullable', 'exists:manufacturers,id'],
+            'image' => ['required', new StrictImage],
         ];
     }
 
@@ -43,10 +44,10 @@ class StoreProductRequest extends FormRequest
         $descAr = is_string($this->description_ar ?? null) ? trim($this->description_ar) : $this->description_ar;
 
         $this->merge([
-            'name_en'         => $nameEn,
-            'name_ar'         => $nameAr,
-            'description_en'  => $descEn,
-            'description_ar'  => $descAr,
+            'name_en' => $nameEn,
+            'name_ar' => $nameAr,
+            'description_en' => $descEn,
+            'description_ar' => $descAr,
         ]);
     }
 

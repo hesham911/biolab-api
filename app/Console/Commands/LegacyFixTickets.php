@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\DB;
 class LegacyFixTickets extends Command
 {
     protected $signature = 'legacy:fix:tickets';
-	protected $description = 'إصلاح التذاكر المنقولة لتحقيق نقل 100% [Deprecated: استخدم legacy:migrate:all]';
+
+    protected $description = 'إصلاح التذاكر المنقولة لتحقيق نقل 100% [Deprecated: استخدم legacy:migrate:all]';
 
     public function handle(): int
     {
@@ -54,7 +55,7 @@ class LegacyFixTickets extends Command
 
         foreach ($tickets as $ticket) {
             $postId = $reverseMap[$ticket->id] ?? null;
-            if (!$postId) {
+            if (! $postId) {
                 continue;
             }
 
@@ -63,7 +64,7 @@ class LegacyFixTickets extends Command
                 ->where('pst_id', $postId)
                 ->first();
 
-            if (!$post || !$post->pst_equipment) {
+            if (! $post || ! $post->pst_equipment) {
                 continue;
             }
 
@@ -72,23 +73,29 @@ class LegacyFixTickets extends Command
                 ->where('eqp_id', $post->pst_equipment)
                 ->first();
 
-            if (!$eqp) {
+            if (! $eqp) {
                 continue;
             }
 
             // Create product if not exists
             $productName = trim($eqp->eqp_name) ?: 'Unknown Equipment';
+            $manufacturerString = $eqp->eqp_mnfctr ?? '';
+            $manufacturerId = null;
+            if (! empty($manufacturerString)) {
+                $manufacturerId = \App\Services\LegacyImport\Writers\ProductWriter::findOrCreateManufacturer($manufacturerString);
+            }
+
             $product = DB::table('products')
                 ->where('name_en', $productName)
-                ->where('manufacturer', $eqp->eqp_mnfctr ?? '')
+                ->where('manufacturer_id', $manufacturerId)
                 ->where('model', $eqp->eqp_model ?? '')
                 ->first();
 
-            if (!$product) {
+            if (! $product) {
                 $productId = DB::table('products')->insertGetId([
                     'name_en' => $productName,
                     'name_ar' => $productName,
-                    'manufacturer' => $eqp->eqp_mnfctr ?? '',
+                    'manufacturer_id' => $manufacturerId,
                     'model' => $eqp->eqp_model ?? '',
                     'description_en' => $eqp->eqp_details ?? '',
                     'description_ar' => $eqp->eqp_details ?? '',
@@ -102,21 +109,21 @@ class LegacyFixTickets extends Command
             }
 
             // Create product_serial using eqp_id as serial
-            $serialNumber = 'EQP_' . $post->pst_equipment;
-            
+            $serialNumber = 'EQP_'.$post->pst_equipment;
+
             // Check if serial already exists
             $existingSerial = DB::table('product_serials')
                 ->where('serial_number', $serialNumber)
                 ->first();
 
             $serialIdToUse = null;
-            
+
             if ($existingSerial) {
                 $serialIdToUse = $existingSerial->id;
             } else {
                 // Get customer's organization
                 $customer = DB::table('customers')->where('id', $ticket->customer_id)->first();
-                
+
                 $serialIdToUse = DB::table('product_serials')->insertGetId([
                     'product_id' => $productId,
                     'serial_number' => $serialNumber,
@@ -129,7 +136,7 @@ class LegacyFixTickets extends Command
 
                 $created++;
             }
-            
+
             // Update ticket with serial (whether existing or newly created)
             if ($serialIdToUse) {
                 DB::table('tickets')
@@ -162,7 +169,7 @@ class LegacyFixTickets extends Command
 
         foreach ($tickets as $ticket) {
             $postId = $reverseMap[$ticket->id] ?? null;
-            if (!$postId) {
+            if (! $postId) {
                 continue;
             }
 
@@ -171,7 +178,7 @@ class LegacyFixTickets extends Command
                 ->where('pst_id', $postId)
                 ->first();
 
-            if (!$post) {
+            if (! $post) {
                 continue;
             }
 
@@ -184,50 +191,50 @@ class LegacyFixTickets extends Command
             }
 
             // If still not found, use assigned_branch_id from ticket
-            if (!$engineerId && $ticket->assigned_branch_id) {
+            if (! $engineerId && $ticket->assigned_branch_id) {
                 // Get first available engineer in this branch
                 $branchable = DB::table('branchables')
                     ->where('branch_id', $ticket->assigned_branch_id)
                     ->where('branchable_type', 'App\Models\Engineer')
                     ->first();
-                
+
                 if ($branchable) {
                     $engineerId = $branchable->branchable_id;
                     $branchId = $ticket->assigned_branch_id;
                 }
             }
-            
+
             // If still not found, get first engineer from customer's branch
-            if (!$engineerId) {
+            if (! $engineerId) {
                 // Get customer's primary branch
                 $customer = DB::table('customers')->where('id', $ticket->customer_id)->first();
                 if ($customer) {
                     $customerBranch = DB::table('branch_customer')
                         ->where('customer_id', $customer->id)
                         ->first();
-                    
+
                     if ($customerBranch) {
                         // Get company branch matching the city
                         $clientBranch = DB::table('branches')
                             ->where('id', $customerBranch->branch_id)
                             ->first();
-                        
+
                         if ($clientBranch) {
                             // Find company branch in same city
                             $companyBranch = DB::table('branches')
                                 ->where('organization_id', config('legacy_import.company_org_id'))
                                 ->where('city_id', $clientBranch->city_id)
                                 ->first();
-                            
+
                             if ($companyBranch) {
                                 $branchId = $companyBranch->id;
-                                
+
                                 // Get first available engineer in this branch
                                 $branchable = DB::table('branchables')
                                     ->where('branch_id', $branchId)
                                     ->where('branchable_type', 'App\Models\Engineer')
                                     ->first();
-                                
+
                                 if ($branchable) {
                                     $engineerId = $branchable->branchable_id;
                                 }
@@ -236,9 +243,9 @@ class LegacyFixTickets extends Command
                     }
                 }
             }
-            
+
             // Last resort: get any engineer
-            if (!$engineerId) {
+            if (! $engineerId) {
                 $engineerId = DB::table('engineers')->orderBy('id')->value('id');
             }
 
@@ -247,9 +254,9 @@ class LegacyFixTickets extends Command
                 $updates = [];
                 if ($engineerId) {
                     $updates['assigned_engineer_id'] = $engineerId;
-                    
+
                     // Get engineer's branch
-                    if (!$branchId) {
+                    if (! $branchId) {
                         $engineer = DB::table('engineers')->where('id', $engineerId)->first();
                         if ($engineer && $engineer->current_branch_id) {
                             $branchId = $engineer->current_branch_id;
@@ -260,7 +267,7 @@ class LegacyFixTickets extends Command
                     $updates['assigned_branch_id'] = $branchId;
                 }
 
-                if (!empty($updates)) {
+                if (! empty($updates)) {
                     DB::table('tickets')->where('id', $ticket->id)->update($updates);
                     $assigned++;
                 }
@@ -276,7 +283,7 @@ class LegacyFixTickets extends Command
 
         // Get missing documents from report
         $reportPath = storage_path('app/public/import-reports/tickets_missing_documents.csv');
-        if (!file_exists($reportPath)) {
+        if (! file_exists($reportPath)) {
             return 0;
         }
 
@@ -285,7 +292,7 @@ class LegacyFixTickets extends Command
 
         // Search in images folder
         $imagesPath = config('legacy_import.legacy_images_path');
-        
+
         foreach ($csv as $row) {
             if (count($row) < 4) {
                 continue;
@@ -294,18 +301,18 @@ class LegacyFixTickets extends Command
             $ticketId = $row[1] ?? null;
             $filename = $row[2] ?? null;
 
-            if (!$ticketId || !$filename) {
+            if (! $ticketId || ! $filename) {
                 continue;
             }
 
             // Check in images folder
-            if (file_exists($imagesPath . '/' . $filename)) {
+            if (file_exists($imagesPath.'/'.$filename)) {
                 $ticket = DB::table('tickets')->where('id', $ticketId)->first();
                 if ($ticket) {
                     try {
                         $ticketModel = \App\Models\Ticket::find($ticketId);
                         if ($ticketModel) {
-                            $ticketModel->addMedia($imagesPath . '/' . $filename)
+                            $ticketModel->addMedia($imagesPath.'/'.$filename)
                                 ->preservingOriginal()
                                 ->toMediaCollection('attachments');
                             $found++;
@@ -320,4 +327,3 @@ class LegacyFixTickets extends Command
         return $found;
     }
 }
-
