@@ -2,7 +2,6 @@
 
 namespace App\Listeners\V1;
 
-use App\Enum\SalesOrderStatusEnum;
 use App\Events\TicketStatusChanged;
 use App\Notifications\V1\Tickets\TicketEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
@@ -48,15 +47,16 @@ class SendTicketStatusChangedNotification
                         'new_status' => $newStatus,
                     ]);
 
-                    // Prevent duplicate status_changed notifications for the same ticket, same new_status & user
+                    // Prevent duplicate status_changed notifications for the same ticket, same transition (old_status -> new_status) & user
+                    // Check for exact same transition regardless of time to prevent duplicates from multiple event fires
                     $duplicateExists = $user->notifications()
                         ->where('type', TicketEventNotification::class)
                         ->where('data->type', 'ticket')
                         ->where('data->entity', 'ticket')
                         ->where('data->entity_id', $ticket->id)
                         ->where('data->event_type', 'status_changed')
+                        ->where('data->old_status', $oldStatus)
                         ->where('data->new_status', $newStatus)
-                        ->where('created_at', '>=', now()->subSeconds(5))
                         ->exists();
 
                     if ($duplicateExists) {
@@ -69,6 +69,7 @@ class SendTicketStatusChangedNotification
 
                         // Trigger realtime broadcast (Pusher) without creating a new DB row
                         $notification->toArray($user);
+
                         continue;
                     }
 
@@ -88,11 +89,27 @@ class SendTicketStatusChangedNotification
             // Handle specific status changes for mobile app users
             if ($newStatus === 'need_signature' && $ticket->customer) {
                 try {
-                    $ticket->customer->notify(new TicketEventNotification($ticket, 'need_signature'));
-                    Log::info('SendTicketStatusChangedNotification: notified customer for need_signature', [
-                        'ticket_id' => $ticket->id ?? null,
-                        'customer_id' => $ticket->customer->id ?? null,
-                    ]);
+                    // Prevent duplicate need_signature notifications for the same ticket & customer
+                    $duplicateExists = $ticket->customer->notifications()
+                        ->where('type', TicketEventNotification::class)
+                        ->where('data->type', 'ticket')
+                        ->where('data->entity', 'ticket')
+                        ->where('data->entity_id', $ticket->id)
+                        ->where('data->event_type', 'need_signature')
+                        ->exists();
+
+                    if ($duplicateExists) {
+                        Log::info('SendTicketStatusChangedNotification: skipping duplicate customer notification for need_signature', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'customer_id' => $ticket->customer->id ?? null,
+                        ]);
+                    } else {
+                        $ticket->customer->notify(new TicketEventNotification($ticket, 'need_signature'));
+                        Log::info('SendTicketStatusChangedNotification: notified customer for need_signature', [
+                            'ticket_id' => $ticket->id ?? null,
+                            'customer_id' => $ticket->customer->id ?? null,
+                        ]);
+                    }
                 } catch (\Throwable $e) {
                     Log::error('SendTicketStatusChangedNotification: failed to notify customer for need_signature', [
                         'ticket_id' => $ticket->id ?? null,
@@ -111,4 +128,3 @@ class SendTicketStatusChangedNotification
         }
     }
 }
-
