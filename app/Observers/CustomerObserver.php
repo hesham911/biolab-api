@@ -26,7 +26,13 @@ class CustomerObserver
 
             if (! empty($organizationBranches)) {
                 try {
-                    $customer->branches()->attach($organizationBranches);
+                    $attachData = collect($organizationBranches)->mapWithKeys(fn ($id) => [
+                        $id => [
+                            'assigned_by' => auth()->id(),
+                            'assigned_at' => now(),
+                        ],
+                    ])->all();
+                    $customer->branches()->attach($attachData);
                     Log::info('Auto-linked customer to organization branches', [
                         'customer_id' => $customer->id,
                         'customer_type' => $customer->type,

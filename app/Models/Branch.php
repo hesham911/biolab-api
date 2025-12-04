@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Nnjeim\World\Models\City;
 use Nnjeim\World\Models\Country;
 use Nnjeim\World\Models\State;
@@ -19,7 +20,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Branch extends Model implements HasMedia
 {
-    use HasActiveFlag,HasPhones, InteractsWithMedia;
+    use HasActiveFlag, HasPhones, InteractsWithMedia, SoftDeletes;
 
     protected $fillable = ['name_en', 'name_ar', 'organization_id', 'biolab_branch_id', 'address_ar', 'address_en', 'latitude', 'longitude', 'is_active', 'state_id', 'city_id', 'country_id'];
 
@@ -51,7 +52,9 @@ class Branch extends Model implements HasMedia
 
     public function customers(): BelongsToMany
     {
-        return $this->belongsToMany(Customer::class, 'branch_customer');
+        return $this->belongsToMany(Customer::class, 'branch_customer')
+            ->withTimestamps()
+            ->withPivot('assigned_by', 'assigned_at');
     }
 
     public function productSerials(): HasMany

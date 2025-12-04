@@ -5,27 +5,34 @@ namespace App\Models;
 use App\Trait\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class OrganizationType extends Model
 {
-    use HasActiveFlag;
-   protected $fillable=['name_en','name_ar','code','role_scope','is_active'];
+    use HasActiveFlag, SoftDeletes;
 
-   protected $casts= [
-           'is_active' => 'boolean'
-       ];
+    protected $fillable = ['name_en', 'name_ar', 'code', 'role_scope', 'is_active'];
 
-    protected $appends=[
-        'name'
+    protected $casts = [
+        'is_active' => 'boolean',
     ];
-   public function organizations(): HasMany
-   {
-      return $this->hasMany(Organization::class,'organization_id');
-   }
 
-    public function scopeActive($q){ return $q->where('is_active', true); }
+    protected $appends = [
+        'name',
+    ];
 
-    public function scopeForRole($q, string $role){
+    public function organizations(): HasMany
+    {
+        return $this->hasMany(Organization::class, 'organization_id');
+    }
+
+    public function scopeActive($q)
+    {
+        return $q->where('is_active', true);
+    }
+
+    public function scopeForRole($q, string $role)
+    {
         return $q->where('role_scope', $role);
     }
 
@@ -35,6 +42,7 @@ class OrganizationType extends Model
         if (str_starts_with($locale, 'ar')) {
             return $this->attributes['name_ar'] ?? $value ?? $this->attributes['name_en'] ?? '';
         }
+
         return $this->attributes['name_en'] ?? $value ?? $this->attributes['name_ar'] ?? '';
     }
 }

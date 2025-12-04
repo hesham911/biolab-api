@@ -3,9 +3,12 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ReceivedByOption extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'received_by_options';
 
     protected $fillable = [
@@ -39,6 +42,7 @@ class ReceivedByOption extends Model
         if (str_starts_with($locale, 'ar')) {
             return $this->attributes['options_ar'] ?? $value ?? $this->attributes['options_en'] ?? '';
         }
+
         return $this->attributes['options_en'] ?? $value ?? $this->attributes['options_ar'] ?? '';
     }
 }

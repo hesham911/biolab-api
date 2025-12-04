@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Branch\UpdateBranchRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Models\Branch;
 use App\Models\Organization;
+use App\Services\V1\Delete\BranchDeletionService;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
@@ -22,6 +23,7 @@ class BranchController extends Controller
     public function __construct(
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
+        private readonly BranchDeletionService $deletionService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -191,6 +193,41 @@ class BranchController extends Controller
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
             new BranchResource($branch->fresh()),
+            200
+        );
+    }
+
+    public function destroy(Request $request, Branch $branch): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('branch-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($branch)) {
+            $errors = $this->deletionService->getDeletionErrors($branch);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف الفرع',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $branch->delete();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('branches.responses.delete') ?? 'تم الحذف بنجاح',
+            null,
+            null,
             200
         );
     }

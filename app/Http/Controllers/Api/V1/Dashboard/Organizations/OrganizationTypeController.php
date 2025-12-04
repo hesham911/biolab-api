@@ -9,12 +9,17 @@ use App\Http\Requests\V1\Organizations\UpdateOrganizationTypeRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\organizations\OrganizationTypeResource;
 use App\Models\OrganizationType;
+use App\Services\V1\Delete\OrganizationTypeDeletionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class OrganizationTypeController extends Controller
 {
+    public function __construct(
+        private readonly OrganizationTypeDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('organization-type-show')) {
@@ -114,6 +119,41 @@ class OrganizationTypeController extends Controller
             $current ? __('app.responses.active') : __('app.responses.inactive'),
             null,
             new BranchResource($organizationType->fresh()),
+            200
+        );
+    }
+
+    public function destroy(Request $request, OrganizationType $organizationType): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('organization-type-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($organizationType)) {
+            $errors = $this->deletionService->getDeletionErrors($organizationType);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف نوع العميل',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $organizationType->delete();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('organizationTypes.responses.delete') ?? 'تم الحذف بنجاح',
+            null,
+            null,
             200
         );
     }

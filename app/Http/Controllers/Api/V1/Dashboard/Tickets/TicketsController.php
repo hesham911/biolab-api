@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
+use App\Services\V1\Delete\TicketDeletionService;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -22,7 +23,8 @@ class TicketsController extends Controller
     use ApiResponse, AuthorizesRequests;
 
     public function __construct(
-        private readonly TicketAssignmentService $assignmentService
+        private readonly TicketAssignmentService $assignmentService,
+        private readonly TicketDeletionService $deletionService,
     ) {}
 
     /**
@@ -292,5 +294,40 @@ class TicketsController extends Controller
         }
 
         return response()->download($media->getPath(), $media->file_name);
+    }
+
+    public function destroy(Request $request, Ticket $ticket): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('ticket-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($ticket)) {
+            $errors = $this->deletionService->getDeletionErrors($ticket);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف طلب الصيانة',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $ticket->delete();
+
+        return $this->apiResponse(
+            'success',
+            'تم حذف طلب الصيانة بنجاح',
+            null,
+            null,
+            200
+        );
     }
 }

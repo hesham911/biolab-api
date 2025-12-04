@@ -7,12 +7,17 @@ use App\Http\Requests\V1\SalesTickets\Dashboard\AssignDeliveryRequest;
 use App\Http\Requests\V1\SalesTickets\Dashboard\CreateOrderRequest;
 use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
 use App\Models\SalesOrder;
+use App\Services\V1\Delete\SalesOrderDeletionService;
 use App\Services\V1\SalesTickets\SalesOrderWorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class SalesTicketsController extends Controller
 {
+    public function __construct(
+        private readonly SalesOrderDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('sales-ticket-show')) {
@@ -95,5 +100,40 @@ class SalesTicketsController extends Controller
         $order = $service->assignDelivery($order, $request->delivery_id, $request->input('note'));
 
         return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order->fresh('delivery')), 200);
+    }
+
+    public function destroy(Request $request, SalesOrder $order): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('sales-ticket-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($order)) {
+            $errors = $this->deletionService->getDeletionErrors($order);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف طلب المبيعات',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $order->delete();
+
+        return $this->apiResponse(
+            'success',
+            'تم حذف طلب المبيعات بنجاح',
+            null,
+            null,
+            200
+        );
     }
 }

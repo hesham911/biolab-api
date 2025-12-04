@@ -9,12 +9,17 @@ use App\Http\Requests\V1\Product\UpdateProductSerialRequest;
 use App\Http\Resources\V1\Products\ProductSerialResource;
 use App\Models\Product;
 use App\Models\ProductSerial;
+use App\Services\V1\Delete\ProductSerialDeletionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ProductSerialController extends Controller
 {
+    public function __construct(
+        private readonly ProductSerialDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('serial-show')) {
@@ -235,6 +240,41 @@ class ProductSerialController extends Controller
             $current ? __('app.responses.blocked') : __('app.responses.unblocked'),
             null,
             new ProductSerialResource($productSerial),
+            200
+        );
+    }
+
+    public function destroy(Request $request, ProductSerial $productSerial): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('serial-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($productSerial)) {
+            $errors = $this->deletionService->getDeletionErrors($productSerial);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف المعدة',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $productSerial->delete();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('product_serials.responses.delete') ?? 'تم الحذف بنجاح',
+            null,
+            null,
             200
         );
     }

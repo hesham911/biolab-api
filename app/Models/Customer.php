@@ -65,6 +65,11 @@ class Customer extends Model
         return $this->hasMany(ProductSerial::class, 'organization_id');
     }
 
+    public function salesOrders(): HasMany
+    {
+        return $this->hasMany(SalesOrder::class, 'customer_id');
+    }
+
     public function getOrganizationNameAttribute()
     {
         $locale = app()->getLocale();

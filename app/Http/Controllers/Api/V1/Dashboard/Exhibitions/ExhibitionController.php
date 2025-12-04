@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Exhibitions\UpdateExhibitionRequest;
 use App\Http\Resources\V1\Exhibitions\ExhibitionResource;
 use App\Models\Exhibition;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Delete\ExhibitionDeletionService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,10 @@ use Illuminate\Support\Str;
 
 class ExhibitionController extends Controller
 {
+    public function __construct(
+        private readonly ExhibitionDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('exhibition-show')) {
@@ -247,6 +252,39 @@ class ExhibitionController extends Controller
                 null,
                 new ExhibitionResource($exhibition),
                 200
+            );
+        }
+    }
+
+    public function destroy(Request $request, Exhibition $exhibition): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('exhibition-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        try {
+            $this->deletionService->delete($exhibition);
+
+            return $this->apiResponse(
+                'success',
+                __('exhibitions.responses.delete'),
+                null,
+                null,
+                204
+            );
+        } catch (\Exception $e) {
+            return $this->apiResponse(
+                'error',
+                $e->getMessage(),
+                [$e->getMessage()],
+                null,
+                409
             );
         }
     }

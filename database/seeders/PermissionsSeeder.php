@@ -94,6 +94,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'مستخدمين النظام',
                 'group_label_en' => 'Admins',
             ],
+            [
+                'name' => 'admin-delete',
+                'slug_en' => 'Delete Admin',
+                'slug_ar' => 'حذف مستخدم النظام',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ADMIN,
+                'group' => 'admins',
+                'group_label_ar' => 'مستخدمين النظام',
+                'group_label_en' => 'Admins',
+            ],
         ]);
 
         // ===== المهندسين =====
@@ -132,6 +142,16 @@ class PermissionsSeeder extends Seeder
                 'name' => 'engineer-activate',
                 'slug_en' => 'Activate/Deactivate Engineer',
                 'slug_ar' => 'تفعيل/تعطيل مهندس',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'engineers',
+                'group_label_ar' => 'المهندسين',
+                'group_label_en' => 'Engineers',
+            ],
+            [
+                'name' => 'engineer-delete',
+                'slug_en' => 'Delete Engineer',
+                'slug_ar' => 'حذف مهندس',
                 'guard_name' => 'api',
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'engineers',
@@ -182,6 +202,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'موظفي التوصيل',
                 'group_label_en' => 'Deliveries',
             ],
+            [
+                'name' => 'delivery-delete',
+                'slug_en' => 'Delete Delivery',
+                'slug_ar' => 'حذف موظف توصيل',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'deliveries',
+                'group_label_ar' => 'موظفي التوصيل',
+                'group_label_en' => 'Deliveries',
+            ],
         ]);
 
         // ===== البائعين =====
@@ -220,6 +250,16 @@ class PermissionsSeeder extends Seeder
                 'name' => 'seller-activate',
                 'slug_en' => 'Activate/Deactivate Seller',
                 'slug_ar' => 'تفعيل/تعطيل مندوب المبيعات',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'sellers',
+                'group_label_ar' => 'مندوبين المبيعات',
+                'group_label_en' => 'Sellers',
+            ],
+            [
+                'name' => 'seller-delete',
+                'slug_en' => 'Delete Seller',
+                'slug_ar' => 'حذف مندوب المبيعات',
                 'guard_name' => 'api',
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'sellers',
@@ -270,6 +310,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'مندوبين المعارض',
                 'group_label_en' => 'Exhibitions',
             ],
+            [
+                'name' => 'exhibition-delete',
+                'slug_en' => 'Delete Exhibition',
+                'slug_ar' => 'حذف مندوب المعارض',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'exhibitions',
+                'group_label_ar' => 'مندوبين المعارض',
+                'group_label_en' => 'Exhibitions',
+            ],
         ]);
 
         // ===== أمناء المخازن =====
@@ -308,6 +358,16 @@ class PermissionsSeeder extends Seeder
                 'name' => 'stocker-activate',
                 'slug_en' => 'Activate/Deactivate Stocker',
                 'slug_ar' => 'تفعيل/تعطيل مسؤول المخازن',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'stockers',
+                'group_label_ar' => 'مسؤولين المخازن',
+                'group_label_en' => 'Stockers',
+            ],
+            [
+                'name' => 'stocker-delete',
+                'slug_en' => 'Delete Stocker',
+                'slug_ar' => 'حذف مسؤول المخازن',
                 'guard_name' => 'api',
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'stockers',
@@ -456,6 +516,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'السيريالات',
                 'group_label_en' => 'Serials',
             ],
+            [
+                'name' => 'serial-delete',
+                'slug_en' => 'Delete Serial',
+                'slug_ar' => 'حذف سيريال',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'serials',
+                'group_label_ar' => 'السيريالات',
+                'group_label_en' => 'Serials',
+            ],
         ]);
 
         // ===== الفروع =====
@@ -554,6 +624,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'العملاء',
                 'group_label_en' => 'Organizations',
             ],
+            [
+                'name' => 'organization-delete',
+                'slug_en' => 'Delete Organization',
+                'slug_ar' => 'حذف العميل',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'organizations',
+                'group_label_ar' => 'العملاء',
+                'group_label_en' => 'Organizations',
+            ],
         ]);
 
         // ===== أنواع المنظمات =====
@@ -598,6 +678,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'أنواع العملاء',
                 'group_label_en' => 'Organization Types',
             ],
+            [
+                'name' => 'organization-type-delete',
+                'slug_en' => 'Delete Organization Type',
+                'slug_ar' => 'حذف نوع العميل',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'organization-types',
+                'group_label_ar' => 'أنواع العملاء',
+                'group_label_en' => 'Organization Types',
+            ],
         ]);
 
         // ===== التذاكر =====
@@ -626,6 +716,16 @@ class PermissionsSeeder extends Seeder
                 'name' => 'ticket-transfer',
                 'slug_en' => 'Transfer Ticket',
                 'slug_ar' => 'نقل طلب الصيانه',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'tickets',
+                'group_label_ar' => 'طلبات الصيانه',
+                'group_label_en' => 'Tickets',
+            ],
+            [
+                'name' => 'ticket-delete',
+                'slug_en' => 'Delete Ticket',
+                'slug_ar' => 'حذف طلب الصيانه',
                 'guard_name' => 'api',
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'tickets',
@@ -792,6 +892,16 @@ class PermissionsSeeder extends Seeder
                 'group_label_ar' => 'طلبات المبيعات',
                 'group_label_en' => 'Sales Tickets',
             ],
+            [
+                'name' => 'sales-ticket-delete',
+                'slug_en' => 'Delete Sales Ticket',
+                'slug_ar' => 'حذف طلب مبيعات',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'sales-tickets',
+                'group_label_ar' => 'طلبات المبيعات',
+                'group_label_en' => 'Sales Tickets',
+            ],
         ]);
 
         // ===== العملاء =====
@@ -824,6 +934,16 @@ class PermissionsSeeder extends Seeder
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'customers',
                 'group_label_ar' => ' مستخدمين العملاء',
+                'group_label_en' => 'Customers',
+            ],
+            [
+                'name' => 'customer-delete',
+                'slug_en' => 'Delete Customer',
+                'slug_ar' => 'حذف مستخدم العملاء',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'customers',
+                'group_label_ar' => 'مستخدمين العملاء',
                 'group_label_en' => 'Customers',
             ],
         ]);

@@ -11,6 +11,7 @@ use App\Http\Resources\V1\Customers\CustomerResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Delete\CustomerDeletionService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,10 @@ use Illuminate\Support\Str;
 
 class CustomerController extends Controller
 {
+    public function __construct(
+        private readonly CustomerDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('customer-show')) {
@@ -107,7 +112,12 @@ class CustomerController extends Controller
             ));
 
             $phones->addMany($customer, $request->phones ?? []);
-            $branch->customers()->syncWithoutDetaching([$customer->id]);
+            $branch->customers()->syncWithoutDetaching([
+                $customer->id => [
+                    'assigned_by' => auth()->id(),
+                    'assigned_at' => now(),
+                ],
+            ]);
 
             return $customer->load(['phones', 'employee']);
         });
@@ -240,5 +250,40 @@ class CustomerController extends Controller
                 200
             );
         }
+    }
+
+    public function destroy(Request $request, Customer $customer): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('customer-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($customer)) {
+            $errors = $this->deletionService->getDeletionErrors($customer);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف العميل',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $customer->delete();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('customers.responses.delete') ?? 'تم الحذف بنجاح',
+            null,
+            null,
+            200
+        );
     }
 }

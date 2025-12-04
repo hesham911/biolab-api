@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Engineers\UpdateEngineerRequest;
 use App\Http\Resources\V1\Engineers\EngineerResource;
 use App\Models\Engineer;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Delete\EngineerDeletionService;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use App\Services\V1\Phone\PhoneService;
@@ -24,6 +25,7 @@ class EngineerController extends Controller
     public function __construct(
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
+        private readonly EngineerDeletionService $deletionService,
     ) {}
 
     public function index(\Illuminate\Http\Request $request): JsonResponse
@@ -319,6 +321,39 @@ class EngineerController extends Controller
                 null,
                 new EngineerResource($engineer),
                 200
+            );
+        }
+    }
+
+    public function destroy(\Illuminate\Http\Request $request, Engineer $engineer): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('engineer-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        try {
+            $this->deletionService->delete($engineer);
+
+            return $this->apiResponse(
+                'success',
+                __('engineers.responses.delete'),
+                null,
+                null,
+                204
+            );
+        } catch (\Exception $e) {
+            return $this->apiResponse(
+                'error',
+                $e->getMessage(),
+                [$e->getMessage()],
+                null,
+                409
             );
         }
     }

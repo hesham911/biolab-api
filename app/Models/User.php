@@ -8,12 +8,11 @@ use App\Trait\HasActiveFlag;
 use App\Trait\HasDeviceTokens;
 use App\Trait\HasLoginMeta;
 use App\Trait\HasPhones;
-use Illuminate\Database\Eloquent\Relations\HasMany;
-use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Spatie\Image\Enums\CropPosition;
+use Laravel\Sanctum\HasApiTokens;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
@@ -22,9 +21,10 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements HasMedia
 {
-    use HasApiTokens, HasFactory, Notifiable, HasRoles, InteractsWithMedia, BelongsToBranches, HasActiveFlag, HasLoginMeta, HasDeviceTokens, HasPhones;
+    use BelongsToBranches, HasActiveFlag, HasApiTokens, HasDeviceTokens, HasFactory, HasLoginMeta, HasPhones, HasRoles, InteractsWithMedia, Notifiable, SoftDeletes;
 
     protected string $guard_name = 'api';
+
     /**
      * The attributes that are mass assignable.
      *
@@ -36,7 +36,7 @@ class User extends Authenticatable implements HasMedia
         'email',
         'password',
         'is_active',
-        'type'
+        'type',
     ];
 
     /**
@@ -59,7 +59,7 @@ class User extends Authenticatable implements HasMedia
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
-            'is_active' => 'boolean'
+            'is_active' => 'boolean',
         ];
     }
 
@@ -69,7 +69,6 @@ class User extends Authenticatable implements HasMedia
             ->useDisk('storage')
             ->withResponsiveImages();
     }
-
 
     public function registerMediaConversions(?Media $media = null): void
     {
@@ -81,7 +80,7 @@ class User extends Authenticatable implements HasMedia
             ->queued();
 
         $this->addMediaConversion('thumb-jpg') // Fallback
-        ->performOnCollections('images')
+            ->performOnCollections('images')
             ->fit(Fit::Crop, 300, 300)
             ->format('jpg')
             ->quality(85)
@@ -95,7 +94,7 @@ class User extends Authenticatable implements HasMedia
             ->queued();
 
         $this->addMediaConversion('square-400-jpg') // Fallback
-        ->performOnCollections('images')
+            ->performOnCollections('images')
             ->fit(Fit::Crop, 400, 400)
             ->format('jpg')
             ->quality(87)

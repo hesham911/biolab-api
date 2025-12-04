@@ -24,7 +24,13 @@ class BranchObserver
             if (! empty($ownerCustomers)) {
                 try {
                     // Use syncWithoutDetaching to avoid removing existing links
-                    $branch->customers()->syncWithoutDetaching($ownerCustomers);
+                    $attachData = collect($ownerCustomers)->mapWithKeys(fn ($id) => [
+                        $id => [
+                            'assigned_by' => auth()->id(),
+                            'assigned_at' => now(),
+                        ],
+                    ])->all();
+                    $branch->customers()->syncWithoutDetaching($attachData);
                     Log::info('Auto-linked branch to organization owner customers', [
                         'branch_id' => $branch->id,
                         'organization_id' => $branch->organization_id,

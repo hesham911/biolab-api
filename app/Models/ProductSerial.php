@@ -5,12 +5,13 @@ namespace App\Models;
 use App\Trait\HasActiveFlag;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class ProductSerial extends Model
 {
-    use HasActiveFlag;
+    use HasActiveFlag, SoftDeletes;
 
-    protected $fillable=[
+    protected $fillable = [
         'product_id',
         'organization_id',
         'branch_id',
@@ -22,15 +23,16 @@ class ProductSerial extends Model
         'operating_date',
     ];
 
-    protected $casts=[
+    protected $casts = [
         'warranty_start_at' => 'datetime',
-        'warranty_end_at'   => 'datetime',
-        'operating_date'    => 'datetime',
-        'created_at'        => 'datetime',
-        'updated_at'        => 'datetime',
-        'deleted_at'        => 'datetime',
-        'is_blocked'        => 'boolean',
+        'warranty_end_at' => 'datetime',
+        'operating_date' => 'datetime',
+        'created_at' => 'datetime',
+        'updated_at' => 'datetime',
+        'deleted_at' => 'datetime',
+        'is_blocked' => 'boolean',
     ];
+
     public function product(): BelongsTo
     {
         return $this->belongsTo(Product::class);
@@ -38,12 +40,12 @@ class ProductSerial extends Model
 
     public function organization(): BelongsTo
     {
-        return $this->belongsTo(Organization::class,'organization_id');
+        return $this->belongsTo(Organization::class, 'organization_id');
     }
 
     public function branch(): BelongsTo
     {
-        return $this->belongsTo(Branch::class,'branch_id');
+        return $this->belongsTo(Branch::class, 'branch_id');
     }
 
     public function tickets()

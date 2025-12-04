@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Admin\StoreAdminRequest;
 use App\Http\Requests\V1\Admin\UpdateAdminRequest;
 use App\Http\Resources\V1\Admins\AdminResource;
 use App\Models\User;
+use App\Services\V1\Delete\UserDeletionService;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use Illuminate\Http\JsonResponse;
@@ -21,6 +22,7 @@ class AdminsController extends Controller
     public function __construct(
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
+        private readonly UserDeletionService $deletionService,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -215,5 +217,40 @@ class AdminsController extends Controller
                 500
             );
         }
+    }
+
+    public function destroy(Request $request, User $admin): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('admin-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if (! $this->deletionService->canDelete($admin)) {
+            $errors = $this->deletionService->getDeletionErrors($admin);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف المستخدم',
+                $errors,
+                null,
+                422
+            );
+        }
+
+        $admin->delete();
+
+        return $this->apiResponse(
+            'success Data return',
+            __('admins.responses.delete') ?? 'تم الحذف بنجاح',
+            null,
+            null,
+            200
+        );
     }
 }

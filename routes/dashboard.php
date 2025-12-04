@@ -73,6 +73,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{admin}', 'update')->name('admin.update');
             Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
             Route::post('/{admin}/send-password', 'sendPassword')->name('admins.send-password');
+            Route::delete('/{admin}', 'destroy')->name('admins.destroy');
         });
         // Start Engineers routes
         Route::prefix('engineers')->controller(EngineerController::class)->group(function () {
@@ -82,6 +83,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{engineer}', 'update')->name('engineers.update');
             Route::post('status/{engineer}', 'updateStatus')->name('engineers.update-status');
             Route::post('/{engineer}/send-password', 'sendPassword')->name('engineers.send-password');
+            Route::delete('/{engineer}', 'destroy')->name('engineers.destroy');
         });
 
         // Start Deliveries routes
@@ -92,6 +94,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{delivery}', 'update')->name('deliveries.update');
             Route::post('status/{delivery}', 'updateStatus')->name('deliveries.update-status');
             Route::post('/{delivery}/send-password', 'sendPassword')->name('deliveries.send-password');
+            Route::delete('/{delivery}', 'destroy')->name('deliveries.destroy');
         });
 
         // Start Sellers routes
@@ -102,6 +105,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{seller}', 'update')->name('sellers.update');
             Route::post('status/{seller}', 'updateStatus')->name('sellers.update-status');
             Route::post('/{seller}/send-password', 'sendPassword')->name('sellers.send-password');
+            Route::delete('/{seller}', 'destroy')->name('sellers.destroy');
         });
 
         // Start exhibitions routes
@@ -112,6 +116,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{exhibition}', 'update')->name('exhibitions.update');
             Route::post('status/{exhibition}', 'updateStatus')->name('exhibitions.update-status');
             Route::post('/{exhibition}/send-password', 'sendPassword')->name('exhibitions.send-password');
+            Route::delete('/{exhibition}', 'destroy')->name('exhibitions.destroy');
         });
 
         // Start stockers routes
@@ -122,6 +127,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{stocker}', 'update')->name('stockers.update');
             Route::post('status/{stocker}', 'updateStatus')->name('stockers.update-status');
             Route::post('/{stocker}/send-password', 'sendPassword')->name('stockers.send-password');
+            Route::delete('/{stocker}', 'destroy')->name('stockers.destroy');
         });
 
         // Sales Tickets
@@ -130,6 +136,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/', 'store');
             Route::get('{order}', 'show');
             Route::post('{order}/assign-delivery', 'assignDelivery');
+            Route::delete('{order}', 'destroy');
         });
 
         Route::prefix('sales-tickets/reports')->controller(DSalesTicketsReportsController::class)->group(function () {
@@ -146,6 +153,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/{branch}', 'update')->name('branches.update');
             Route::patch('{branch}', 'update');
             Route::patch('/status/{branch}', 'updateStatus')->name('branch.update.status');
+            Route::delete('/{branch}', 'destroy')->name('branches.destroy');
         });
         // Start Manufacturers routes
         Route::prefix('manufacturers')->controller(ManufacturerController::class)->group(function () {
@@ -173,6 +181,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/', 'store')->name('products.serials.store');
             Route::post('/{productSerial}', 'update')->name('products.serials.update');
             Route::post('/block/{productSerial}', 'block')->name('products.serials.block');
+            Route::delete('/{productSerial}', 'destroy')->name('products.serials.destroy');
         });
 
         // Start Geo routes
@@ -188,6 +197,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/', 'store')->name('organizations.store');
             Route::post('/{organization}', 'update')->name('organizations.update');
             Route::patch('/status/{organization}', 'updateStatus')->name('organizations.update.status');
+            Route::delete('/{organization}', 'destroy')->name('organizations.destroy');
             // Start Organizations Branches routes
             Route::prefix('branches')->controller(OrganizationBranchController::class)->group(function () {
                 Route::get('/{organization}', 'index')->name('organization.branches.index');
@@ -201,6 +211,7 @@ Route::prefix('v1/dashboard')->group(function () {
                     Route::get('/{customer}', 'show')->name('organizations.branches.customer.show');
                     Route::post('/{customer}/update', 'updateBarBranch')->name('organizations.branches.customer.update');
                     Route::post('/{customer}/send-password', 'sendPassword')->name('organizations.branches.customer.sendPassword');
+                    Route::delete('/{customer}', 'destroy')->name('organizations.branches.customer.destroy');
                 });
             });
         });
@@ -211,6 +222,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::post('/', 'store')->name('organization-types.store');
             Route::post('/{organizationType}', 'update')->name('organization-types.update');
             Route::patch('/status/{organizationType}', 'updateStatus')->name('organization-types.update.status');
+            Route::delete('/{organizationType}', 'destroy')->name('organization-types.destroy');
         });
 
         // Received By Options CRUD
@@ -239,6 +251,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{ticket}', [TicketsController::class, 'show']);
             Route::post('/{ticket}/assign', [TicketsController::class, 'assign']);
             Route::post('/{ticket}/transfer', [TicketsController::class, 'transfer']);
+            Route::delete('/{ticket}', [TicketsController::class, 'destroy']);
 
             // Helper routes
             Route::get('/available-engineers/{branchId}', [TicketsController::class, 'availableEngineers']);

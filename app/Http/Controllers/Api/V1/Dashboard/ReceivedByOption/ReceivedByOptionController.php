@@ -4,13 +4,18 @@ namespace App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption;
 
 use App\Http\Controllers\Controller;
 use App\Models\ReceivedByOption;
+use App\Services\V1\Delete\ReceivedByOptionDeletionService;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class ReceivedByOptionController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(
+        private readonly ReceivedByOptionDeletionService $deletionService,
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -20,7 +25,7 @@ class ReceivedByOptionController extends Controller
             ->orderBy('options_en')
             ->orderBy('options_ar')
             ->orderByDesc('id')
-            ->get(['id','options_en','options_ar','is_active']);
+            ->get(['id', 'options_en', 'options_ar', 'is_active']);
 
         return $this->apiResponse('success', null, null, $options);
     }
@@ -66,9 +71,21 @@ class ReceivedByOptionController extends Controller
     public function destroy(ReceivedByOption $receivedByOption): JsonResponse
     {
         $this->authorize('delete', $receivedByOption);
+
+        if (! $this->deletionService->canDelete($receivedByOption)) {
+            $errors = $this->deletionService->getDeletionErrors($receivedByOption);
+
+            return $this->apiResponse(
+                'error',
+                'لا يمكن حذف معالجة الصيانة',
+                $errors,
+                null,
+                422
+            );
+        }
+
         $receivedByOption->delete();
-        return $this->apiResponse('success', null, null, null, 204);
+
+        return $this->apiResponse('success', 'تم الحذف بنجاح', null, null, 200);
     }
 }
-
-

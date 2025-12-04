@@ -14,6 +14,7 @@ use App\Models\SalesOrder;
 use App\Models\TicketReportSignature;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Contracts\PhoneServiceInterface;
+use App\Services\V1\Delete\OrganizationDeletionService;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
 use App\Support\Geo\TerritoryResolver;
@@ -27,6 +28,7 @@ class OrganizationController extends Controller
     public function __construct(
         private readonly UploadImageService $uploader,
         private readonly UpdateImageService $updater,
+        private readonly OrganizationDeletionService $deletionService,
     ) {}
 
     public function index(\Illuminate\Http\Request $request): JsonResponse
@@ -528,5 +530,38 @@ class OrganizationController extends Controller
             ]),
             200
         );
+    }
+
+    public function destroy(\Illuminate\Http\Request $request, Organization $organization): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('organization-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        try {
+            $this->deletionService->delete($organization);
+
+            return $this->apiResponse(
+                'success',
+                __('organizations.responses.delete'),
+                null,
+                null,
+                204
+            );
+        } catch (\Exception $e) {
+            return $this->apiResponse(
+                'error',
+                $e->getMessage(),
+                [$e->getMessage()],
+                null,
+                409
+            );
+        }
     }
 }

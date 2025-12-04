@@ -11,6 +11,7 @@ use App\Http\Requests\V1\Deliveries\UpdateDeliveryRequest;
 use App\Http\Resources\V1\Deliveries\DeliveryResource;
 use App\Models\Delivery;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Delete\DeliveryDeletionService;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,6 +21,10 @@ use Illuminate\Support\Str;
 
 class DeliveryController extends Controller
 {
+    public function __construct(
+        private readonly DeliveryDeletionService $deletionService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('delivery-show')) {
@@ -248,6 +253,39 @@ class DeliveryController extends Controller
                 null,
                 new DeliveryResource($delivery),
                 200
+            );
+        }
+    }
+
+    public function destroy(Request $request, Delivery $delivery): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('delivery-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        try {
+            $this->deletionService->delete($delivery);
+
+            return $this->apiResponse(
+                'success',
+                __('deliveries.responses.delete'),
+                null,
+                null,
+                204
+            );
+        } catch (\Exception $e) {
+            return $this->apiResponse(
+                'error',
+                $e->getMessage(),
+                [$e->getMessage()],
+                null,
+                409
             );
         }
     }
