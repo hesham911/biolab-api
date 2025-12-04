@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enum\InstrumentWorkingStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,7 +35,7 @@ class TicketReportForm extends Model
     protected $casts = [
         'received_by' => 'array',
         'job_completed' => 'boolean',
-        'instrument_working' => 'boolean',
+        'instrument_working' => InstrumentWorkingStatusEnum::class,
         'quantity' => 'integer',
         'actions_taken' => 'array',
         'materials_used' => 'array',

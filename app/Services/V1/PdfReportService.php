@@ -54,10 +54,40 @@ class PdfReportService
         // Get selected option IDs from report form
         $selectedOptionIds = $visit->reportForm?->received_by ?? [];
 
+        // Get manufacturer logo path
+        $manufacturerLogoPath = null;
+        if ($ticket->productSerial?->product?->manufacturer) {
+            $manufacturer = $ticket->productSerial->product->manufacturer;
+            $logoMedia = $manufacturer->getFirstMedia('images');
+            if ($logoMedia) {
+                // Get the full path to the file
+                $manufacturerLogoPath = $logoMedia->getPath();
+                // If path doesn't exist, try to get URL and convert to path
+                if (!file_exists($manufacturerLogoPath)) {
+                    $logoUrl = $manufacturer->getFirstMediaUrl('images');
+                    if ($logoUrl) {
+                        $parsedPath = parse_url($logoUrl, PHP_URL_PATH);
+                        if ($parsedPath) {
+                            // Try public path first
+                            $manufacturerLogoPath = public_path($parsedPath);
+                            // If not found, try storage path
+                            if (!file_exists($manufacturerLogoPath)) {
+                                $manufacturerLogoPath = storage_path('app/public' . $parsedPath);
+                            }
+                            // If still not found, use URL (for remote storage or CDN)
+                            if (!file_exists($manufacturerLogoPath)) {
+                                $manufacturerLogoPath = $logoUrl;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         $data = [
             'ticket' => $ticket->load([
                 'customer.employee',
-                'productSerial.product',
+                'productSerial.product.manufacturer',
                 'assignedEngineer.employee',
                 'assignedBranch.city',
                 'assignedBranch.state',
@@ -76,6 +106,8 @@ class PdfReportService
             ],
             //'engineerSigImage' => $engineerSigData,
             'customerSigImage' => $customerSigData,
+            'manufacturerLogoPath' => $manufacturerLogoPath,
+            'isoText' => '', // ISO text - can be added from config or database if needed
         ];
 
         $pdf = Pdf::loadView('reports.ticket-report', $data);

@@ -66,7 +66,7 @@ class PeriodicTicketService
             // Create report form
             $visit->reportForm()->create([
                 'job_completed' => $additionalData['job_completed'] ?? true,
-                'instrument_working' => $additionalData['instrument_working'] ?? true,
+                'instrument_working' => $additionalData['instrument_working'] ?? \App\Enum\InstrumentWorkingStatusEnum::WORKING,
                 'mat_no' => $additionalData['mat_no'] ?? null,
                 'description' => $additionalData['description'] ?? null,
                 'quantity' => $additionalData['quantity'] ?? null,

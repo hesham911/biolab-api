@@ -98,7 +98,7 @@ class TicketLifecycleTest extends TestCase
         // Submit report form
         $reportForm = $visit->reportForm()->create([
             'job_completed' => true,
-            'instrument_working' => true,
+            'instrument_working' => \App\Enum\InstrumentWorkingStatusEnum::WORKING,
             'description' => 'Test description',
             'action' => 'Test action',
             'received_by' => [],

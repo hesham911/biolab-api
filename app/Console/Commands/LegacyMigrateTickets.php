@@ -209,8 +209,15 @@ class LegacyMigrateTickets extends Command
             'note' => $achievementReport['achive_note'] ?: ($post['pst_note_trans'] ?? null),
             
             // Core fields from achievement_report
+            // ach_work: 0 = not working, 1 = working, 2 = under test
+            // Any other value (like 10) is treated as invalid and defaults to working (1)
             'job_completed' => (bool)($achievementReport['ach_done'] ?? false),
-            'instrument_working' => (bool)($achievementReport['ach_work'] ?? false),
+            'instrument_working' => match((int)($achievementReport['ach_work'] ?? 1)) {
+                0 => \App\Enum\InstrumentWorkingStatusEnum::NOT_WORKING,
+                1 => \App\Enum\InstrumentWorkingStatusEnum::WORKING,
+                2 => \App\Enum\InstrumentWorkingStatusEnum::UNDER_TEST,
+                default => \App\Enum\InstrumentWorkingStatusEnum::WORKING, // Invalid values (like 10) default to working
+            },
             
             // Alarm/Problem details
             'alarm_code' => trim($achievementReport['alarmCode'] ?? '') ?: null,

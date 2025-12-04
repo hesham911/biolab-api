@@ -28,7 +28,7 @@ class SubmitReportFormRequest extends FormRequest
             
             // Step 2: Job details
             'job_completed' => 'required|boolean',
-            'instrument_working' => 'required|boolean',
+            'instrument_working' => 'required|integer|in:0,1,2',
             'mat_no' => 'sometimes|string|max:255',// TODO:- make it as text not string
             'description' => 'sometimes|string|max:1000',
             'quantity' => 'sometimes|integer|min:1',
@@ -54,7 +54,8 @@ class SubmitReportFormRequest extends FormRequest
             'job_completed.required' => 'Please indicate if the job was completed.',
             'job_completed.boolean' => 'Job completed must be true or false.',
             'instrument_working.required' => 'Please indicate if the instrument is working.',
-            'instrument_working.boolean' => 'Instrument working must be true or false.',
+            'instrument_working.integer' => 'Instrument working must be 0 (not working), 1 (working), or 2 (under test).',
+            'instrument_working.in' => 'Instrument working must be 0 (not working), 1 (working), or 2 (under test).',
             'alarm_code.required' => 'Please provide the alarm code.',
             'action.required' => 'Please describe the action taken.',
         ];
