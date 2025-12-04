@@ -153,7 +153,7 @@ class LegacyFixReportForms extends Command
                 try {
                         TicketReportSignature::create([
                             'ticket_visit_id' => $visit->id,
-                            'signed_by_role' => SignatureRoleEnum::ENGINEER,
+                            'signed_by_role' => SignatureRoleEnum::CUSTOMER,
                             'name' => null,
                             'signed_at' => $doc->pst_cdate ?? now(),
                             'source' => 'engineer_app', // Legacy import treated as engineer app

@@ -518,7 +518,7 @@ class LegacyMigrateTickets extends Command
                                 // Create engineer signature if achievement_report exists
                                 if ($achievementReport && $visit->engineer_id) {
                                     $writer->createSignature($visit->id, [
-                                        'signed_by_role' => 'engineer',
+                                        'signed_by_role' => 'customer',
                                         'name' => null,
                                         'signed_at' => $visitPayload['ended_at'] ?? now(),
                                     ]);
