@@ -11,9 +11,9 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Organization;
 use App\Notifications\V1\Auth\TempPasswordNotification;
+use App\Services\V1\Contracts\PhoneServiceInterface;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
-use App\Services\V1\Phone\PhoneService;
 use App\Support\Geo\TerritoryResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -93,7 +93,7 @@ class OrganizationController extends Controller
         );
     }
 
-    public function store(StoreOrganizationRequest $request, PhoneService $phones): JsonResponse
+    public function store(StoreOrganizationRequest $request, PhoneServiceInterface $phones): JsonResponse
     {
         $data = $request->validated();
 
@@ -173,7 +173,7 @@ class OrganizationController extends Controller
         );
     }
 
-    public function update(UpdateOrganizationRequest $request, Organization $organization, PhoneService $phones): JsonResponse
+    public function update(UpdateOrganizationRequest $request, Organization $organization, PhoneServiceInterface $phones): JsonResponse
     {
         $data = $request->validated();
 
@@ -223,7 +223,24 @@ class OrganizationController extends Controller
 
                         try {
                             $owner->phones()->forceDelete();
-                            $phones->addMany($owner, $newPhones);
+
+                            // تنظيف البيانات: إزالة id فقط (country_code سيتم استخراجه تلقائيًا)
+                            $cleanedPhones = array_map(function ($phone) {
+                                // إزالة id لأننا نحذف كل الأرقام وننشئ أرقام جديدة
+                                // التعامل مع id: null, undefined, أو غير موجود
+                                if (array_key_exists('id', $phone)) {
+                                    unset($phone['id']);
+                                }
+
+                                return $phone;
+                            }, $newPhones);
+
+                            Log::info('Adding phones to owner', [
+                                'owner_id' => $owner->id,
+                                'cleaned_phones' => $cleanedPhones,
+                            ]);
+
+                            $phones->addMany($owner, $cleanedPhones);
 
                             $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
                             if (! $hasPrimary) {
@@ -232,8 +249,26 @@ class OrganizationController extends Controller
                                     $phones->setPrimary($first);
                                 }
                             }
+
+                            // التحقق من النتيجة
+                            $savedPhones = $owner->phones()->get();
+                            Log::info('Phones saved successfully', [
+                                'owner_id' => $owner->id,
+                                'phones_count' => $savedPhones->count(),
+                                'phones' => $savedPhones->map(function ($p) {
+                                    return [
+                                        'id' => $p->id,
+                                        'number' => $p->number,
+                                        'country_code' => $p->country_code,
+                                        'e164' => $p->e164,
+                                    ];
+                                })->toArray(),
+                            ]);
                         } catch (\Exception $exception) {
-                            Log::info('error for add phones', ['error' => $exception]);
+                            Log::error('error for add phones', [
+                                'error' => $exception->getMessage(),
+                                'trace' => $exception->getTraceAsString(),
+                            ]);
                         }
                     }
                 }

@@ -2,12 +2,12 @@
 
 namespace App\Http\Requests\V1\Organizations;
 
+use App\Rules\PhoneRule;
+use App\Rules\ValidPhoneNumber;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-use App\Rules\ValidPhoneNumber;
-use App\Rules\PhoneRule; // ← جديد
+use Illuminate\Validation\Rule; // ← جديد
 
 class UpdateOrganizationRequest extends FormRequest
 {
@@ -21,41 +21,41 @@ class UpdateOrganizationRequest extends FormRequest
     public function rules(): array
     {
         $org = $this->route('organization');
-        $ownerId = $org?->customers()->where('type','owner')->value('id');
+        $ownerId = $org?->customers()->where('type', 'owner')->first()->employee()->value('id');
 
         return [
             // Organization
-            'name_en'   => ['sometimes','string','max:255'],
-            'name_ar'   => ['sometimes','string','max:255'],
-            'type_id'   => ['sometimes','integer','exists:organization_types,id'],
-            'is_active' => ['sometimes','boolean'],
+            'name_en' => ['sometimes', 'string', 'max:255'],
+            'name_ar' => ['sometimes', 'string', 'max:255'],
+            'type_id' => ['sometimes', 'integer', 'exists:organization_types,id'],
+            'is_active' => ['sometimes', 'boolean'],
 
             // Manager (owner)
-            'manager'       => ['sometimes','array'],
-            'manager.name'  => ['sometimes','nullable','string','max:255'],
+            'manager' => ['sometimes', 'array'],
+            'manager.name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'manager.email' => [
-                'sometimes','nullable','email','max:255',
-                Rule::unique('employees','email')->ignore($ownerId)->whereNull('deleted_at'),
+                'sometimes', 'nullable', 'email', 'max:255',
+                Rule::unique('employees', 'email')->ignore($ownerId)->whereNull('deleted_at'),
             ],
 
             // #### Phones = استبدال كامل (بدون id/delete) ####
-            'manager.phones'                => ['sometimes','array', new PhoneRule(false)],
-            'manager.phones.*.number'       => ['required','string','max:32', new ValidPhoneNumber()],
-            'manager.phones.*.country_code' => ['nullable','string','max:5'],
-            'manager.phones.*.type'         => ['nullable','in:'.implode(',', config('phones.types', ['mobile','landline']))],
-            'manager.phones.*.is_primary'   => ['nullable','boolean'],
+            'manager.phones' => ['sometimes', 'array', new PhoneRule(false)],
+            'manager.phones.*.number' => ['required', 'string', 'max:32', new ValidPhoneNumber],
+            'manager.phones.*.country_code' => ['nullable', 'string', 'max:5'],
+            'manager.phones.*.type' => ['nullable', 'in:'.implode(',', config('phones.types', ['mobile', 'landline']))],
+            'manager.phones.*.is_primary' => ['nullable', 'boolean'],
             // لو عندك is_active على الهاتف وعايز تدعمه، سيبه:
-            'manager.phones.*.is_active'    => ['sometimes','boolean'],
+            'manager.phones.*.is_active' => ['sometimes', 'boolean'],
         ];
     }
 
     public function withValidator($validator)
     {
-        $validator->after(function($validator){
+        $validator->after(function ($validator) {
             // بما إننا في وضع "استبدال كامل" للهواتف:
             // كل عنصر لازم يكون له number (القواعد فوق بتفرض required بالفعل)
             foreach ((data_get($this->all(), 'manager.phones', []) ?: []) as $i => $p) {
-                if (!filled($p['number'] ?? null)) {
+                if (! filled($p['number'] ?? null)) {
                     $validator->errors()->add("manager.phones.$i.number", trans('phones.validation.number_required'));
                 }
             }

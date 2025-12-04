@@ -7,9 +7,6 @@ use App\Models\Otp;
 use App\Models\Phone;
 use App\Notifications\V1\Auth\OtpCodeNotification;
 use App\Services\V1\Phone\PhoneNormalizer;
-use App\Services\V1\Auth\Otp\WhatsappSender;
-use Illuminate\Contracts\Auth\Authenticatable;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -19,37 +16,47 @@ class OtpService
 {
     public function __construct(protected WhatsappSender $wa) {}
 
-    protected function ttl(): int { return (int) config('auth_otp.ttl_minutes', 10); }
-    protected function maxAttempts(): int { return (int) config('auth_otp.max_attempts', 5); }
-    protected function cooldown(): int { return (int) config('auth_otp.resend_cooldown_seconds', 60); }
+    protected function ttl(): int
+    {
+        return (int) config('auth_otp.ttl_minutes', 10);
+    }
 
+    protected function maxAttempts(): int
+    {
+        return (int) config('auth_otp.max_attempts', 5);
+    }
+
+    protected function cooldown(): int
+    {
+        return (int) config('auth_otp.resend_cooldown_seconds', 60);
+    }
 
     public function request(array $params): array
     {
 
-        $channel  = $params['channel'] ?? null;
-        $purpose  = $params['purpose'] ?? 'forgot_password';
-        $ttl      = $this->ttl();
+        $channel = $params['channel'] ?? null;
+        $purpose = $params['purpose'] ?? 'forgot_password';
+        $ttl = $this->ttl();
 
-        if (!in_array($channel, ['email','whatsapp'], true)) {
+        if (! in_array($channel, ['email', 'whatsapp'], true)) {
             throw ValidationException::withMessages(['channel' => [__('Invalid channel.')]]);
         }
 
-        if (!in_array($purpose, ['forgot_password','change_password'], true)) {
+        if (! in_array($purpose, ['forgot_password', 'change_password'], true)) {
             throw ValidationException::withMessages(['purpose' => [__('Invalid purpose.')]]);
         }
 
         // 1) Resolve employee + destination (raw + normalized)
         [$employee, $destRaw, $destNorm] = $this->resolveEmployeeAndDestination($params);
 
-        if (!$employee){
+        if (! $employee) {
             Log::warning('OTP.request.not_sent_no_employee', [
                 'dest_raw' => $destRaw,
-                'dest_norm'=> $destNorm,
-                'reason'   => 'No employee resolved (privacy-preserving)',
+                'dest_norm' => $destNorm,
+                'reason' => 'No employee resolved (privacy-preserving)',
             ]);
 
-            return ['operation' => false,'sessionToken' => null];
+            return ['operation' => false, 'sessionToken' => null];
         }
 
         $last = Otp::query()
@@ -61,9 +68,9 @@ class OtpService
         if ($last && $last->created_at->gt(now()->subSeconds($this->cooldown()))) {
             Log::warning('OTP.request.cooldown_block', [
                 'dest_norm' => $destNorm,
-                'purpose'   => $purpose,
-                'last_id'   => $last->id,
-                'seconds'   => $this->cooldown(),
+                'purpose' => $purpose,
+                'last_id' => $last->id,
+                'seconds' => $this->cooldown(),
             ]);
             throw ValidationException::withMessages([
                 'channel' => [__('Wait before requesting another code.')],
@@ -75,18 +82,17 @@ class OtpService
         $sessionToken = Str::random(64);
 
         $otp = Otp::create([
-            'employee_id'            => $employee?->id,
-            'channel'                => $channel,
-            'destination'            => $destRaw,
+            'employee_id' => $employee?->id,
+            'channel' => $channel,
+            'destination' => $destRaw,
             'destination_normalized' => $destNorm,
-            'purpose'                => $purpose,
-            'code_hash'              => Hash::make($code),
-            'expires_at'             => now()->addMinutes($ttl),
-            'session_token'          => $sessionToken,
-            'ip'                     => request()->ip(),
-            'user_agent'             => (string) request()->userAgent(),
+            'purpose' => $purpose,
+            'code_hash' => Hash::make($code),
+            'expires_at' => now()->addMinutes($ttl),
+            'session_token' => $sessionToken,
+            'ip' => request()->ip(),
+            'user_agent' => (string) request()->userAgent(),
         ]);
-
 
         if ($channel === 'email') {
             $employee->notify(new OtpCodeNotification($code, $purpose, $ttl));
@@ -94,7 +100,8 @@ class OtpService
             $msg = $this->getOtpMessage($code, $purpose, $ttl);
             $this->wa->sendPlain($destNorm, $msg);
         }
-        return ['operation' => true,'sessionToken' => $sessionToken];
+
+        return ['operation' => true, 'sessionToken' => $sessionToken];
     }
 
     /**
@@ -104,18 +111,18 @@ class OtpService
     {
         $channel = $params['channel'] ?? null;
         $purpose = $params['purpose'] ?? 'forgot_password';
-        $code    = (string)($params['code'] ?? '');
+        $code = (string) ($params['code'] ?? '');
         $sessionToken = $params['session_token'] ?? null;
 
-        if (!in_array($channel, ['email','whatsapp'], true)) {
+        if (! in_array($channel, ['email', 'whatsapp'], true)) {
             throw ValidationException::withMessages(['channel' => [__('Invalid channel.')]]);
         }
 
-        if (!in_array($purpose, ['forgot_password','change_password'], true)) {
+        if (! in_array($purpose, ['forgot_password', 'change_password'], true)) {
             throw ValidationException::withMessages(['purpose' => [__('Invalid purpose.')]]);
         }
 
-        if (!$sessionToken) {
+        if (! $sessionToken) {
             throw ValidationException::withMessages(['session_token' => [__('Session token is required.')]]);
         }
 
@@ -126,7 +133,7 @@ class OtpService
             ->whereNull('used_at')
             ->first();
 
-        if (!$otp) {
+        if (! $otp) {
             throw ValidationException::withMessages(['code' => [__('Code expired or invalid.')]]);
         }
 
@@ -140,12 +147,12 @@ class OtpService
 
         $otp->increment('attempts');
 
-        if (!Hash::check($code, $otp->code_hash)) {
+        if (! Hash::check($code, $otp->code_hash)) {
             throw ValidationException::withMessages(['code' => [__('Invalid code.')]]);
         }
 
         // On success: mark as verified and rotate session_token
-        $otp->verified_at   = now();
+        $otp->verified_at = now();
         $otp->session_token = Str::random(64);
         $otp->save();
 
@@ -165,17 +172,17 @@ class OtpService
             ->whereNull('used_at')
             ->first();
 
-        if (!$otp || !$otp->verified_at || $otp->expires_at->lt(now())) {
+        if (! $otp || ! $otp->verified_at || $otp->expires_at->lt(now())) {
             throw ValidationException::withMessages(['token' => [__('OTP session invalid or expired.')]]);
         }
 
-        if (!$otp->employee_id) {
+        if (! $otp->employee_id) {
             throw ValidationException::withMessages(['token' => [__('Employee not found.')]]);
         }
 
         $employee = Employee::find($otp->employee_id);
 
-        if (!$employee) {
+        if (! $employee) {
             throw ValidationException::withMessages(['token' => [__('Employee not found.')]]);
         }
 
@@ -203,28 +210,30 @@ class OtpService
     protected function resolveEmployeeAndDestination(array $params): array
     {
         $channel = $params['channel'] ?? null;
-        $user    = $params['user'] ?? null; // Authenticated Employee or null
+        $user = $params['user'] ?? null; // Authenticated Employee or null
 
         if ($channel === 'email') {
 
             // For authenticated users
             if ($user instanceof Employee) {
-                $raw = trim((string)($user->email ?? ''));
+                $raw = trim((string) ($user->email ?? ''));
                 $norm = mb_strtolower($raw);
 
-                if (!$norm) {
+                if (! $norm) {
                     throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
                 }
+
                 return [$user, $raw, $norm];
             }
 
             // For guest users
-            $raw = trim((string)($params['email'] ?? ''));
+            $raw = trim((string) ($params['email'] ?? ''));
             if ($raw === '') {
                 throw ValidationException::withMessages(['email' => [__('Email is required.')]]);
             }
             $norm = mb_strtolower($raw);
             $employee = Employee::whereRaw('LOWER(email) = ?', [$norm])->first();
+
             return [$employee, $raw, $norm];
         }
 
@@ -233,33 +242,34 @@ class OtpService
 
         // For authenticated users
         if ($user instanceof Employee) {
-            if (!$user->employable) {
+            if (! $user->employable) {
                 throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
             }
 
-            $phone = $user->employable->phones()->primary()->first() 
+            $phone = $user->employable->phones()->primary()->first()
                   ?? $user->employable->phones()->first();
 
-            if (!$phone) {
+            if (! $phone) {
                 throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
             }
 
             $raw = $phone->e164 ?? $phone->number;
             $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
+
             return [$user, $raw, $norm];
         }
 
         // For guest users - resolve via phone join
-        $raw = trim((string)($params['phone'] ?? ''));
+        $raw = trim((string) ($params['phone'] ?? ''));
         if ($raw === '') {
             throw ValidationException::withMessages(['phone' => [__('Phone is required.')]]);
         }
 
         $norm = PhoneNormalizer::toE164($raw, $region) ?? $raw;
-        // حاول اشتقاق الشكل المحلي للرقم (مثال مصر EG: +20XXXXXXXXXX -> 0XXXXXXXXXX)
+        // حاول اشتقاق الشكل المحلي للرقم (مثال اليمن YE: +967XXXXXXXXX -> 0XXXXXXXXX)
         $local = null;
-        if ($region === 'EG' && str_starts_with($norm, '+20')) {
-            $local = '0' . substr($norm, 3);
+        if ($region === 'YE' && str_starts_with($norm, '+967')) {
+            $local = '0'.substr($norm, 4);
         }
         // No verbose input logs
 
@@ -268,8 +278,8 @@ class OtpService
             ->whereNull('deleted_at')
             ->where(function ($q) use ($norm, $raw, $local) {
                 $q->where('e164', $norm)
-                  ->orWhere('number', $norm)
-                  ->orWhere('number', $raw);
+                    ->orWhere('number', $norm)
+                    ->orWhere('number', $raw);
                 if ($local) {
                     $q->orWhere('number', $local);
                 }
@@ -280,6 +290,7 @@ class OtpService
 
         if ($phones->isEmpty()) {
             Log::warning('OTP.resolve.wa.guest.no_phone_match', ['raw' => $raw, 'norm' => $norm, 'local' => $local]);
+
             // No account exists - do not disclose
             return [null, $raw, $norm];
         }
@@ -293,19 +304,22 @@ class OtpService
                 $emp = $phoneable->employee;
                 if ($emp) {
                     $candidateEmployees[$emp->getKey()] = ['employee' => $emp, 'is_primary' => (bool) $phone->is_primary];
-                    if ($phone->is_primary) $hasPrimary = true;
+                    if ($phone->is_primary) {
+                        $hasPrimary = true;
+                    }
                 }
             }
         }
 
         if (empty($candidateEmployees)) {
             Log::warning('OTP.resolve.wa.guest.no_employee_bound', ['raw' => $raw, 'norm' => $norm, 'phones_found' => $phones->count()]);
+
             // No employee bound to this phoneable (do not disclose)
             return [null, $raw, $norm];
         }
 
         // If multiple employees share the same phone and there's no single primary, ask to use email
-        if (count($candidateEmployees) > 1 && !$hasPrimary) {
+        if (count($candidateEmployees) > 1 && ! $hasPrimary) {
             Log::warning('OTP.resolve.wa.guest.ambiguous_multiple', ['raw' => $raw, 'norm' => $norm, 'employees' => array_keys($candidateEmployees)]);
             throw ValidationException::withMessages([
                 'phone' => [__('Unable to proceed with this phone. Please use email to recover your account.')],
@@ -315,9 +329,15 @@ class OtpService
         // Prefer primary phone's employee, otherwise first
         $employee = null;
         foreach ($candidateEmployees as $entry) {
-            if ($entry['is_primary']) { $employee = $entry['employee']; break; }
-            if (!$employee) $employee = $entry['employee'];
+            if ($entry['is_primary']) {
+                $employee = $entry['employee'];
+                break;
+            }
+            if (! $employee) {
+                $employee = $entry['employee'];
+            }
         }
+
         // No verbose success logs
         return [$employee, $raw, $norm];
     }
@@ -326,7 +346,7 @@ class OtpService
     {
         $messages = [
             'forgot_password' => __('Your password reset code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
-            'change_password' => __('Your password change verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl])
+            'change_password' => __('Your password change verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]),
         ];
 
         return $messages[$purpose] ?? __('Your verification code is: :code. This code will expire in :ttl minutes.', ['code' => $code, 'ttl' => $ttl]);

@@ -26,6 +26,6 @@ return [
         'provider' => env('OTP_WA_PROVIDER', 'sendsnefru'),
 
         // المنطقة الافتراضية لأرقام الهاتف
-        'default_region' => env('OTP_WA_DEFAULT_REGION', 'EG'),
+        'default_region' => env('OTP_WA_DEFAULT_REGION', 'YE'),
     ],
 ];
