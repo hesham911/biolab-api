@@ -2,14 +2,14 @@
 
 namespace App\Http\Requests\V1\Organizations;
 
+use App\Rules\PhoneRule;
 use App\Rules\StrictImage;
+use App\Rules\ValidPhoneNumber;
 use App\Trait\ApiResponse;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 use Illuminate\Support\Arr;
-use App\Rules\PhoneRule;
-use App\Rules\ValidPhoneNumber;
+use Illuminate\Validation\Rule;
 
 class StoreOrganizationRequest extends FormRequest
 {
@@ -24,33 +24,43 @@ class StoreOrganizationRequest extends FormRequest
     {
         return [
             // Organization
-            'name_en'   => ['required', 'string', 'max:255'],
-            'name_ar'   => ['required', 'string', 'max:255'],
-            'type_id'   => [
+            'name_en' => ['required', 'string', 'max:255'],
+            'name_ar' => ['required', 'string', 'max:255'],
+            'type_id' => [
                 'required', 'integer',
                 Rule::exists('organization_types', 'id')
-                    ->where(fn($q) => $q->where('is_active', 1)),
+                    ->where(fn ($q) => $q->where('is_active', 1)),
             ],
             'is_active' => ['nullable', 'boolean'],
 
             // Main Branch Info
-            'city_id'     => ['required', 'integer', 'exists:cities,id'],
+            'city_id' => ['required', 'integer', 'exists:cities,id'],
+            'biolab_branch_id' => [
+                'nullable', 'integer',
+                Rule::exists('branches', 'id')
+                    ->where('organization_id', 1)
+                    ->where('is_active', true),
+            ],
 
             // Manager (اختياري)
-            'manager'                    => ['nullable','array'],
-            'manager.name'               => ['nullable','string','max:255'],
-            'manager.email'             => [
-                'nullable','email','max:255',
-                Rule::unique('employees','email')->whereNull('deleted_at'), // يمنع التكرار قبل الـ DB
+            'manager' => ['nullable', 'array'],
+            'manager.name' => ['nullable', 'string', 'max:255'],
+            'manager.username' => [
+                'nullable', 'string', 'max:255',
+                Rule::unique('employees', 'username')->whereNull('deleted_at'),
+            ],
+            'manager.email' => [
+                'nullable', 'email', 'max:255',
+                Rule::unique('employees', 'email')->whereNull('deleted_at'), // يمنع التكرار قبل الـ DB
             ],
 
             // Phones (اختياري) — Rule classes
-            'manager.phones'                 => ['nullable','array','min:1', new PhoneRule(true)],
-            'manager.phones.*.number'        => ['required_with:manager.phones','string','max:32', new ValidPhoneNumber()],
-            'manager.phones.*.country_code'  => ['nullable','string','max:5'],
-            'manager.phones.*.type'          => ['nullable','in:'.implode(',', config('phones.types', ['mobile','landline']))],
-            'manager.phones.*.is_primary'    => ['nullable','boolean'],
-            'image'                          => ['nullable', new StrictImage()],
+            'manager.phones' => ['nullable', 'array', 'min:1', new PhoneRule(true)],
+            'manager.phones.*.number' => ['required_with:manager.phones', 'string', 'max:32', new ValidPhoneNumber],
+            'manager.phones.*.country_code' => ['nullable', 'string', 'max:5'],
+            'manager.phones.*.type' => ['nullable', 'in:'.implode(',', config('phones.types', ['mobile', 'landline']))],
+            'manager.phones.*.is_primary' => ['nullable', 'boolean'],
+            'image' => ['nullable', new StrictImage],
         ];
     }
 
@@ -63,43 +73,50 @@ class StoreOrganizationRequest extends FormRequest
         $manager = $this->input('manager');
         if (is_string($manager)) {
             $decoded = json_decode($manager, true);
-            if (json_last_error() === JSON_ERROR_NONE) $manager = $decoded;
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $manager = $decoded;
+            }
         }
-        if (!is_array($manager)) $manager = [];
+        if (! is_array($manager)) {
+            $manager = [];
+        }
 
         // phones normalize
         $phones = Arr::get($manager, 'phones', []);
-        if (!is_array($phones)) $phones = [];
+        if (! is_array($phones)) {
+            $phones = [];
+        }
         $phones = array_map(function ($p) {
             $p = is_array($p) ? $p : [];
+
             return [
-                'number'       => isset($p['number']) ? trim((string)$p['number']) : null,
-                'country_code' => isset($p['country_code']) ? trim((string)$p['country_code']) : null,
-                'type'         => $p['type'] ?? null,
-                'is_primary'   => array_key_exists('is_primary',$p) ? (bool)$p['is_primary'] : false,
-                'is_active'    => array_key_exists('is_active',$p)  ? (bool)$p['is_active']  : true,
+                'number' => isset($p['number']) ? trim((string) $p['number']) : null,
+                'country_code' => isset($p['country_code']) ? trim((string) $p['country_code']) : null,
+                'type' => $p['type'] ?? null,
+                'is_primary' => array_key_exists('is_primary', $p) ? (bool) $p['is_primary'] : false,
+                'is_active' => array_key_exists('is_active', $p) ? (bool) $p['is_active'] : true,
             ];
         }, $phones);
         $manager['phones'] = $phones;
 
         $this->merge([
-            'name_en'   => $nameEn,
-            'name_ar'   => $nameAr,
-            'type_id'   => $this->type_id,
+            'name_en' => $nameEn,
+            'name_ar' => $nameAr,
+            'type_id' => $this->type_id,
             'is_active' => $this->has('is_active') ? $this->boolean('is_active') : true,
-            'city_id'   => $this->city_id,
-            'manager'   => $manager,
-            'image'     => $this->image,
+            'city_id' => $this->city_id,
+            'manager' => $manager,
+            'image' => $this->image,
         ]);
     }
 
     public function withValidator($validator)
     {
-        $validator->after(function($v){
+        $validator->after(function ($v) {
             // لو manager اتلمس ⇒ نطلب الاسم والإيميل
-            $mgr    = $this->input('manager', []);
+            $mgr = $this->input('manager', []);
             $phones = $mgr['phones'] ?? [];
-            $touched = filled($mgr['name'] ?? null) || filled($mgr['email'] ?? null) || !empty($phones);
+            $touched = filled($mgr['name'] ?? null) || filled($mgr['email'] ?? null) || ! empty($phones);
 
             if ($touched) {
                 if (blank($mgr['name'] ?? null)) {
@@ -121,7 +138,7 @@ class StoreOrganizationRequest extends FormRequest
     {
         return array_merge(trans('organizations.validation'), [
             'city_id.required' => __('organizations.validation.city_required'),
-            'city_id.exists'   => __('organizations.validation.city_not_found'),
+            'city_id.exists' => __('organizations.validation.city_not_found'),
         ]);
     }
 

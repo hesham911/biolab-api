@@ -119,15 +119,16 @@ class OrganizationController extends Controller
 
             Branch::query()->create([
                 'organization_id' => $org->id,
-                'name_en' => 'Main Branch',
-                'name_ar' => 'الفرع الرئيسي',
-                'address_en' => 'Main Branch',
-                'address_ar' => 'الفرع الرئيسي',
+                'name_en' => $org->name_en,
+                'name_ar' => $org->name_ar,
+                'address_en' => $org->name_en,
+                'address_ar' => $org->name_ar,
                 'latitude' => null,
                 'longitude' => null,
                 'city_id' => $data['city_id'],
                 'state_id' => $territory['state_id'] ?? null,
                 'country_id' => $territory['country_id'] ?? null,
+                'biolab_branch_id' => $data['biolab_branch_id'] ?? null,
                 'is_active' => true,
             ]);
 
@@ -142,9 +143,10 @@ class OrganizationController extends Controller
                     'is_active' => true,
                 ]);
                 $password = Str::password(8);
+                $username = $data['manager']['username'] ?? $data['manager']['email'] ?? null;
                 $employee = $owner->employee()->create([
                     'name' => $data['manager']['name'],
-                    'username' => $data['manager']['email'],
+                    'username' => $username,
                     'email' => $data['manager']['email'],
                     'password' => $password,
                     'type' => 'customer',
@@ -196,9 +198,10 @@ class OrganizationController extends Controller
                     if (! $employee) {
                         // إنشاء employee جديد
                         $password = Str::password(8);
+                        $username = $mgr['username'] ?? $mgr['email'] ?? null;
                         $employee = $owner->employee()->create([
                             'name' => $mgr['name'] ?? 'Owner',
-                            'username' => $mgr['email'] ?? null,
+                            'username' => $username,
                             'email' => $mgr['email'] ?? null,
                             'password' => $password,
                             'type' => 'customer',
@@ -209,7 +212,10 @@ class OrganizationController extends Controller
                         $employee->fill(collect($mgr)->only(['name', 'email'])
                             ->filter(fn ($v) => ! is_null($v))
                             ->all());
-                        if (! empty($mgr['email'])) {
+                        // تحديث username إذا تم إرساله، وإلا استخدام email كقيمة افتراضية
+                        if (array_key_exists('username', $mgr) && filled($mgr['username'])) {
+                            $employee->username = $mgr['username'];
+                        } elseif (! empty($mgr['email']) && empty($employee->username)) {
                             $employee->username = $mgr['email'];
                         }
                         $employee->save();
