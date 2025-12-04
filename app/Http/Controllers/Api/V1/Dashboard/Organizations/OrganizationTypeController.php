@@ -10,12 +10,23 @@ use App\Http\Resources\V1\Branches\BranchResource;
 use App\Http\Resources\V1\organizations\OrganizationTypeResource;
 use App\Models\OrganizationType;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
 class OrganizationTypeController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-type-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $OrganizationTypes = OrganizationType::query()
             ->forRole('client')
             ->orderByDesc('id')
@@ -32,6 +43,16 @@ class OrganizationTypeController extends Controller
 
     public function store(StoreOrganizationTypeRequest $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-type-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
         $code = Str::of($request->name_en)
             ->trim()
@@ -50,6 +71,16 @@ class OrganizationTypeController extends Controller
 
     public function update(UpdateOrganizationTypeRequest $request, OrganizationType $organizationType): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-type-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $organizationType->update($request->validated());
 
         return $this->apiResponse(
@@ -61,9 +92,19 @@ class OrganizationTypeController extends Controller
         );
     }
 
-    public function updateStatus(OrganizationType $organizationType, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, OrganizationType $organizationType, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('organization-type-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($organizationType, $value);
         $current = (bool) $organizationType->is_active;

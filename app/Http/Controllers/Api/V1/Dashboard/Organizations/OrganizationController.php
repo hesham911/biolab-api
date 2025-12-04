@@ -31,6 +31,16 @@ class OrganizationController extends Controller
 
     public function index(\Illuminate\Http\Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $query = Organization::query()
             ->with('media')
             ->Clients()
@@ -74,8 +84,18 @@ class OrganizationController extends Controller
         );
     }
 
-    public function show(Organization $organization): JsonResponse
+    public function show(\Illuminate\Http\Request $request, Organization $organization): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $organization->load([
             'media',
             'branches.city',
@@ -241,6 +261,16 @@ class OrganizationController extends Controller
 
     public function store(StoreOrganizationRequest $request, PhoneServiceInterface $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
 
         $org = DB::transaction(function () use ($data, $phones, $request) {
@@ -323,6 +353,16 @@ class OrganizationController extends Controller
 
     public function update(UpdateOrganizationRequest $request, Organization $organization, PhoneServiceInterface $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
 
         $org = DB::transaction(function () use ($data, $organization, $phones, $request) {
@@ -427,9 +467,19 @@ class OrganizationController extends Controller
         );
     }
 
-    public function updateStatus(Organization $organization, ToggleActive $toggle): JsonResponse
+    public function updateStatus(\Illuminate\Http\Request $request, Organization $organization, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('organization-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($organization, $value);
         $current = (bool) $organization->is_active;
@@ -443,8 +493,18 @@ class OrganizationController extends Controller
         );
     }
 
-    public function biolabBranches(): JsonResponse
+    public function biolabBranches(\Illuminate\Http\Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $branches = Branch::query()
             ->where('organization_id', 1)
             ->where('is_active', true)

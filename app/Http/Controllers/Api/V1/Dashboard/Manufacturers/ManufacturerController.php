@@ -23,6 +23,16 @@ class ManufacturerController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('manufacturer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $query = Manufacturer::query()
             ->with('media')
             ->orderByDesc('id');
@@ -74,8 +84,18 @@ class ManufacturerController extends Controller
         );
     }
 
-    public function show(Manufacturer $manufacturer): JsonResponse
+    public function show(Request $request, Manufacturer $manufacturer): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('manufacturer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $manufacturer->load(['media']);
 
         return $this->apiResponse(
@@ -89,6 +109,16 @@ class ManufacturerController extends Controller
 
     public function store(StoreManufacturerRequest $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('manufacturer-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $manufacturer = DB::transaction(function () use ($request) {
             $data = $request->safe()->except(['image']);
 
@@ -116,6 +146,16 @@ class ManufacturerController extends Controller
 
     public function update(UpdateManufacturerRequest $request, Manufacturer $manufacturer): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('manufacturer-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $manufacturer->update($request->safe()->except('image'));
 
         if ($request->hasFile('image')) {
@@ -136,9 +176,19 @@ class ManufacturerController extends Controller
         );
     }
 
-    public function updateStatus(Manufacturer $manufacturer, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Manufacturer $manufacturer, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('manufacturer-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($manufacturer, $value);
         $current = (bool) $manufacturer->is_active;

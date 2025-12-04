@@ -30,6 +30,16 @@ class TicketsController extends Controller
      */
     public function index(Request $request): JsonResponse|AnonymousResourceCollection
     {
+        if (! $request->user()->hasPermissionTo('ticket-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $user = $request->user();
 
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'customer_id', 'product_id', 'date_from', 'date_to', 'search', 'per_page']);
@@ -70,8 +80,18 @@ class TicketsController extends Controller
     /**
      * Display the specified ticket.
      */
-    public function show(Ticket $ticket): JsonResponse
+    public function show(Request $request, Ticket $ticket): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('ticket-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $ticket->load([
             'customer.employee',
             'productSerial.product',
@@ -99,6 +119,16 @@ class TicketsController extends Controller
      */
     public function assign(AssignTicketRequest $request, Ticket $ticket): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('ticket-assign')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
         $user = $request->user();
 

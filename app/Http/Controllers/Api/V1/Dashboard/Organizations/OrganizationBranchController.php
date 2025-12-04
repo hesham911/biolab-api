@@ -6,11 +6,8 @@ use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Branch\StoreBranchRequest;
 use App\Http\Requests\V1\Branch\UpdateBranchRequest;
-use App\Http\Requests\V1\Organizations\StoreOrganizationBranchRequest;
-use App\Http\Requests\V1\Organizations\UpdateOrganizationBranchRequest;
 use App\Http\Resources\V1\organizations\OrganizationBranchResource;
 use App\Models\Branch;
-use App\Models\OrganizationBranch;
 use App\Support\Geo\TerritoryResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,9 +16,19 @@ class OrganizationBranchController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $OrganizationBranches = Branch::query()
-            ->with(['state','city'])
-            ->where('organization_id',$request->organization)
+            ->with(['state', 'city'])
+            ->where('organization_id', $request->organization)
             ->orderByDesc('id')
             ->paginate(10);
 
@@ -34,9 +41,19 @@ class OrganizationBranchController extends Controller
         );
     }
 
-    public function show(Branch $branch): JsonResponse
+    public function show(Request $request, Branch $branch): JsonResponse
     {
-        $data = $branch->load(['media','phones','city','state','organization','customers','customers.phones','customers.employee']);
+        if (! $request->user()->hasPermissionTo('organization-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $data = $branch->load(['media', 'phones', 'city', 'state', 'organization', 'customers', 'customers.phones', 'customers.employee']);
 
         return $this->apiResponse(
             'success Data return',
@@ -49,11 +66,21 @@ class OrganizationBranchController extends Controller
 
     public function store(StoreBranchRequest $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
         $data['organization_id'] = $request->organization_id;
         $territory = TerritoryResolver::byCityIdOrFail($request->city_id);
         $data['country_id'] = $territory['country_id'] ?? null;
-        $data['state_id']   = $territory['state_id'] ?? null;
+        $data['state_id'] = $territory['state_id'] ?? null;
 
         // لو الفرع تابع لـ Biolab خلي الربط فارغ
         if ((int) $data['organization_id'] === (int) config('branches.vendor_organization_id')) {
@@ -73,6 +100,16 @@ class OrganizationBranchController extends Controller
 
     public function update(UpdateBranchRequest $request, Branch $branch): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('organization-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $request->validated();
 
         // لو الفرع تابع لـ Biolab خلي الربط فارغ
@@ -91,9 +128,19 @@ class OrganizationBranchController extends Controller
         );
     }
 
-    public function updateStatus(Branch $branch, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Branch $branch, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('organization-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($branch, $value);
         $current = (bool) $branch->is_active;

@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Customer;
 
 use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
-use App\Events\Api\Customer\CustomerCreate;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Customers\StoreCustomerRequest;
 use App\Http\Requests\V1\Customers\UpdateCustomerRequest;
@@ -14,15 +13,25 @@ use App\Models\Customer;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CustomerController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('customer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $customers = Customer::query()
             ->with(['phones', 'employee'])
             ->orderByDesc('id')
@@ -37,8 +46,18 @@ class CustomerController extends Controller
         );
     }
 
-    public function show(Customer $customer): JsonResponse
+    public function show(Request $request, Customer $customer): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('customer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $customer->load(['phones', 'branches', 'employee']);
 
         return $this->apiResponse(
@@ -52,6 +71,16 @@ class CustomerController extends Controller
 
     public function storeBarBranch(Branch $branch, StoreCustomerRequest $request, PhoneService $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('customer-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $customer = DB::transaction(function () use ($branch, $request, $phones) {
             $password = Str::password(8);
             $customer = Customer::create([
@@ -94,6 +123,16 @@ class CustomerController extends Controller
 
     public function updateBarBranch(Customer $customer, UpdateCustomerRequest $request, PhoneService $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('customer-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $customer = DB::transaction(function () use ($customer, $request, $phones) {
             $payload = $request->safe()->only(['name', 'email']);
 
@@ -110,7 +149,7 @@ class CustomerController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($customer, $phonesData);
-                if (!$customer->phones()->where('is_primary', true)->exists()) {
+                if (! $customer->phones()->where('is_primary', true)->exists()) {
                     $firstId = $customer->phones()->value('id');
                     if ($firstId) {
                         $customer->phones()->update(['is_primary' => false]);
@@ -131,15 +170,25 @@ class CustomerController extends Controller
         );
     }
 
-    public function updateStatus(Customer $customer, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Customer $customer, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('customer-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         if ($customer->employee) {
             $toggle->toggle($customer->employee, $value);
         }
         $toggle->toggle($customer, $value);
-        
+
         $current = (bool) $customer->is_active;
 
         return $this->apiResponse(
@@ -153,7 +202,7 @@ class CustomerController extends Controller
 
     public function sendPassword(Customer $customer, IssueTempPassword $issue): JsonResponse
     {
-        if (!$customer->employee) {
+        if (! $customer->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Customer has no associated employee account',
@@ -165,11 +214,11 @@ class CustomerController extends Controller
 
         try {
             $issue(
-                userLike:  $customer->employee,
-                subject:   __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
+                userLike: $customer->employee,
+                subject: __('customers.mail.subject') ?? 'تفاصيل حساب العميل',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل'],
-                length:    10
+                extra: ['subject' => __('customers.mail.subject') ?? 'تفاصيل حساب العميل'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -192,5 +241,4 @@ class CustomerController extends Controller
             );
         }
     }
-
 }

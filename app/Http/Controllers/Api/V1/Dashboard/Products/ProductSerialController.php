@@ -7,7 +7,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Product\StoreProductSerialRequest;
 use App\Http\Requests\V1\Product\UpdateProductSerialRequest;
 use App\Http\Resources\V1\Products\ProductSerialResource;
-use App\Models\Organization;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use Illuminate\Http\JsonResponse;
@@ -18,9 +17,19 @@ class ProductSerialController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $productSerial = ProductSerial::query()
-            ->when($request->has('status'),function ($q) use ($request){
-                $q->where('status',$request->status);
+            ->when($request->has('status'), function ($q) use ($request) {
+                $q->where('status', $request->status);
             })
             ->with(['product'])
             ->orderByDesc('id')
@@ -37,6 +46,16 @@ class ProductSerialController extends Controller
 
     public function indexBarOrganization(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $productSerial = ProductSerial::query()
             ->where('organization_id', $request->organization_id)
             ->with(['product', 'branch'])
@@ -54,6 +73,15 @@ class ProductSerialController extends Controller
 
     public function indexBarBranch(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         $productSerial = ProductSerial::query()
             ->where('branch_id', $request->branch_id)
@@ -70,21 +98,41 @@ class ProductSerialController extends Controller
         );
     }
 
-    public function indexBerProduct(Product $product): JsonResponse
+    public function indexBerProduct(Request $request, Product $product): JsonResponse
     {
-       $data =  $product->serials;
+        if (! $request->user()->hasPermissionTo('serial-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
-       return $this->apiResponse(
-           'success Data return',
-           __('product_serials.responses.show'),
-           null,
-           ProductSerialResource::collection($data),
-           200
-       );
+        $data = $product->serials;
+
+        return $this->apiResponse(
+            'success Data return',
+            __('product_serials.responses.show'),
+            null,
+            ProductSerialResource::collection($data),
+            200
+        );
     }
 
-    public function show(ProductSerial $productSerial): JsonResponse
+    public function show(Request $request, ProductSerial $productSerial): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $productSerial->load(['product']);
 
         return $this->apiResponse(
@@ -95,20 +143,31 @@ class ProductSerialController extends Controller
             200
         );
     }
+
     public function store(StoreProductSerialRequest $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $productSerial = DB::transaction(function () use ($request) {
             $data = $request->validated();
-            if ($request->has('organization_id')){
+            if ($request->has('organization_id')) {
                 $data['organization_id'] = $request->organization_id;
             }
-            if ($request->has('branch_id')){
+            if ($request->has('branch_id')) {
                 $data['branch_id'] = $request->branch_id;
             }
-            if ($request->has('operating_date')){
+            if ($request->has('operating_date')) {
                 $data['operating_date'] = $request->operating_date;
             }
-            if ($request->has('status')){
+            if ($request->has('status')) {
                 $data['status'] = $request->status;
             }
 
@@ -127,8 +186,18 @@ class ProductSerialController extends Controller
         );
     }
 
-    public function update(UpdateProductSerialRequest $request,ProductSerial $productSerial): JsonResponse
+    public function update(UpdateProductSerialRequest $request, ProductSerial $productSerial): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('serial-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $productSerial->update($request->validated());
 
         return $this->apiResponse(
@@ -140,12 +209,21 @@ class ProductSerialController extends Controller
         );
     }
 
-    public function block(ProductSerial $productSerial, ToggleActive $toggle): JsonResponse
+    public function block(Request $request, ProductSerial $productSerial, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value')
-            ? request()->boolean('value')
-            : (request()->has('is_blocked') ? request()->boolean('is_blocked') : null);
+        if (! $request->user()->hasPermissionTo('serial-block')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
+        $value = $request->has('value')
+            ? $request->boolean('value')
+            : ($request->has('is_blocked') ? $request->boolean('is_blocked') : null);
 
         $toggle->toggle($productSerial, $value, 'is_blocked');
 

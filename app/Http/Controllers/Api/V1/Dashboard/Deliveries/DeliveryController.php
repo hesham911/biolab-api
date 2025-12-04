@@ -13,14 +13,25 @@ use App\Models\Delivery;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class DeliveryController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('delivery-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $deliveries = Delivery::query()
             ->with(['phones', 'employee', 'branches'])
             ->orderByDesc('id')
@@ -35,8 +46,18 @@ class DeliveryController extends Controller
         );
     }
 
-    public function show(Delivery $delivery): JsonResponse
+    public function show(Request $request, Delivery $delivery): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('delivery-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $delivery->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
@@ -50,6 +71,16 @@ class DeliveryController extends Controller
 
     public function store(StoreDeliveryRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('delivery-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $delivery = DB::transaction(function () use ($request, $phones) {
             $password = Str::password(8);
             $delivery = Delivery::create([
@@ -96,9 +127,19 @@ class DeliveryController extends Controller
         );
     }
 
-    public function update(Delivery $delivery, UpdateDeliveryRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
+    public function update(Delivery $delivery, UpdateDeliveryRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $delivery = DB::transaction(function () use ($delivery, $request, $phones,$replaceBranchesAssignments) {
+        if (! $request->user()->hasPermissionTo('delivery-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $delivery = DB::transaction(function () use ($delivery, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($delivery->employee) {
@@ -114,7 +155,7 @@ class DeliveryController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($delivery, $phonesData);
-                if (!$delivery->phones()->where('is_primary', true)->exists()) {
+                if (! $delivery->phones()->where('is_primary', true)->exists()) {
                     $firstId = $delivery->phones()->value('id');
                     if ($firstId) {
                         $delivery->phones()->update(['is_primary' => false]);
@@ -126,6 +167,7 @@ class DeliveryController extends Controller
             if ($request->has('branch_ids')) {
                 $replaceBranchesAssignments($delivery, $request->input('branch_ids', []));
             }
+
             return $delivery->load(['phones', 'employee']);
         });
 
@@ -138,15 +180,25 @@ class DeliveryController extends Controller
         );
     }
 
-    public function updateStatus(Delivery $delivery, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Delivery $delivery, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('delivery-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         if ($delivery->employee) {
             $toggle->toggle($delivery->employee, $value);
         }
         $toggle->toggle($delivery, $value);
-        
+
         $current = (bool) $delivery->is_active;
 
         return $this->apiResponse(
@@ -160,7 +212,7 @@ class DeliveryController extends Controller
 
     public function sendPassword(Delivery $delivery, IssueTempPassword $issue): JsonResponse
     {
-        if (!$delivery->employee) {
+        if (! $delivery->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Delivery has no associated employee account',
@@ -172,11 +224,11 @@ class DeliveryController extends Controller
 
         try {
             $issue(
-                userLike:  $delivery->employee,
-                subject:   __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب',
+                userLike: $delivery->employee,
+                subject: __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب'],
-                length:    10
+                extra: ['subject' => __('deliveries.mail.subject') ?? 'تفاصيل حساب المندوب'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -199,5 +251,4 @@ class DeliveryController extends Controller
             );
         }
     }
-
 }

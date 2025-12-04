@@ -23,6 +23,16 @@ class ProductController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('product-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $query = Product::query()
             ->with(['media', 'manufacturer']);
 
@@ -76,6 +86,16 @@ class ProductController extends Controller
 
     public function show(Request $request, Product $product): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('product-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $product->load([
             'media',
             'manufacturer',
@@ -96,6 +116,15 @@ class ProductController extends Controller
 
     public function store(StoreProductRequest $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('product-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         $product = DB::transaction(function () use ($request) {
 
@@ -125,6 +154,16 @@ class ProductController extends Controller
 
     public function update(UpdateProductRequest $request, Product $product): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('product-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $product->update($request->safe()->except('image'));
 
         if ($request->hasFile('image')) {
@@ -145,9 +184,19 @@ class ProductController extends Controller
         );
     }
 
-    public function updateStatus(Product $product, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Product $product, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('product-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($product, $value);
         $current = (bool) $product->is_active;

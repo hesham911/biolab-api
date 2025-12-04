@@ -28,6 +28,16 @@ class EngineerController extends Controller
 
     public function index(\Illuminate\Http\Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('engineer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $query = Engineer::query()
             ->with(['phones', 'employee', 'branches', 'media'])
             ->orderByDesc('id');
@@ -61,8 +71,18 @@ class EngineerController extends Controller
         );
     }
 
-    public function show(Engineer $engineer): JsonResponse
+    public function show(\Illuminate\Http\Request $request, Engineer $engineer): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('engineer-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $engineer->load([
             'phones',
             'employee',
@@ -100,6 +120,16 @@ class EngineerController extends Controller
 
     public function store(StoreEngineerRequest $request, PhoneService $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('engineer-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $engineer = DB::transaction(function () use ($request, $phones) {
             // Create engineer record first
             $password = Str::password(8);
@@ -157,6 +187,16 @@ class EngineerController extends Controller
 
     public function update(Engineer $engineer, UpdateEngineerRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('engineer-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $engineer = DB::transaction(function () use ($engineer, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email', 'username']);
 
@@ -215,9 +255,19 @@ class EngineerController extends Controller
         );
     }
 
-    public function updateStatus(Engineer $engineer, ToggleActive $toggle): JsonResponse
+    public function updateStatus(\Illuminate\Http\Request $request, Engineer $engineer, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('engineer-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($engineer, $value);
         $current = (bool) $engineer->is_active;

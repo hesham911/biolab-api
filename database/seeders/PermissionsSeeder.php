@@ -370,6 +370,50 @@ class PermissionsSeeder extends Seeder
             ],
         ]);
 
+        // ===== الجهات المصنعة =====
+        Permission::query()->insert([
+            [
+                'name' => 'manufacturer-show',
+                'slug_en' => 'View Manufacturers',
+                'slug_ar' => 'عرض الجهات المصنعة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'manufacturers',
+                'group_label_ar' => 'الجهات المصنعة',
+                'group_label_en' => 'Manufacturers',
+            ],
+            [
+                'name' => 'manufacturer-create',
+                'slug_en' => 'Create Manufacturer',
+                'slug_ar' => 'إنشاء جهة مصنعة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'manufacturers',
+                'group_label_ar' => 'الجهات المصنعة',
+                'group_label_en' => 'Manufacturers',
+            ],
+            [
+                'name' => 'manufacturer-update',
+                'slug_en' => 'Update Manufacturer',
+                'slug_ar' => 'تعديل جهة مصنعة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'manufacturers',
+                'group_label_ar' => 'الجهات المصنعة',
+                'group_label_en' => 'Manufacturers',
+            ],
+            [
+                'name' => 'manufacturer-activate',
+                'slug_en' => 'Activate/Deactivate Manufacturer',
+                'slug_ar' => 'تفعيل/تعطيل جهة مصنعة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'manufacturers',
+                'group_label_ar' => 'الجهات المصنعة',
+                'group_label_en' => 'Manufacturers',
+            ],
+        ]);
+
         // ===== السيريالات =====
         Permission::query()->insert([
             [

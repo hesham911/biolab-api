@@ -13,14 +13,25 @@ use App\Models\Seller;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class SellerController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('seller-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $sellers = Seller::query()
             ->with(['phones', 'employee', 'branches'])
             ->orderByDesc('id')
@@ -35,8 +46,18 @@ class SellerController extends Controller
         );
     }
 
-    public function show(Seller $seller): JsonResponse
+    public function show(Request $request, Seller $seller): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('seller-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $seller->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
@@ -50,6 +71,16 @@ class SellerController extends Controller
 
     public function store(StoreSellerRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('seller-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $seller = DB::transaction(function () use ($request, $phones) {
             $password = Str::password(8);
             $seller = Seller::create([
@@ -96,9 +127,19 @@ class SellerController extends Controller
         );
     }
 
-    public function update(Seller $seller, UpdateSellerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
+    public function update(Seller $seller, UpdateSellerRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $seller = DB::transaction(function () use ($seller, $request, $phones,$replaceBranchesAssignments) {
+        if (! $request->user()->hasPermissionTo('seller-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $seller = DB::transaction(function () use ($seller, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($seller->employee) {
@@ -114,7 +155,7 @@ class SellerController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($seller, $phonesData);
-                if (!$seller->phones()->where('is_primary', true)->exists()) {
+                if (! $seller->phones()->where('is_primary', true)->exists()) {
                     $firstId = $seller->phones()->value('id');
                     if ($firstId) {
                         $seller->phones()->update(['is_primary' => false]);
@@ -139,15 +180,25 @@ class SellerController extends Controller
         );
     }
 
-    public function updateStatus(Seller $seller, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Seller $seller, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('seller-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         if ($seller->employee) {
             $toggle->toggle($seller->employee, $value);
         }
         $toggle->toggle($seller, $value);
-        
+
         $current = (bool) $seller->is_active;
 
         return $this->apiResponse(
@@ -161,7 +212,7 @@ class SellerController extends Controller
 
     public function sendPassword(Seller $seller, IssueTempPassword $issue): JsonResponse
     {
-        if (!$seller->employee) {
+        if (! $seller->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Seller has no associated employee account',
@@ -173,11 +224,11 @@ class SellerController extends Controller
 
         try {
             $issue(
-                userLike:  $seller->employee,
-                subject:   __('sellers.mail.subject') ?? 'تفاصيل حساب البائع',
+                userLike: $seller->employee,
+                subject: __('sellers.mail.subject') ?? 'تفاصيل حساب البائع',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('sellers.mail.subject') ?? 'تفاصيل حساب البائع'],
-                length:    10
+                extra: ['subject' => __('sellers.mail.subject') ?? 'تفاصيل حساب البائع'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -200,5 +251,4 @@ class SellerController extends Controller
             );
         }
     }
-
 }

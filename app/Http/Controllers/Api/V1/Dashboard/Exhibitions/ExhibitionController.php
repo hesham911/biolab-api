@@ -13,14 +13,25 @@ use App\Models\Exhibition;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class ExhibitionController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('exhibition-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $exhibitions = Exhibition::query()
             ->with(['phones', 'employee', 'branches'])
             ->orderByDesc('id')
@@ -35,8 +46,18 @@ class ExhibitionController extends Controller
         );
     }
 
-    public function show(Exhibition $exhibition): JsonResponse
+    public function show(Request $request, Exhibition $exhibition): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('exhibition-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $exhibition->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
@@ -50,6 +71,16 @@ class ExhibitionController extends Controller
 
     public function store(StoreExhibitionRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('exhibition-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $exhibition = DB::transaction(function () use ($request, $phones) {
             $password = Str::password(8);
             $exhibition = Exhibition::create([
@@ -96,9 +127,19 @@ class ExhibitionController extends Controller
         );
     }
 
-    public function update(Exhibition $exhibition, UpdateExhibitionRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
+    public function update(Exhibition $exhibition, UpdateExhibitionRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $exhibition = DB::transaction(function () use ($exhibition, $request, $phones,$replaceBranchesAssignments) {
+        if (! $request->user()->hasPermissionTo('exhibition-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $exhibition = DB::transaction(function () use ($exhibition, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($exhibition->employee) {
@@ -114,7 +155,7 @@ class ExhibitionController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($exhibition, $phonesData);
-                if (!$exhibition->phones()->where('is_primary', true)->exists()) {
+                if (! $exhibition->phones()->where('is_primary', true)->exists()) {
                     $firstId = $exhibition->phones()->value('id');
                     if ($firstId) {
                         $exhibition->phones()->update(['is_primary' => false]);
@@ -125,6 +166,7 @@ class ExhibitionController extends Controller
             if ($request->has('branch_ids')) {
                 $replaceBranchesAssignments($exhibition, $request->input('branch_ids', []));
             }
+
             return $exhibition->load(['phones', 'employee']);
         });
 
@@ -137,15 +179,25 @@ class ExhibitionController extends Controller
         );
     }
 
-    public function updateStatus(Exhibition $exhibition, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Exhibition $exhibition, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('exhibition-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         if ($exhibition->employee) {
             $toggle->toggle($exhibition->employee, $value);
         }
         $toggle->toggle($exhibition, $value);
-        
+
         $current = (bool) $exhibition->is_active;
 
         return $this->apiResponse(
@@ -159,7 +211,7 @@ class ExhibitionController extends Controller
 
     public function sendPassword(Exhibition $exhibition, IssueTempPassword $issue): JsonResponse
     {
-        if (!$exhibition->employee) {
+        if (! $exhibition->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Exhibition has no associated employee account',
@@ -171,11 +223,11 @@ class ExhibitionController extends Controller
 
         try {
             $issue(
-                userLike:  $exhibition->employee,
-                subject:   __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض',
+                userLike: $exhibition->employee,
+                subject: __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض'],
-                length:    10
+                extra: ['subject' => __('exhibitions.mail.subject') ?? 'تفاصيل حساب المعرض'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -198,5 +250,4 @@ class ExhibitionController extends Controller
             );
         }
     }
-
 }

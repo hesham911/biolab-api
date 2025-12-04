@@ -1,18 +1,15 @@
 <?php
 
-use App\Http\Middleware\EnsureCustomer;
-use App\Http\Middleware\EnsureEmployee;
-use App\Http\Middleware\EnsureEmployeeType;
 use App\Http\Middleware\EnsureOtpableUser;
-use Laravel\Sanctum\Http\Middleware\CheckAbilities;
-use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Sentry\Laravel\Integration;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Http\Middleware\HandleCors;
+use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
+use Sentry\Laravel\Integration;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,19 +26,19 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->use([
             HandleCors::class,
-            SetLocale::class
+            SetLocale::class,
         ]);
 
         $middleware->alias([
-            'otpable'       => EnsureOtpableUser::class,
-            'abilities'      => CheckAbilities::class,       // يتطلب كل القدرات المذكورة
-            'ability'        => CheckForAnyAbility::class,   // يكفي أي قدرة
+            'otpable' => EnsureOtpableUser::class,
+            'abilities' => CheckAbilities::class,       // يتطلب كل القدرات المذكورة
+            'ability' => CheckForAnyAbility::class,   // يكفي أي قدرة
         ]);
     })
 
     ->withExceptions(function (Exceptions $exceptions): void {
         Integration::handles($exceptions);
-        
+
         // Handle authentication exceptions for API routes
         $exceptions->render(function (Illuminate\Auth\AuthenticationException $e, Illuminate\Http\Request $request) {
             if ($request->expectsJson() || $request->is('api/*')) {
@@ -50,6 +47,17 @@ return Application::configure(basePath: dirname(__DIR__))
                     'message' => 'Authentication required',
                     'errors' => ['You need to login to access this resource'],
                 ], 401);
+            }
+        });
+
+        // Handle authorization exceptions for API routes
+        $exceptions->render(function (Illuminate\Auth\Access\AuthorizationException $e, Illuminate\Http\Request $request) {
+            if ($request->expectsJson() || $request->is('api/*')) {
+                return response()->json([
+                    'statusMessage' => 'error',
+                    'message' => 'غير مصرح لك بالدخول على هذه الصفحة',
+                    'errors' => ['غير مصرح لك بالدخول على هذه الصفحة'],
+                ], 403);
             }
         });
     })->create();

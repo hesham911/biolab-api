@@ -6,7 +6,6 @@ use App\Actions\ToggleActive;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Branch\StoreBranchRequest;
 use App\Http\Requests\V1\Branch\UpdateBranchRequest;
-use App\Http\Requests\V1\Phone\StorePhoneRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Models\Branch;
 use App\Models\Organization;
@@ -16,9 +15,7 @@ use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Nnjeim\World\Models\City;
-use App\Services\V1\Contracts\PhoneServiceInterface;
 
 class BranchController extends Controller
 {
@@ -27,11 +24,21 @@ class BranchController extends Controller
         private readonly UpdateImageService $updater,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('branch-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $branches = Branch::query()
             ->vendor()
-            ->with(['media','phones'])
+            ->with(['media', 'phones'])
             ->orderByDesc('id')
             ->paginate(10);
 
@@ -46,7 +53,17 @@ class BranchController extends Controller
 
     public function show(Request $request, Branch $branch): JsonResponse
     {
-        $data = $branch->load(['media','phones']);
+        if (! $request->user()->hasPermissionTo('branch-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $data = $branch->load(['media', 'phones']);
 
         return $this->apiResponse(
             'success Data return',
@@ -57,17 +74,27 @@ class BranchController extends Controller
         );
     }
 
-    public function store(StoreBranchRequest $request,  PhoneService $phones): JsonResponse
+    public function store(StoreBranchRequest $request, PhoneService $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('branch-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $city = City::query()->findOrFail($request->city_id);
 
         $branch = DB::transaction(function () use ($request, $city, $phones) {
-            $organization =   Organization::query()->where('role','vendor')->whereHas('type',function ($q){
-                $q->where('code','service_provider');
+            $organization = Organization::query()->where('role', 'vendor')->whereHas('type', function ($q) {
+                $q->where('code', 'service_provider');
             })->first();
             // إنشاء الفرع
-            $data = $request->safe()->except(['image','phone','phones','is_array','number','country_code','type','is_primary','e164']);
-            $data['state_id']   = $city->state_id;
+            $data = $request->safe()->except(['image', 'phone', 'phones', 'is_array', 'number', 'country_code', 'type', 'is_primary', 'e164']);
+            $data['state_id'] = $city->state_id;
             $data['country_id'] = $city->country_id;
             $data['organization_id'] = $organization->id;
 
@@ -91,13 +118,23 @@ class BranchController extends Controller
             'success Data return',
             __('branches.responses.create'),
             null,
-            new BranchResource($branch->load(['media','phones'])),
+            new BranchResource($branch->load(['media', 'phones'])),
             201
         );
     }
 
-    public function update(UpdateBranchRequest $request, Branch $branch,PhoneService $phones): JsonResponse
+    public function update(UpdateBranchRequest $request, Branch $branch, PhoneService $phones): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('branch-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $branch->update($request->safe()->except('image'));
 
         if ($request->hasFile('image')) {
@@ -114,7 +151,7 @@ class BranchController extends Controller
 
             $phonesData = $request->validated('phones', []);
             $phones->addMany($branch, $phonesData);
-            if (!$branch->phones()->where('is_primary', true)->exists()) {
+            if (! $branch->phones()->where('is_primary', true)->exists()) {
                 $firstId = $branch->phones()->value('id');
                 if ($firstId) {
                     $branch->phones()->update(['is_primary' => false]);
@@ -127,14 +164,24 @@ class BranchController extends Controller
             'success Data return',
             __('branches.responses.update'),
             null,
-            new BranchResource($branch->load(['media','phones'])),
+            new BranchResource($branch->load(['media', 'phones'])),
             200
         );
     }
 
-    public function updateStatus(Branch $branch, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Branch $branch, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('branch-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         $toggle->toggle($branch, $value);
         $current = (bool) $branch->is_active;

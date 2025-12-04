@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Admins;
 
 use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
-use App\Events\Api\Admin\AdminCreated;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Admin\StoreAdminRequest;
 use App\Http\Requests\V1\Admin\UpdateAdminRequest;
@@ -24,10 +23,20 @@ class AdminsController extends Controller
         private readonly UpdateImageService $updater,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('admin-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $users = User::query()
-            ->with(['media','roles'])
+            ->with(['media', 'roles'])
             ->orderByDesc('id')
             ->paginate(10);
 
@@ -40,10 +49,20 @@ class AdminsController extends Controller
         );
     }
 
-    public function show(Request $request,User $admin): JsonResponse
+    public function show(Request $request, User $admin): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('admin-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $admin->load(['media', 'roles']);
-        
+
         return $this->apiResponse(
             'success Data return',
             __('admins.responses.show'),
@@ -52,9 +71,20 @@ class AdminsController extends Controller
             200
         );
     }
-    public function store(StoreAdminRequest $request,IssueTempPassword $issue): JsonResponse
+
+    public function store(StoreAdminRequest $request, IssueTempPassword $issue): JsonResponse
     {
-        $data = $request->safe()->except(['image','role']);
+        if (! $request->user()->hasPermissionTo('admin-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $data = $request->safe()->except(['image', 'role']);
         $password = Str::random(8);
         $data['password'] = bcrypt($password);
 
@@ -62,17 +92,16 @@ class AdminsController extends Controller
 
         try {
             $issue(
-                userLike:  $admin,
-                subject:   __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
+                userLike: $admin,
+                subject: __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
-                length:    10
+                extra: ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
+                length: 10
             );
-        }catch (\Throwable $e){
+        } catch (\Throwable $e) {
             report($e);
             Log::error('IssueTempPassword failed', ['error' => $e]);
         }
-
 
         if ($request->hasFile('image')) {
             $this->uploader->handle(
@@ -80,7 +109,7 @@ class AdminsController extends Controller
                 file: $request->file('image')
             );
         }
-        if ($request->has('role')){
+        if ($request->has('role')) {
             $admin->assignRole($request->role);
         }
 
@@ -95,7 +124,17 @@ class AdminsController extends Controller
 
     public function update(UpdateAdminRequest $request, User $admin): JsonResponse
     {
-        $admin->update($request->safe()->except(['image','role']));
+        if (! $request->user()->hasPermissionTo('admin-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $admin->update($request->safe()->except(['image', 'role']));
 
         if ($request->hasFile('image')) {
             $this->updater->handle(
@@ -106,7 +145,7 @@ class AdminsController extends Controller
             );
         }
 
-        if ($request->has('role')){
+        if ($request->has('role')) {
             $admin->syncRoles($request->role);
         }
 
@@ -119,12 +158,22 @@ class AdminsController extends Controller
         );
     }
 
-    public function updateStatus(User $admin, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, User $admin, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('admin-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
         $toggle->toggle($admin, $value);
 
-        $data =$admin->refresh();
+        $data = $admin->refresh();
         $current = (bool) $admin->is_active;
 
         return $this->apiResponse(
@@ -140,11 +189,11 @@ class AdminsController extends Controller
     {
         try {
             $issue(
-                userLike:  $admin,
-                subject:   __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
+                userLike: $admin,
+                subject: __('admins.mail.subject') ?? 'تفاصيل حساب المشرف',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
-                length:    10
+                extra: ['subject' => __('admins.mail.subject') ?? 'تفاصيل حساب المشرف'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -157,7 +206,7 @@ class AdminsController extends Controller
         } catch (\Throwable $e) {
             report($e);
             Log::error('Send admin password failed', ['error' => $e->getMessage(), 'admin_id' => $admin->id]);
-            
+
             return $this->apiResponse(
                 'fail Data return',
                 __('admins.responses.password_send_failed') ?? 'Failed to send password',

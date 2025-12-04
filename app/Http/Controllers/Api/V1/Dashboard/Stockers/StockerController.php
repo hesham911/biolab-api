@@ -13,14 +13,25 @@ use App\Models\Stocker;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class StockerController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('stocker-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $stockers = Stocker::query()
             ->with(['phones', 'employee', 'branches'])
             ->orderByDesc('id')
@@ -35,8 +46,18 @@ class StockerController extends Controller
         );
     }
 
-    public function show(Stocker $stocker): JsonResponse
+    public function show(Request $request, Stocker $stocker): JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('stocker-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $data = $stocker->load(['phones', 'employee', 'branches']);
 
         return $this->apiResponse(
@@ -50,6 +71,16 @@ class StockerController extends Controller
 
     public function store(StoreStockerRequest $request, PhoneService $phones): \Illuminate\Http\JsonResponse
     {
+        if (! $request->user()->hasPermissionTo('stocker-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
         $stocker = DB::transaction(function () use ($request, $phones) {
             $password = Str::password(8);
             $stocker = Stocker::create([
@@ -96,9 +127,19 @@ class StockerController extends Controller
         );
     }
 
-    public function update(Stocker $stocker, UpdateStockerRequest $request, PhoneService $phones,ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
+    public function update(Stocker $stocker, UpdateStockerRequest $request, PhoneService $phones, ReplaceBranchesAssignments $replaceBranchesAssignments): JsonResponse
     {
-        $stocker = DB::transaction(function () use ($stocker, $request, $phones,$replaceBranchesAssignments) {
+        if (! $request->user()->hasPermissionTo('stocker-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $stocker = DB::transaction(function () use ($stocker, $request, $phones, $replaceBranchesAssignments) {
             $payload = $request->safe()->only(['name', 'email']);
 
             if ($stocker->employee) {
@@ -114,7 +155,7 @@ class StockerController extends Controller
 
                 $phonesData = $request->validated('phones', []);
                 $phones->addMany($stocker, $phonesData);
-                if (!$stocker->phones()->where('is_primary', true)->exists()) {
+                if (! $stocker->phones()->where('is_primary', true)->exists()) {
                     $firstId = $stocker->phones()->value('id');
                     if ($firstId) {
                         $stocker->phones()->update(['is_primary' => false]);
@@ -125,6 +166,7 @@ class StockerController extends Controller
             if ($request->has('branch_ids')) {
                 $replaceBranchesAssignments($stocker, $request->input('branch_ids', []));
             }
+
             return $stocker->load(['phones', 'employee']);
         });
 
@@ -137,15 +179,25 @@ class StockerController extends Controller
         );
     }
 
-    public function updateStatus(Stocker $stocker, ToggleActive $toggle): JsonResponse
+    public function updateStatus(Request $request, Stocker $stocker, ToggleActive $toggle): JsonResponse
     {
-        $value = request()->has('value') ? (bool) request()->boolean('value') : null;
+        if (! $request->user()->hasPermissionTo('stocker-activate')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        $value = $request->has('value') ? (bool) $request->boolean('value') : null;
 
         if ($stocker->employee) {
             $toggle->toggle($stocker->employee, $value);
         }
         $toggle->toggle($stocker, $value);
-        
+
         $current = (bool) $stocker->is_active;
 
         return $this->apiResponse(
@@ -159,7 +211,7 @@ class StockerController extends Controller
 
     public function sendPassword(Stocker $stocker, IssueTempPassword $issue): JsonResponse
     {
-        if (!$stocker->employee) {
+        if (! $stocker->employee) {
             return $this->apiResponse(
                 'fail Data return',
                 'Stocker has no associated employee account',
@@ -171,11 +223,11 @@ class StockerController extends Controller
 
         try {
             $issue(
-                userLike:  $stocker->employee,
-                subject:   __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن',
+                userLike: $stocker->employee,
+                subject: __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن',
                 bladeView: 'emails.auth.temp-password',
-                extra:     ['subject' => __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن'],
-                length:    10
+                extra: ['subject' => __('stockers.mail.subject') ?? 'تفاصيل حساب المخزن'],
+                length: 10
             );
 
             return $this->apiResponse(
@@ -198,5 +250,4 @@ class StockerController extends Controller
             );
         }
     }
-
 }
