@@ -22,18 +22,8 @@ class PhoneNormalizer
             if ($util->isValidNumber($proto)) {
                 return $util->format($proto, PhoneNumberFormat::E164);
             }
-
-            // Logging للتحقق من المشكلة
-            Log::warning('PhoneNormalizer: Invalid number', [
-                'number' => $number,
-                'region' => $region,
-            ]);
         } catch (NumberParseException $e) {
-            Log::error('error form PhoneNormalizer', [
-                'error' => $e->getMessage(),
-                'number' => $number,
-                'region' => $region,
-            ]);
+            Log::error('error form PhoneNormalizer', ['error' => $e]);
         }
 
         return null;

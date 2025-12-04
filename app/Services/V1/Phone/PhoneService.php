@@ -128,32 +128,14 @@ class PhoneService implements PhoneServiceInterface
             // استخدام static method لأن toE164 هو static
             $payload['e164'] = PhoneNormalizer::toE164($payload['number'], $region);
 
-            // Logging للتحقق من المشكلة
-            \Illuminate\Support\Facades\Log::info('PhoneService::prepare - after toE164', [
-                'number' => $payload['number'],
-                'region' => $region,
-                'e164_result' => $payload['e164'],
-                'country_code_before' => $payload['country_code'],
-            ]);
-
             // استخراج country_code من الرقم المطبيع (دائمًا من e164 لضمان الدقة)
             if ($payload['e164']) {
                 $extractedCountryCode = $this->extractCountryCodeFromE164($payload['e164']);
                 if ($extractedCountryCode) {
                     $payload['country_code'] = $extractedCountryCode;
                 }
-            } else {
-                \Illuminate\Support\Facades\Log::warning('PhoneNormalizer returned null', [
-                    'number' => $payload['number'],
-                    'region' => $region,
-                    'country_code' => $payload['country_code'],
-                ]);
             }
         } else {
-            \Illuminate\Support\Facades\Log::warning('PhoneNormalizer is null in PhoneService', [
-                'number' => $payload['number'],
-                'region' => $region,
-            ]);
             // إذا لم يكن normalizer موجودًا، حاول استخراج e164 من الرقم مباشرة
             $payload['e164'] = $data['e164'] ?? null;
             if (empty($payload['e164']) && str_starts_with(trim($payload['number']), '+')) {

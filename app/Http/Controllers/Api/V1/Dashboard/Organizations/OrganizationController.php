@@ -235,11 +235,6 @@ class OrganizationController extends Controller
                                 return $phone;
                             }, $newPhones);
 
-                            Log::info('Adding phones to owner', [
-                                'owner_id' => $owner->id,
-                                'cleaned_phones' => $cleanedPhones,
-                            ]);
-
                             $phones->addMany($owner, $cleanedPhones);
 
                             $hasPrimary = $owner->phones()->where('is_primary', true)->exists();
@@ -249,21 +244,6 @@ class OrganizationController extends Controller
                                     $phones->setPrimary($first);
                                 }
                             }
-
-                            // التحقق من النتيجة
-                            $savedPhones = $owner->phones()->get();
-                            Log::info('Phones saved successfully', [
-                                'owner_id' => $owner->id,
-                                'phones_count' => $savedPhones->count(),
-                                'phones' => $savedPhones->map(function ($p) {
-                                    return [
-                                        'id' => $p->id,
-                                        'number' => $p->number,
-                                        'country_code' => $p->country_code,
-                                        'e164' => $p->e164,
-                                    ];
-                                })->toArray(),
-                            ]);
                         } catch (\Exception $exception) {
                             Log::error('error for add phones', [
                                 'error' => $exception->getMessage(),
