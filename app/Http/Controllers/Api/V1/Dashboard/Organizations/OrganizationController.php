@@ -10,6 +10,8 @@ use App\Http\Resources\V1\organizations\OrganizationResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Organization;
+use App\Models\SalesOrder;
+use App\Models\TicketReportSignature;
 use App\Notifications\V1\Auth\TempPasswordNotification;
 use App\Services\V1\Contracts\PhoneServiceInterface;
 use App\Services\V1\Media\UpdateImageService;
@@ -84,6 +86,16 @@ class OrganizationController extends Controller
 
         ]);
 
+        // Add summary for each branch
+        if ($data->relationLoaded('branches')) {
+            $data->branches->each(function ($branch) {
+                $branch->summary = $this->getBranchSummary($branch);
+            });
+        }
+
+        // Load equipment with analyses
+        $data->equipment = $this->getOrganizationEquipment($organization);
+
         return $this->apiResponse(
             'success Data return',
             __('organizations.responses.show'),
@@ -91,6 +103,140 @@ class OrganizationController extends Controller
             new OrganizationResource($data),
             200
         );
+    }
+
+    /**
+     * Get summary statistics for a branch
+     *
+     * @return array<string, mixed>
+     */
+    private function getBranchSummary(Branch $branch): array
+    {
+        // Get sales orders for this branch with items and product serials
+        $salesOrders = SalesOrder::query()
+            ->where('branch_id', $branch->id)
+            ->with(['items.productSerial.product'])
+            ->get();
+
+        // Group orders by product_serial_id and status
+        $equipmentOrders = [];
+        foreach ($salesOrders as $order) {
+            foreach ($order->items as $item) {
+                if (! $item->productSerial) {
+                    continue;
+                }
+
+                $serialId = $item->product_serial_id;
+                $status = $order->status->value;
+
+                if (! isset($equipmentOrders[$serialId])) {
+                    $equipmentOrders[$serialId] = [
+                        'product_serial_id' => $serialId,
+                        'serial_number' => $item->productSerial->serial_number ?? null,
+                        'product_name' => $item->productSerial->product->name ?? null,
+                        'orders_by_status' => [],
+                        'total_orders' => 0,
+                    ];
+                }
+
+                if (! isset($equipmentOrders[$serialId]['orders_by_status'][$status])) {
+                    $equipmentOrders[$serialId]['orders_by_status'][$status] = 0;
+                }
+
+                $equipmentOrders[$serialId]['orders_by_status'][$status]++;
+                $equipmentOrders[$serialId]['total_orders']++;
+            }
+        }
+
+        // Get ratings from ticket report signatures
+        $ratings = TicketReportSignature::query()
+            ->whereHas('ticketVisit.ticket', function ($query) use ($branch) {
+                $query->where('assigned_branch_id', $branch->id);
+            })
+            ->whereNotNull('rating')
+            ->get();
+
+        $ratingSummary = [
+            'total_ratings' => $ratings->count(),
+            'average_rating' => $ratings->count() > 0 ? round($ratings->avg('rating'), 2) : null,
+            'rating_distribution' => collect(range(1, 5))->mapWithKeys(function ($rating) use ($ratings) {
+                return [$rating => $ratings->where('rating', $rating)->count()];
+            })->all(),
+        ];
+
+        return [
+            'equipment_orders' => array_values($equipmentOrders),
+            'rating_summary' => $ratingSummary,
+        ];
+    }
+
+    /**
+     * Get equipment with analyses for organization
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function getOrganizationEquipment(Organization $organization): array
+    {
+        $equipment = \App\Models\ProductSerial::query()
+            ->where('organization_id', $organization->id)
+            ->with([
+                'product',
+                'branch',
+                'tickets' => function ($query) {
+                    $query->with([
+                        'visits.reportForm',
+                        'visits.signatures',
+                        'visits.engineer.employee',
+                    ])->orderByDesc('created_at');
+                },
+            ])
+            ->get();
+
+        return $equipment->map(function ($serial) {
+            $analyses = [];
+            foreach ($serial->tickets as $ticket) {
+                foreach ($ticket->visits as $visit) {
+                    if ($visit->reportForm) {
+                        $analyses[] = [
+                            'ticket_id' => $ticket->id,
+                            'ticket_code' => $ticket->code ?? null,
+                            'visit_no' => $visit->visit_no,
+                            'visit_date' => $visit->started_at?->toDateString(),
+                            'completed_at' => $visit->ended_at?->toDateString(),
+                            'engineer_name' => $visit->engineer?->employee?->name ?? null,
+                            'job_completed' => $visit->reportForm->job_completed,
+                            'instrument_working' => $visit->reportForm->instrument_working,
+                            'alarm_code' => $visit->reportForm->alarm_code,
+                            'alarm_description' => $visit->reportForm->alarm_description,
+                            'action' => $visit->reportForm->action,
+                            'actions_taken' => $visit->reportForm->actions_taken ?? [],
+                            'materials_used' => $visit->reportForm->materials_used ?? [],
+                            'work_summary' => $visit->reportForm->work_summary,
+                            'note' => $visit->reportForm->note,
+                            'rating' => $visit->signatures->whereNotNull('rating')->first()?->rating ?? null,
+                            'rating_note' => $visit->signatures->whereNotNull('rating')->first()?->rating_note ?? null,
+                        ];
+                    }
+                }
+            }
+
+            return [
+                'id' => $serial->id,
+                'serial_number' => $serial->serial_number,
+                'product_name' => $serial->product->name ?? null,
+                'product_name_ar' => $serial->product->name_ar ?? null,
+                'product_name_en' => $serial->product->name_en ?? null,
+                'branch_name' => $serial->branch->name ?? null,
+                'branch_name_ar' => $serial->branch->name_ar ?? null,
+                'branch_name_en' => $serial->branch->name_en ?? null,
+                'status' => $serial->status,
+                'warranty_start_at' => $serial->warranty_start_at?->toDateString(),
+                'warranty_end_at' => $serial->warranty_end_at?->toDateString(),
+                'operating_date' => $serial->operating_date?->toDateString(),
+                'total_tickets' => $serial->tickets->count(),
+                'analyses' => $analyses,
+            ];
+        })->toArray();
     }
 
     public function store(StoreOrganizationRequest $request, PhoneServiceInterface $phones): JsonResponse
