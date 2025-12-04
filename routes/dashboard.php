@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Deliveries\DeliveryController;
 use App\Http\Controllers\Api\V1\Dashboard\Engineers\EngineerController;
 use App\Http\Controllers\Api\V1\Dashboard\Exhibitions\ExhibitionController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
+use App\Http\Controllers\Api\V1\Dashboard\Home\HomeController;
 use App\Http\Controllers\Api\V1\Dashboard\Manufacturers\ManufacturerController;
 use App\Http\Controllers\Api\V1\Dashboard\Notifications\NotificationsController;
 use App\Http\Controllers\Api\V1\Dashboard\Organizations\OrganizationBranchController;
@@ -45,6 +46,9 @@ Route::prefix('v1/dashboard')->group(function () {
     });
 
     Route::middleware(['auth:sanctum'])->group(function () {
+
+        // Dashboard Home
+        Route::get('home', [HomeController::class, 'index'])->name('dashboard.home');
 
         // Dashboard User OTP for authenticated users (change password)
         Route::prefix('otp')->group(function () {
