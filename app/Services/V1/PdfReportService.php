@@ -5,10 +5,11 @@ namespace App\Services\V1;
 use App\Models\ReceivedByOption;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
-use misterspelik\LaravelPdf\Facades\Pdf;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 use Intervention\Image\Laravel\Facades\Image;
+use misterspelik\LaravelPdf\Facades\Pdf;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PdfReportService
 {
@@ -17,20 +18,8 @@ class PdfReportService
         // Process signature images to make them compatible with mPDF
         $engineerSigData = null;
         $customerSigData = null;
-        
-//        $engineerSig = $visit->getEngineerSignature();
-//        if ($engineerSig) {
-//            $sigPath = $engineerSig->getSignaturePath();
-//            if ($sigPath && file_exists($sigPath)) {
-//                // Resize and convert to JPEG
-//                $img = Image::read($sigPath);
-//                $img->scale(width: 200);
-//                $tempJpg = storage_path('app/public/tmp/eng_sig_' . $visit->id . '.jpg');
-//                $img->toJpeg(90)->save($tempJpg);
-//                $engineerSigData = $tempJpg;
-//            }
-//        }
-        
+
+
         $customerSig = $visit->getInstrumentUserSignature();
         if ($customerSig) {
             $sigPath = $customerSig->getSignaturePath();
@@ -38,12 +27,12 @@ class PdfReportService
                 // Resize and convert to JPEG
                 $img = Image::read($sigPath);
                 $img->scale(width: 200);
-                $tempJpg = storage_path('app/public/tmp/cust_sig_' . $visit->id . '.jpg');
+                $tempJpg = storage_path('app/public/tmp/cust_sig_'.$visit->id.'.jpg');
                 $img->toJpeg(90)->save($tempJpg);
                 $customerSigData = $tempJpg;
             }
         }
-        
+
         // Get all ReceivedByOption for the report
         $allReceivedByOptions = ReceivedByOption::query()
             ->where('is_active', true)
@@ -54,16 +43,18 @@ class PdfReportService
         // Get selected option IDs from report form
         $selectedOptionIds = $visit->reportForm?->received_by ?? [];
 
-        // Get manufacturer logo path
+        // Get manufacturer logo path and name
         $manufacturerLogoPath = null;
+        $manufacturerName = null;
         if ($ticket->productSerial?->product?->manufacturer) {
             $manufacturer = $ticket->productSerial->product->manufacturer;
+            $manufacturerName = $manufacturer->name_en ?? $manufacturer->name_ar ?? null;
             $logoMedia = $manufacturer->getFirstMedia('images');
             if ($logoMedia) {
                 // Get the full path to the file
                 $manufacturerLogoPath = $logoMedia->getPath();
                 // If path doesn't exist, try to get URL and convert to path
-                if (!file_exists($manufacturerLogoPath)) {
+                if (! file_exists($manufacturerLogoPath)) {
                     $logoUrl = $manufacturer->getFirstMediaUrl('images');
                     if ($logoUrl) {
                         $parsedPath = parse_url($logoUrl, PHP_URL_PATH);
@@ -71,11 +62,11 @@ class PdfReportService
                             // Try public path first
                             $manufacturerLogoPath = public_path($parsedPath);
                             // If not found, try storage path
-                            if (!file_exists($manufacturerLogoPath)) {
-                                $manufacturerLogoPath = storage_path('app/public' . $parsedPath);
+                            if (! file_exists($manufacturerLogoPath)) {
+                                $manufacturerLogoPath = storage_path('app/public'.$parsedPath);
                             }
                             // If still not found, use URL (for remote storage or CDN)
-                            if (!file_exists($manufacturerLogoPath)) {
+                            if (! file_exists($manufacturerLogoPath)) {
                                 $manufacturerLogoPath = $logoUrl;
                             }
                         }
@@ -84,6 +75,53 @@ class PdfReportService
             }
         }
 
+
+
+        // Prepare instrument working status flags
+        $reportForm = $visit->reportForm;
+        $instrumentWorking = $reportForm?->instrument_working ?? null;
+        $instrumentStatus = [
+            'isWorking' => $instrumentWorking && $instrumentWorking->value === 1,
+            'isUnderTest' => $instrumentWorking && $instrumentWorking->value === 2,
+            'isNotWorking' => $instrumentWorking && $instrumentWorking->value === 0,
+        ];
+
+        // Calculate work hours
+        $workHoursData = [
+            'formatted' => null,
+            'startTime' => null,
+            'endTime' => null,
+        ];
+        if ($visit->started_at && $visit->ended_at) {
+            $startTime = $visit->started_at;
+            $endTime = $visit->ended_at;
+            $workHoursData['startTime'] = $startTime->format('H:i');
+            $workHoursData['endTime'] = $endTime->format('H:i');
+            $diffInMinutes = $startTime->diffInMinutes($endTime);
+            $hours = floor($diffInMinutes / 60);
+            $minutes = $diffInMinutes % 60;
+            $workHoursData['formatted'] = sprintf('%02d:%02d', $hours, $minutes);
+        }
+
+        // Get materials summary
+        $materials = $reportForm?->getMaterialsSummary() ?? [];
+
+        // Prepare customer signature data - always show customer name even if no signature
+        $customerSig = $visit->getInstrumentUserSignature();
+        $customerData = [
+            'name' => $customerSig?->organization?->name_en ?? $customerSig?->organization?->name_en ?? '-',
+            'date' => $customerSig?->created_at ? $customerSig->created_at->format('d-m-Y') : '-',
+        ];
+
+        // Prepare engineer signature data
+        $engineerData = [
+            'name' => $ticket->assignedEngineer?->employee?->name ?? '-',
+            'date' => Carbon::now()->format('Y-m-d'),
+        ];
+
+        // Get report creation date
+        $reportCreatedAt = $reportForm?->created_at ?? $visit->created_at ?? now();
+
         $data = [
             'ticket' => $ticket->load([
                 'customer.employee',
@@ -91,32 +129,60 @@ class PdfReportService
                 'assignedEngineer.employee',
                 'assignedBranch.city',
                 'assignedBranch.state',
-                'clientRequestDetails'
+                'clientRequestDetails',
             ]),
             'visit' => $visit->load([
                 'reportForm',
-                'signatures'
+                'signatures',
             ]),
-            'reportForm' => $visit->reportForm,
+            'reportForm' => $reportForm,
             'allReceivedByOptions' => $allReceivedByOptions,
             'selectedOptionIds' => $selectedOptionIds,
-            'signatures' => [
-                'engineer' => $visit->getEngineerSignature(),
-                'customer' => $visit->getInstrumentUserSignature(),
-            ],
-            //'engineerSigImage' => $engineerSigData,
             'customerSigImage' => $customerSigData,
             'manufacturerLogoPath' => $manufacturerLogoPath,
+            'manufacturerName' => $manufacturerName,
+            'instrumentStatus' => $instrumentStatus,
+            'workHours' => $workHoursData,
+            'materials' => $materials,
+            'customerData' => $customerData,
+            'engineerData' => $engineerData,
+            'reportCreatedAt' => $reportCreatedAt,
             'isoText' => '', // ISO text - can be added from config or database if needed
         ];
 
-        $pdf = Pdf::loadView('reports.ticket-report', $data);
+        // Register Arabic fonts for mPDF using instanceConfigurator
+        $cairoRegular = public_path('fonts/cairo/Cairo/static/Cairo-Regular.ttf');
+        $cairoBold = public_path('fonts/cairo/Cairo/static/Cairo-Bold.ttf');
+        $cairoBlack = public_path('fonts/cairo/Cairo/static/Cairo-Black.ttf');
+
+        $config = [
+            'mode' => 'utf-8',
+            'format' => 'A4',
+        ];
+
+        if (file_exists($cairoRegular)) {
+            $config['instanceConfigurator'] = function ($mpdf) use ($cairoRegular, $cairoBold, $cairoBlack) {
+                // Register Cairo font with all weights
+                $mpdf->fontdata['cairoCustom'] = [
+                    'R' => $cairoRegular,
+                    'B' => $cairoBold,
+                    'black' => $cairoBlack,
+                ];
+                // Set as default font
+                $mpdf->default_font = 'cairoCustom';
+                // Enable Arabic script support
+                $mpdf->autoScriptToLang = true;
+                $mpdf->autoLangToFont = true;
+            };
+        }
+
+        $pdf = Pdf::loadView('reports.ticket-report', $data, [], $config);
 
         $filename = "ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf";
         $tempPath = "tmp/{$filename}";
 
         // Ensure tmp directory exists
-        if (!Storage::disk('public')->exists('tmp')) {
+        if (! Storage::disk('public')->exists('tmp')) {
             Storage::disk('public')->makeDirectory('tmp');
         }
 
@@ -124,7 +190,7 @@ class PdfReportService
         $written = Storage::disk('public')->put($tempPath, $pdf->output());
         $absolutePath = storage_path("app/public/{$tempPath}");
 
-        if (!$written || !file_exists($absolutePath)) {
+        if (! $written || ! file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate ticket PDF report');
         }
 
@@ -140,7 +206,7 @@ class PdfReportService
             'tickets' => function ($query) {
                 $query->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
                     ->orderBy('completed_at', 'desc');
-            }
+            },
         ])->findOrFail($productSerialId);
 
         $equipmentHistory = \App\Models\EquipmentHistoryCache::where('product_serial_id', $productSerialId)->first();
@@ -153,18 +219,18 @@ class PdfReportService
 
         $pdf = Pdf::loadView('reports.equipment-history', $data);
 
-        $filename = "equipment_history_{$productSerialId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
+        $filename = "equipment_history_{$productSerialId}_".now()->format('Y-m-d_H-i-s').'.pdf';
         $path = "reports/{$filename}";
 
         // Ensure directory exists
-        if (!Storage::disk('public')->exists('reports')) {
+        if (! Storage::disk('public')->exists('reports')) {
             Storage::disk('public')->makeDirectory('reports');
         }
 
         $written = Storage::disk('public')->put($path, $pdf->output());
         $absolutePath = storage_path("app/public/{$path}");
 
-        if (!$written || !file_exists($absolutePath)) {
+        if (! $written || ! file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate equipment history PDF report');
         }
 
@@ -174,7 +240,7 @@ class PdfReportService
     public function generateBranchMetricsReport(int $branchId, array $filters = []): string
     {
         $branch = \App\Models\Branch::with(['organization'])->findOrFail($branchId);
-        $metricsService = new MetricsService();
+        $metricsService = new MetricsService;
         $metrics = $metricsService->getBranchMetrics($branchId, $filters);
 
         $data = [
@@ -186,18 +252,18 @@ class PdfReportService
 
         $pdf = Pdf::loadView('reports.branch-metrics', $data);
 
-        $filename = "branch_metrics_{$branchId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
+        $filename = "branch_metrics_{$branchId}_".now()->format('Y-m-d_H-i-s').'.pdf';
         $path = "reports/{$filename}";
 
         // Ensure directory exists
-        if (!Storage::disk('public')->exists('reports')) {
+        if (! Storage::disk('public')->exists('reports')) {
             Storage::disk('public')->makeDirectory('reports');
         }
 
         $written = Storage::disk('public')->put($path, $pdf->output());
         $absolutePath = storage_path("app/public/{$path}");
 
-        if (!$written || !file_exists($absolutePath)) {
+        if (! $written || ! file_exists($absolutePath)) {
             throw new \RuntimeException('Failed to generate branch metrics PDF report');
         }
 
@@ -207,7 +273,7 @@ class PdfReportService
     public function streamBranchMetricsReport(int $branchId, array $filters = []): StreamedResponse
     {
         $branch = \App\Models\Branch::with(['organization'])->findOrFail($branchId);
-        $metricsService = new MetricsService();
+        $metricsService = new MetricsService;
         $metrics = $metricsService->getBranchMetrics($branchId, $filters);
 
         $data = [
@@ -219,7 +285,8 @@ class PdfReportService
 
         $pdf = Pdf::loadView('reports.branch-metrics', $data);
 
-        $filename = "branch_metrics_{$branchId}_" . now()->format('Y-m-d_H-i-s') . '.pdf';
+        $filename = "branch_metrics_{$branchId}_".now()->format('Y-m-d_H-i-s').'.pdf';
+
         return response()->stream(function () use ($pdf) {
             echo $pdf->output();
         }, 200, [
@@ -235,7 +302,9 @@ class PdfReportService
     {
         // Basic check: branch exists and there is at least 1 ticket in scope
         $branch = \App\Models\Branch::find($branchId);
-        if (!$branch) return false;
+        if (! $branch) {
+            return false;
+        }
 
         $query = \App\Models\Ticket::where('assigned_branch_id', $branchId);
         if (isset($filters['date_from'])) {
@@ -244,6 +313,7 @@ class PdfReportService
         if (isset($filters['date_to'])) {
             $query->whereDate('created_at', '<=', $filters['date_to']);
         }
+
         return $query->exists();
     }
 }

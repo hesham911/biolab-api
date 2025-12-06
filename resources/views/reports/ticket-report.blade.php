@@ -1,509 +1,485 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="ltr">
 <head>
     <meta charset="UTF-8">
     <title>Service Report - #{{ $ticket->id ?? '' }}</title>
 
     <style>
         @page {
-            margin: 12mm 12mm 16mm 12mm;
+            margin: 12mm 12mm 25mm 12mm;
+            footer: html_reportFooter;
         }
 
-        * { box-sizing: border-box; }
+        @font-face {
+            font-family: 'cairoCustom';
+            src: url('{{ public_path('fonts/cairo/Cairo/static/Cairo-Bold.ttf') }}') format('truetype');
+            font-weight: bold;
+            font-style: normal;
+        }
+
+        @font-face {
+            font-family: 'OpenSansCustom';
+            src: url('{{ public_path('fonts/OpenSans/OpenSans-Bold.ttf') }}') format('truetype');
+            font-weight: bold;
+            font-style: normal;
+        }
 
         body {
-            font-family: "DejaVu Sans", "Tahoma", "Arial", sans-serif; /* خط مناسب لـ PDF + عربي */
+            font-family:
+                    "OpenSansCustom",
+                    "cairoCustom",
+                    "DejaVu Sans",
+                    "Arial",
+                    "Helvetica",
+                    sans-serif;
             font-size: 11px;
             color: #000;
-            direction: rtl;
+            direction: ltr;
         }
 
-        .wrap { width: 100%; }
-
-        table { width: 100%; border-collapse: collapse; }
-
-        th, td { font-size: 11px; }
-
-        /* الصف العلوي */
-        .top-row td { vertical-align: top; }
-
-        .logo-cell {
-            width: 28%;
-            text-align: left;
+        table {
+            width: 100%;
+            border-collapse: collapse;
         }
 
-        .logo-main {
-            height: 32px;
-            display: block;
+        th, td {
+            font-size: 9pt;
+            padding: 5px;
+            border: 0.7pt solid #000;
         }
 
-        .logo-manufacturer {
-            height: 24px;
-            margin-top: 4px;
-            display: block;
+        .no-border td,
+        .no-border th {
+            border: none;
         }
 
-        .middle-cell {
-            width: 22%;
-            text-align: center;
+        .header-wrapper {
+            margin-bottom: 10mm;
+        }
+
+        .header-title {
+            font-family: 'cairoCustom', Arial, Helvetica, sans-serif;
+            font-size: 18px;
+        }
+
+        .service-report-text {
+            font-size: 13px;
+        }
+
+        .service-report-number {
+            color: #c00;
             font-size: 12px;
         }
 
-        .middle-cell .sr-title { display: block; font-size: 13px; }
-
-        .middle-cell .sr-num { margin-top: 4px; }
-
-        .middle-cell .sr-num .num {
-            color: #e53935;
-            font-weight: bold;
+        .manufacturer-pill {
+            display: inline-block;
+            margin-top: 8mm;
+            padding: 4px 18px;
+            border-radius: 16px;
+            border: 1pt solid #007CC4;
+            font-size: 12px;
         }
 
-        .right-cell {
-            width: 50%;
-            text-align: right;
-            font-size: 13px;
-            line-height: 1.4;
+        .divider {
+            margin-top: 8mm;
+            border-bottom: 1pt solid #000;
         }
 
-        .right-cell .ar-name {
-            color: #0072bc;
-            font-weight: bold;
-        }
-
-        .right-cell .en-name { color: #0072bc; }
-
-        .top-divider {
-            border-top: 1px solid #000;
-            margin: 10px 0 10px 0;
-        }
-
-        /* جدول Branch / Date / Serial / Instrument */
-        .info-table th,
-        .info-table td {
-            border: 1px solid #bfbfbf;
-            padding: 4px 6px;
-        }
-
-        .info-table th {
-            background: #f5f5f5;
-            text-align: left;
-            font-weight: bold;
-        }
-
-        .info-table td { text-align: right; }
-
-        /* Contact / City */
-        .contact-row td {
-            padding: 5px 0;
-            font-size: 11px;
-        }
-
-        .contact-label {
-            font-weight: bold;
-            padding-left: 4px;
-            padding-right: 4px;
-        }
-
-        /* شريط نوع الزيارة */
-        .visit-bar-wrap {
-            margin-top: 2px;
-            margin-bottom: 10px;
-        }
-
-        .visit-table {
-            border: 1.5px solid #00b0f0;
-        }
-
-        .visit-table td {
-            border-left: 1px solid #d9d9d9;
-            padding: 4px 5px;
-            font-size: 10px;
+        .section-title-center {
             text-align: center;
-            white-space: nowrap;
-        }
-
-        .visit-table td:last-child { border-left: none; }
-
-        .visit-item { background: #f4f4f4; }
-
-        .visit-item.active {
-            background: #e3f6ed;
-            color: #00b050;
+            margin: 8px 0;
             font-weight: bold;
         }
 
-        .section-title {
-            margin: 0 0 4px 0;
+        .section-title-small {
             text-align: center;
-            font-weight: bold;
+            margin: 3px 0;
+            font-size: 9pt;
         }
 
-        /* Instrument Status */
         .status-table th,
         .status-table td {
-            border: 1px solid #bfbfbf;
-            padding: 4px 6px;
-        }
-
-        .status-table th {
-            background: #f5f5f5;
-            text-align: center;
-            font-weight: bold;
-        }
-
-        .status-table td { vertical-align: top; }
-
-        .status-option {
-            margin-bottom: 2px;
-            font-size: 10.5px;
-            white-space: nowrap;
-        }
-
-        .status-label {
-            display: inline-block;
-            min-width: 60px;
-        }
-
-        .status-check {
-            display: inline-block;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: 1px solid #999;
-            text-align: center;
-            line-height: 10px;
-            font-size: 10px;
-        }
-
-        .status-check.on {
-            border-color: #00b050;
-            color: #00b050;
-            font-weight: bold;
-        }
-
-        /* Work hours */
-        .work-hours {
-            margin-top: 4px;
-            font-size: 10.5px;
             text-align: center;
         }
 
-        /* Spare parts */
         .spare-title {
+            margin-top: 8px;
+            margin-bottom: 2px;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .blue-header {
+            background: #007CC4;
+            color: #fff;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .blue-header-black {
+            background: #007CC4;
+            color: #000;
+            font-weight: bold;
+            text-align: center;
+            font-size: 9pt;
+            padding: 4px 0;
+        }
+
+        .problem-title {
             margin-top: 10px;
-            margin-bottom: 3px;
+            margin-bottom: 4px;
             text-align: center;
             font-weight: bold;
         }
 
-        .spare-table th,
-        .spare-table td {
-            border: 1px solid #bfbfbf;
-            padding: 4px 6px;
+        .text-box {
+            border: 0.7pt solid #000;
+            padding: 8px;
+            min-height: 26px;
+            font-size: 9pt;
         }
 
-        .spare-header {
-            background: #0072bc;
-            color: #fff;
-        }
-
-        /* Alarm */
-        .alarm-table {
-            margin-top: 6px;
-        }
-
-        .alarm-table th,
-        .alarm-table td {
-            border: 1px solid #bfbfbf;
-            padding: 4px 6px;
-        }
-
-        .alarm-header {
-            background: #0072bc;
-            color: #fff;
-        }
-
-        /* التوقيعات */
-        .bottom-band {
-            margin-top: 10px;
-        }
-
-        .bottom-band-header th {
-            background: #0072bc;
-            color: #fff;
+        .visit-type-table td {
+            font-size: 8.5pt;
             text-align: center;
-            padding: 4px 6px;
-            border: 1px solid #0072bc;
+            padding: 4px 3px;
         }
 
-        .bottom-band-body td {
-            border: 1px solid #bfbfbf;
-            padding: 4px 6px;
-            height: 60px;
-            vertical-align: top;
+        .visit-selected {
+            color: #00a859;
+            font-weight: bold;
         }
 
-        .sig-label { font-weight: bold; }
+        .footer-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 9pt;
+        }
+
+        .footer-table td {
+            border: 0.5pt solid #999;
+            padding: 3px 6px;
+        }
+
+        .footer-date {
+            text-align: right;
+        }
+
+        .footer-revision {
+            text-align: center;
+        }
+
+        .footer-model {
+            text-align: center;
+        }
+
+        .footer-page {
+            text-align: left;
+        }
+
+        .signature-header th {
+            background: #007CC4;
+            color: #000;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .signature-cell {
+            font-size: 9pt;
+        }
 
         .sig-img {
             max-height: 35px;
-            margin-top: 3px;
         }
 
-        /* ISO + Footer */
-        .iso-note {
-            margin-top: 8px;
-            font-size: 9px;
+        .center {
             text-align: center;
         }
 
-        .footer {
-            margin-top: 6px;
-            font-size: 9px;
-            text-align: center;
-            color: #555;
+        .left {
+            text-align: left;
+        }
+
+        .right {
+            text-align: right;
+        }
+
+        .no-wrap {
+            white-space: nowrap;
         }
     </style>
 </head>
 <body>
-<div class="wrap">
-    {{-- HEADER --}}
-    <table class="top-row">
+
+{{-- ======================= HEADER (page 1 only) ======================= --}}
+<div class="header-wrapper">
+
+    <table class="no-border">
         <tr>
-            <td class="logo-cell">
-                {{-- شعار Biolab --}}
-                <img src="{{ public_path('images/bio-logo.png') }}" class="logo-main" alt="Biolab">
-                {{-- شعار الشركة المصنعة للمعدة --}}
-                @if(!empty($manufacturerLogoPath))
-                    <img src="{{ $manufacturerLogoPath }}" class="logo-manufacturer" alt="Manufacturer">
+            {{-- الشمال: لوجو Biolab --}}
+            <td style="width:40%; text-align:left; vertical-align:top;">
+                @if(file_exists(public_path('bio-logo.png')))
+                    <img src="{{ public_path('bio-logo.png') }}" alt="Biolab Logo" style="max-width:120px;">
                 @endif
             </td>
-            <td class="middle-cell">
-                <span class="sr-title">Service Report</span>
-                <span class="sr-num">
-                    رقم <span class="num">{{ $ticket->id ?? '163' }}</span>
-                </span>
-            </td>
-            <td class="right-cell">
-                <div class="ar-name">بايولاب للأدوية والمستلزمات الطبية</div>
-                <div class="en-name">Biolab for Drugs &amp; Medical Supplies</div>
-            </td>
-        </tr>
-    </table>
 
-    <div class="top-divider"></div>
-
-    {{-- BASIC INFO --}}
-    <table class="info-table">
-        <tr>
-            <th>Branch</th>
-            <th>Date</th>
-            <th>.Serial No</th>
-            <th>Instrument Model</th>
-        </tr>
-        <tr>
-            <td>{{ $ticket->assignedBranch?->name_ar ?? 'المركز الرئيسي - عدن' }}</td>
-            <td>{{ optional($ticket->requested_at)->format('Y-m-d') ?? '2022-02-13' }}</td>
-            <td>{{ $ticket->productSerial?->serial_number ?? '' }}</td>
-            <td>{{ $ticket->productSerial?->product?->name_ar ?? 'جهاز قلب' }}</td>
-        </tr>
-    </table>
-
-    {{-- Contact / City --}}
-    <table class="contact-row">
-        <tr>
-            <td style="width:50%;">
-                <span class="contact-label">Contact Name</span>
-                <span>{{ $ticket->customer?->employee?->name ?? 'منية' }}</span>
-            </td>
-            <td style="width:50%; text-align:right;">
-                <span class="contact-label">City</span>
-                <span>{{ $ticket->assignedBranch?->city?->name ?? 'عدن كريتر' }}</span>
-            </td>
-        </tr>
-    </table>
-
-    {{-- VISIT TYPE --}}
-    @php
-        // Use ticket type to determine visit type
-        // client_request = emergency/visit_for_que, periodic = ppm
-        $ticketType = $ticket->type?->value ?? 'client_request';
-        $visitType = match($ticketType) {
-            'periodic' => 'ppm',
-            'client_request' => 'visit_for_que',
-            default => 'visit_for_que'
-        };
-    @endphp
-    <div class="visit-bar-wrap">
-        <table class="visit-table">
-            <tr>
-                <td class="visit-item {{ $visitType === 'emergency' ? 'active' : '' }}">Emergency Call</td>
-                <td class="visit-item {{ $visitType === 'visit_for_que' ? 'active' : '' }}">Visit For Que.</td>
-                <td class="visit-item {{ $visitType === 'installation' ? 'active' : '' }}">Installation</td>
-                <td class="visit-item {{ $visitType === 'ppm' ? 'active' : '' }}">PPM</td>
-                <td class="visit-item {{ $visitType === 'workshop' ? 'active' : '' }}">Workshop</td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- INSTRUMENT STATUS --}}
-    @php
-        $visit = $visit ?? $ticket->visits->first();
-        $reportForm = $reportForm ?? $visit?->reportForm;
-        
-        // Job completed from report form
-        $jobCompleted = $reportForm?->job_completed ?? false;
-        
-        // Instrument working: 0 = no, 1 = yes, 2 = under_test
-        $instrumentWorkingValue = $reportForm?->instrument_working?->value ?? 1; // default to 1 (working)
-        $instrumentWorking = match($instrumentWorkingValue) {
-            0 => 'no',
-            1 => 'yes',
-            2 => 'under_test',
-            default => 'yes',
-        };
-        
-        $workHours = null;
-        $startTime = null;
-        $endTime = null;
-
-        if ($visit && $visit->started_at && $visit->ended_at) {
-            $minutes = $visit->started_at->diffInMinutes($visit->ended_at);
-            $h = floor($minutes / 60);
-            $m = $minutes % 60;
-            $workHours = sprintf('%d:%02d', $h, $m);
-            $startTime = $visit->started_at->format('H:i');
-            $endTime = $visit->ended_at->format('H:i');
-        }
-    @endphp
-
-    <p class="section-title">Instrument Status</p>
-    <table class="status-table">
-        <tr>
-            <th style="width:50%;">Job Comp</th>
-            <th style="width:50%;">Instrument Working</th>
-        </tr>
-        <tr>
-            <td>
-                <div class="status-option">
-                    <span class="status-label">Yes</span>
-                    <span class="status-check {{ $jobCompleted ? 'on' : '' }}">
-                        @if($jobCompleted) ✔ @endif
-                    </span>
-                </div>
-                <div class="status-option">
-                    <span class="status-label">No</span>
-                    <span class="status-check {{ !$jobCompleted ? 'on' : '' }}">
-                        @if(!$jobCompleted) ✔ @endif
-                    </span>
+            {{-- الوسط: Service Report + رقم --}}
+            <td style="width:20%; text-align:center; vertical-align:top;">
+                <div class="service-report-text">Service Report</div>
+                <div class="service-report-number">
+                    رقم
+                    {{ $ticket->id ?? '' }}-{{ $ticket->created_at ? $ticket->created_at->format('Ymd') : '' }}
                 </div>
             </td>
-            <td>
-                <div class="status-option">
-                    <span class="status-label">Yes</span>
-                    <span class="status-check {{ $instrumentWorking === 'yes' ? 'on' : '' }}">
-                        @if($instrumentWorking === 'yes') ✔ @endif
-                    </span>
-                </div>
-                <div class="status-option">
-                    <span class="status-label">No</span>
-                    <span class="status-check {{ $instrumentWorking === 'no' ? 'on' : '' }}">
-                        @if($instrumentWorking === 'no') ✔ @endif
-                    </span>
-                </div>
-                <div class="status-option">
-                    <span class="status-label">Under Test</span>
-                    <span class="status-check {{ $instrumentWorking === 'under_test' ? 'on' : '' }}">
-                        @if($instrumentWorking === 'under_test') ✔ @endif
-                    </span>
-                </div>
-            </td>
-        </tr>
-    </table>
 
-    {{-- WORK HOURS FIELD --}}
-    <div class="work-hours">
-        <strong>Work Hours:</strong>
-        @if($workHours)
-            {{ $workHours }}
-            &nbsp; (Start: {{ $startTime }} | End: {{ $endTime }})
-        @else
-            {{-- لو مش موجودة بيانات الزيارة --}}
-        @endif
-    </div>
-
-    {{-- SPARE PARTS --}}
-    <p class="spare-title">The Spare Parts Requested</p>
-    <table class="spare-table">
-        <tr class="spare-header">
-            <th style="width:28%;">Mat Number</th>
-            <th>Description</th>
-            <th style="width:12%;">Qty</th>
-        </tr>
-        @if($reportForm && ($reportForm->mat_no || $reportForm->description))
-            <tr>
-                <td>{{ $reportForm->mat_no ?? '' }}</td>
-                <td>{{ $reportForm->description ?? '' }}</td>
-                <td>{{ $reportForm->quantity ?? '0' }}</td>
-            </tr>
-        @else
-            <tr>
-                <td colspan="3" style="text-align: center; padding: 8px;">-</td>
-            </tr>
-        @endif
-    </table>
-
-    {{-- ALARM --}}
-    <table class="alarm-table">
-        <tr class="alarm-header">
-            <th style="width:28%;">Alarm code</th>
-            <th>Description</th>
-            <th style="width:17%;">Action</th>
-        </tr>
-        <tr>
-            <td>{{ $reportForm?->alarm_code ?? $ticket->clientRequestDetails?->alarm_code ?? '' }}</td>
-            <td>{{ $reportForm?->alarm_description ?? $ticket->clientRequestDetails?->alarm_message ?? '' }}</td>
-            <td>{{ $reportForm?->action ?? '' }}</td>
-        </tr>
-    </table>
-
-    {{-- SIGNATURES --}}
-    <div class="bottom-band">
-        <table>
-            <tr class="bottom-band-header">
-                <th style="width:50%;">SERVICE ENGINEER</th>
-                <th style="width:50%;">INSTRUMENT USER/ LAB SENIOR</th>
-            </tr>
-            <tr class="bottom-band-body">
-                <td>
-                    <div><span class="sig-label">Name:</span> {{ $ticket->assignedEngineer?->employee?->name ?? 'منية' }}</div>
-                    <div><span class="sig-label">Date:</span> {{ optional($ticket->completed_at)->format('Y-m-d') ?? '2022-02-13' }}</div>
-                </td>
-                <td>
-                    <div><span class="sig-label">Name:</span> {{ $ticket->customer?->employee?->name ?? 'منية' }}</div>
-                    <div><span class="sig-label">Date:</span> {{ optional($ticket->completed_at)->format('Y-m-d') ?? '2022-02-13' }}</div>
+            {{-- اليمين: بايولاب (عربي RTL) --}}
+            <td style="width:40%; text-align:right; vertical-align:top;">
+                <div class="header-title" style="direction: rtl; text-align:right;">
                     <div>
-                        <span class="sig-label">Signature :</span>
-                        @if(!empty($customerSigImage) && file_exists($customerSigImage))
-                            <img src="{{ $customerSigImage }}" class="sig-img" alt="Signature">
-                        @endif
+                        <strong>
+                            <span style="color:#007CC4;">بايولاب</span> للأدوية والمستلزمات الطبية
+                        </strong>
                     </div>
-                </td>
-            </tr>
-        </table>
+                    <div style="font-size:14px;">إدارة نظام الجودة والتطوير</div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    {{-- كبسولة اسم المصنع/اللوجو --}}
+    <div>
+        @if(!empty($manufacturerLogoPath) && file_exists($manufacturerLogoPath))
+            <span class="manufacturer-pill">
+                <img src="{{ $manufacturerLogoPath }}" alt="Manufacturer" style="max-height:18px;">
+            </span>
+        @else
+            <span class="manufacturer-pill">
+                {{ $manufacturerName }}
+            </span>
+        @endif
     </div>
 
-    {{-- ISO TEXT (من النموذج القديم) --}}
-    <div class="iso-note">
-        {{ $isoText ?? '' }}
-    </div>
-
-    {{-- FOOTER --}}
-    <div class="footer">
-        المركز الرئيسي : عدن - الأدارة 353313 - 02 , المكلا - الديس - مسجد الشهداء مقابل بن نبهان 307274 - 05 ,
-        سيئون - شارع الجزائر بجانب مستوصف المدينة الطبي 447914 - 05
-    </div>
-
+    <div class="divider"></div>
 </div>
+
+{{-- ======================= BODY ======================= --}}
+
+{{-- جدول الفرع / التاريخ / السيريال / الموديل (LTR زي المعتمد) --}}
+<table>
+    <tr>
+        <th class="center">Branch</th>
+        <th class="center">Date</th>
+        <th class="center">Serial No.</th>
+        <th class="center">Instrument Model</th>
+    </tr>
+    <tr>
+        <td class="center">{{ $ticket->assignedBranch?->name_en ?? '' }}</td>
+        <td class="center">{{ optional($ticket->requested_at)->format('Y-m-d') ?? now()->format('Y-m-d') }}</td>
+        <td class="center">{{ $ticket->productSerial?->serial_number ?? '' }}</td>
+        <td class="center">{{ $ticket->productSerial?->product?->name_en ?? '' }}</td>
+    </tr>
+</table>
+
+{{-- Customer name / Location --}}
+<table class="no-border" style="margin-top:6mm; margin-bottom:2mm;">
+    <tr>
+        <td class="left" style="width:50%; font-weight:bold;">Customer Name</td>
+        <td class="right" style="width:50%; font-weight:bold;">Location</td>
+    </tr>
+    <tr>
+        <td class="left">
+            {{ $ticket->customer?->employee?->name ?? $ticket->customer?->organization?->name_en ?? '' }}
+        </td>
+        <td class="right">
+            {{ $ticket->assignedBranch?->city?->name ?? '' }}
+        </td>
+    </tr>
+</table>
+
+{{-- Visit / Service type row (Emergency Call / Installation / PPM / Workshop / By Call ...) --}}
+{{-- Visit / Service type row (Emergency Call / Installation / PPM / Workshop / By Call ...) --}}
+@if(!empty($allReceivedByOptions))
+    @php
+        $selected = $selectedOptionIds ?? [];
+    @endphp
+
+    <table style="margin-top:6mm; border-collapse:collapse;">
+        <tr>
+            <td style="
+                border:0.7pt solid #007CC4;
+                padding:4px 6px;
+                font-size:9pt;
+            ">
+                <table class="no-border" style="width:100%; border-collapse:collapse;">
+                    <tr>
+                        @foreach($allReceivedByOptions as $option)
+                            <td style="
+                                border:none;
+                                padding:0 18px;           /* زوّد أو قلّل الرقم ده للمسافة بين الاختيارات */
+                                text-align:center;
+                                white-space:nowrap;
+                                color:{{ in_array($option->id, $selected) ? '#00a859' : '#777' }};
+                                font-weight:{{ in_array($option->id, $selected) ? 'bold' : 'normal' }};
+                            ">
+                                {{ $option->options_en ?? $option->options_ar ?? '' }}
+                            </td>
+                        @endforeach
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+@endif
+
+
+
+{{-- Instrument Status --}}
+<div class="section-title-center" style="margin-top:8mm;">Instrument Status</div>
+
+<table class="status-table">
+    <tr>
+        <th>Job Comp</th>
+        <th>Instrument Working</th>
+        <th>Work Hours</th>
+    </tr>
+    <tr>
+        {{-- Job Comp --}}
+        @php $jobDone = (bool)($reportForm->job_completed ?? false); @endphp
+        <td>
+            <span style="color:{{ $jobDone ? '#00a859' : '#000' }}; font-weight:bold;">Yes</span>
+            &nbsp;&nbsp;&nbsp;
+            <span style="color:{{ !$jobDone ? '#00a859' : '#000' }};">No</span>
+        </td>
+
+        {{-- Instrument Working --}}
+        @php
+            $isUnderTest  = $instrumentStatus['isUnderTest']  ?? false;
+            $isWorking    = $instrumentStatus['isWorking']    ?? false;
+            $isNotWorking = $instrumentStatus['isNotWorking'] ?? false;
+        @endphp
+        <td>
+            <span style="color:{{ $isWorking ? '#00a859' : '#000' }}; font-weight:bold;">Yes</span>
+            &nbsp;&nbsp;&nbsp;
+            <span style="color:{{ $isNotWorking ? '#00a859' : '#000' }};">No</span>
+            &nbsp;&nbsp;&nbsp;
+            <span style="color:{{ $isUnderTest ? '#00a859' : '#000' }};">Under Test</span>
+        </td>
+
+        {{-- Work Hours --}}
+        <td>
+            @if($workHours['formatted'] ?? null)
+                <div>{{ $workHours['formatted'] }}</div>
+                <div style="font-size:8pt;">
+                    Start: {{ $workHours['startTime'] }} &nbsp;&nbsp; End: {{ $workHours['endTime'] }}
+                </div>
+            @else
+                <div>00:00:00</div>
+            @endif
+        </td>
+    </tr>
+</table>
+
+{{-- Spare Parts --}}
+<div class="spare-title">The Spare Parts Requested</div>
+
+<table>
+    <tr class="blue-header">
+        <th>Part Name</th>
+        <th>Part No.</th>
+        <th>Quantity</th>
+    </tr>
+    @if(!empty($materials))
+        @foreach($materials as $material)
+            <tr>
+                <td>{{ $material['description'] ?? $material['part_name'] ?? '-' }}</td>
+                <td>{{ $material['part_no'] ?? $material['mat_no'] ?? '-' }}</td>
+                <td class="center">{{ $material['qty'] ?? $material['quantity'] ?? 1 }}</td>
+            </tr>
+        @endforeach
+    @else
+        <tr>
+            <td>-</td>
+            <td>-</td>
+            <td class="center">0.0</td>
+        </tr>
+    @endif
+</table>
+
+{{-- Problem description / Alarm / Action / Note --}}
+<div class="problem-title">Problem description</div>
+
+<table>
+    <tr class="blue-header">
+        <th>Alarm Message</th>
+        <th>Alarm Code</th>
+    </tr>
+    <tr>
+        <td>{{ $reportForm->alarm_description ?? '-' }}</td>
+        <td class="center">{{ $reportForm->alarm_code ?? '-' }}</td>
+    </tr>
+</table>
+
+<div class="blue-header-black" style="margin-top:4px;">Action</div>
+<div class="text-box">
+    {{ $reportForm->action ?? '-' }}
+</div>
+
+<div class="blue-header-black" style="margin-top:4px;">Note</div>
+<div class="text-box">
+    {{ $reportForm->note ?? '-' }}
+</div>
+
+{{-- ======================= SIGNATURES ======================= --}}
+
+<div style="margin-top:10mm;">
+    <table class="signature-header">
+        <tr>
+            <th style="width:50%;">SERVICE ENGINEER</th>
+            <th style="width:50%;">INSTRUMENT USER/ LAB SENIOR</th>
+        </tr>
+        <tr>
+            <td class="signature-cell" style="vertical-align:top;">
+                <div>Name: {{ $engineerData['name'] ?? '-' }}</div>
+                <div>Date: {{ $engineerData['date'] ?? '-' }}</div>
+            </td>
+            <td class="signature-cell" style="vertical-align:top;">
+                <div>Instrument user/ Lab Senior: {{ $customerData['name'] ?? '-' }}</div>
+                <div>Date: {{ $customerData['date'] ?? '-' }}</div>
+                @if($customerSigImage ?? null)
+                    <div style="margin-top:4px;">
+                        Signature:
+                        <img src="{{ $customerSigImage }}" class="sig-img" alt="Customer Signature">
+                    </div>
+                @endif
+            </td>
+        </tr>
+    </table>
+</div>
+
+{{-- ======================= FOOTER (كل الصفحات) ======================= --}}
+<htmlpagefooter name="reportFooter">
+    <table class="footer-table">
+        <tr>
+            {{-- يسار: الصفحة --}}
+            <td class="footer-page">
+                الصفحة {PAGENO} من {nbpg}
+            </td>
+            {{-- منتصف يسار: رقم النموذج --}}
+            <td class="footer-model">
+                QR-MD-05-02
+            </td>
+            {{-- منتصف يمين: المراجعة / الإصدار --}}
+            <td class="footer-revision">
+                {{ $revisionText ?? '2/1 المراجعه / الإصدار' }}
+            </td>
+            {{-- يمين: تاريخ الإصدار --}}
+            <td class="footer-date" style="direction: rtl;">
+                {{ $reportCreatedAt ? $reportCreatedAt->format('d/m/Y') : '' }}
+                &nbsp;تاريخ الإصدار
+            </td>
+        </tr>
+    </table>
+</htmlpagefooter>
+
 </body>
 </html>
