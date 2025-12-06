@@ -109,7 +109,8 @@ class PdfReportService
         // Prepare customer signature data - always show customer name even if no signature
         $customerSig = $visit->getInstrumentUserSignature();
         $customerData = [
-            'name' => $customerSig?->organization?->name_en ?? $customerSig?->organization?->name_en ?? '-',
+            'organization_name' => $ticket->customer?->organization?->name_en ?? $ticket->customer?->organization?->name_en ?? '-',
+            'name' => $customerSig?->name ?? '-',
             'date' => $customerSig?->created_at ? $customerSig->created_at->format('d-m-Y') : '-',
         ];
 

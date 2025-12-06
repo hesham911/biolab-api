@@ -97,9 +97,6 @@ class TicketReportService
             $signature->addMediaFromRequest('signature')
                 ->toMediaCollection('signature');
 
-            // Regenerate PDF with signature and rating
-            $this->regeneratePdfReport($visit);
-
             // Get report form to determine next status
             $report = $visit->reportForm;
             if (!$report) {
@@ -110,6 +107,9 @@ class TicketReportService
             $actor = Auth::user();
             $actor = $actor instanceof \App\Models\User ? $actor : null;
             $ticket = $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
+
+            // Regenerate PDF with signature and rating
+            $this->regeneratePdfReport($visit);
 
             // Send notifications based on who signed
             if ($role === SignatureRoleEnum::ENGINEER) {

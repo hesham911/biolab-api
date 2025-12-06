@@ -264,7 +264,7 @@
 
 {{-- ======================= BODY ======================= --}}
 
-{{-- جدول الفرع / التاريخ / السيريال / الموديل (LTR زي المعتمد) --}}
+{{-- جدول الفرع / التاريخ / السيريال / الموديل --}}
 <table>
     <tr>
         <th class="center">Branch</th>
@@ -288,7 +288,7 @@
     </tr>
     <tr>
         <td class="left">
-            {{ $ticket->customer?->employee?->name ?? $ticket->customer?->organization?->name_en ?? '' }}
+            {{ $customerData['organization_name'] ?? $ticket->customer?->employee?->name  ?? '' }}
         </td>
         <td class="right">
             {{ $ticket->assignedBranch?->city?->name ?? '' }}
@@ -296,8 +296,7 @@
     </tr>
 </table>
 
-{{-- Visit / Service type row (Emergency Call / Installation / PPM / Workshop / By Call ...) --}}
-{{-- Visit / Service type row (Emergency Call / Installation / PPM / Workshop / By Call ...) --}}
+{{-- Visit / Service type row --}}
 @if(!empty($allReceivedByOptions))
     @php
         $selected = $selectedOptionIds ?? [];
@@ -315,7 +314,7 @@
                         @foreach($allReceivedByOptions as $option)
                             <td style="
                                 border:none;
-                                padding:0 18px;           /* زوّد أو قلّل الرقم ده للمسافة بين الاختيارات */
+                                padding:0 18px;
                                 text-align:center;
                                 white-space:nowrap;
                                 color:{{ in_array($option->id, $selected) ? '#00a859' : '#777' }};
@@ -331,9 +330,7 @@
     </table>
 @endif
 
-
-
-{{-- Instrument Status --}}
+{{-- ======================= Instrument Status ======================= --}}
 <div class="section-title-center" style="margin-top:8mm;">Instrument Status</div>
 
 <table class="status-table">
@@ -343,35 +340,101 @@
         <th>Work Hours</th>
     </tr>
     <tr>
-        {{-- Job Comp --}}
+        {{-- ====================== Job Comp ====================== --}}
         @php $jobDone = (bool)($reportForm->job_completed ?? false); @endphp
-        <td>
-            <span style="color:{{ $jobDone ? '#00a859' : '#000' }}; font-weight:bold;">Yes</span>
-            &nbsp;&nbsp;&nbsp;
-            <span style="color:{{ !$jobDone ? '#00a859' : '#000' }};">No</span>
+        <td style="text-align:center;">
+            <table class="no-border" style="margin:0 auto; border-collapse:collapse;">
+                <tr>
+                    {{-- checks row --}}
+                    <td style="border:none; padding:0 12px;
+                               font-family:'DejaVu Sans';
+                               font-size:12pt;
+                               text-align:center;
+                               color:{{ $jobDone ? '#00a859' : 'transparent' }};">
+                        &#10003;
+                    </td>
+                    <td style="border:none; padding:0 12px;
+                               font-family:'DejaVu Sans';
+                               font-size:12pt;
+                               text-align:center;
+                               color:{{ !$jobDone ? '#00a859' : 'transparent' }};">
+                        &#10003;
+                    </td>
+                </tr>
+                <tr>
+                    {{-- labels row --}}
+                    <td style="border:none; padding-top:2px; text-align:center;
+                               color:{{ $jobDone ? '#00a859' : '#777' }};
+                               font-weight:{{ $jobDone ? 'bold' : 'normal' }};">
+                        Yes
+                    </td>
+                    <td style="border:none; padding-top:2px; text-align:center;
+                               color:{{ !$jobDone ? '#00a859' : '#777' }};
+                               font-weight:{{ !$jobDone ? 'bold' : 'normal' }};">
+                        No
+                    </td>
+                </tr>
+            </table>
         </td>
 
-        {{-- Instrument Working --}}
+        {{-- ================== Instrument Working ================== --}}
         @php
             $isUnderTest  = $instrumentStatus['isUnderTest']  ?? false;
             $isWorking    = $instrumentStatus['isWorking']    ?? false;
             $isNotWorking = $instrumentStatus['isNotWorking'] ?? false;
         @endphp
-        <td>
-            <span style="color:{{ $isWorking ? '#00a859' : '#000' }}; font-weight:bold;">Yes</span>
-            &nbsp;&nbsp;&nbsp;
-            <span style="color:{{ $isNotWorking ? '#00a859' : '#000' }};">No</span>
-            &nbsp;&nbsp;&nbsp;
-            <span style="color:{{ $isUnderTest ? '#00a859' : '#000' }};">Under Test</span>
+        <td style="text-align:center;">
+            <table class="no-border" style="margin:0 auto; border-collapse:collapse;">
+                <tr>
+                    {{-- checks row --}}
+                    <td style="border:none; padding:0 10px;
+                               font-family:'DejaVu Sans';
+                               font-size:12pt;
+                               text-align:center;
+                               color:{{ $isWorking ? '#00a859' : 'transparent' }};">
+                        &#10003;
+                    </td>
+                    <td style="border:none; padding:0 10px;
+                               font-family:'DejaVu Sans';
+                               font-size:12pt;
+                               text-align:center;
+                               color:{{ $isNotWorking ? '#00a859' : 'transparent' }};">
+                        &#10003;
+                    </td>
+                    <td style="border:none; padding:0 10px;
+                               font-family:'DejaVu Sans';
+                               font-size:12pt;
+                               text-align:center;
+                               color:{{ $isUnderTest ? '#00a859' : 'transparent' }};">
+                        &#10003;
+                    </td>
+                </tr>
+                <tr>
+                    {{-- labels row --}}
+                    <td style="border:none; padding-top:2px; text-align:center;
+                               color:{{ $isWorking ? '#00a859' : '#777' }};
+                               font-weight:{{ $isWorking ? 'bold' : 'normal' }};">
+                        Yes
+                    </td>
+                    <td style="border:none; padding-top:2px; text-align:center;
+                               color:{{ $isNotWorking ? '#00a859' : '#777' }};
+                               font-weight:{{ $isNotWorking ? 'bold' : 'normal' }};">
+                        No
+                    </td>
+                    <td style="border:none; padding-top:2px; text-align:center;
+                               color:{{ $isUnderTest ? '#00a859' : '#777' }};
+                               font-weight:{{ $isUnderTest ? 'bold' : 'normal' }};">
+                        Under Test
+                    </td>
+                </tr>
+            </table>
         </td>
 
-        {{-- Work Hours --}}
-        <td>
+        {{-- ===================== Work Hours ====================== --}}
+        <td style="text-align:center;">
             @if($workHours['formatted'] ?? null)
                 <div>{{ $workHours['formatted'] }}</div>
-                <div style="font-size:8pt;">
-                    Start: {{ $workHours['startTime'] }} &nbsp;&nbsp; End: {{ $workHours['endTime'] }}
-                </div>
+                <div style="font-size:8pt;">Start: {{ $workHours['startTime'] }} – End: {{ $workHours['endTime'] }}</div>
             @else
                 <div>00:00:00</div>
             @endif
@@ -430,7 +493,6 @@
 </div>
 
 {{-- ======================= SIGNATURES ======================= --}}
-
 <div style="margin-top:10mm;">
     <table class="signature-header">
         <tr>
@@ -443,7 +505,7 @@
                 <div>Date: {{ $engineerData['date'] ?? '-' }}</div>
             </td>
             <td class="signature-cell" style="vertical-align:top;">
-                <div>Instrument user/ Lab Senior: {{ $customerData['name'] ?? '-' }}</div>
+                <div>Instrument user/ Lab Senior: {{ $customerData['name'] ?? $customerData['organization_name'] ?? '-' }}</div>
                 <div>Date: {{ $customerData['date'] ?? '-' }}</div>
                 @if($customerSigImage ?? null)
                     <div style="margin-top:4px;">
@@ -460,19 +522,15 @@
 <htmlpagefooter name="reportFooter">
     <table class="footer-table">
         <tr>
-            {{-- يسار: الصفحة --}}
             <td class="footer-page">
                 الصفحة {PAGENO} من {nbpg}
             </td>
-            {{-- منتصف يسار: رقم النموذج --}}
             <td class="footer-model">
                 QR-MD-05-02
             </td>
-            {{-- منتصف يمين: المراجعة / الإصدار --}}
             <td class="footer-revision">
                 {{ $revisionText ?? '2/1 المراجعه / الإصدار' }}
             </td>
-            {{-- يمين: تاريخ الإصدار --}}
             <td class="footer-date" style="direction: rtl;">
                 {{ $reportCreatedAt ? $reportCreatedAt->format('d/m/Y') : '' }}
                 &nbsp;تاريخ الإصدار
