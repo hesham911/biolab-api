@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\DB;
 class TicketStateService
 {
     use ApiResponse;
+
     /**
      * Valid state transitions map
      */
@@ -62,7 +63,7 @@ class TicketStateService
             $oldStatus = $ticket->status;
 
             // Validate transition
-            if (!$this->isTransitionAllowed($oldStatus, $newStatus)) {
+            if (! $this->isTransitionAllowed($oldStatus, $newStatus)) {
 
                 return $this->validationApiResponse(
                     'fail',
@@ -73,10 +74,10 @@ class TicketStateService
 
             // Update ticket status
             $ticket->status = $newStatus;
-            
+
             // Set timestamp based on status
             $this->setStatusTimestamp($ticket, $newStatus);
-            
+
             $ticket->save();
 
             // Log the transition in timeline
@@ -98,7 +99,7 @@ class TicketStateService
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
         }
 
-        if (!$ticket->canBeAccepted()) {
+        if (! $ticket->canBeAccepted()) {
             throw new \InvalidArgumentException('Ticket cannot be accepted in current status');
         }
 
@@ -114,7 +115,7 @@ class TicketStateService
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
         }
 
-        if (!$ticket->canBeRejected()) {
+        if (! $ticket->canBeRejected()) {
             throw new \InvalidArgumentException('Ticket cannot be rejected in current status');
         }
 
@@ -129,7 +130,7 @@ class TicketStateService
                 'reason' => $reason,
                 'created_by' => $userId,
                 'engineer_id' => $engineerId,
-                'created_at' => now()
+                'created_at' => now(),
             ]);
 
             // Transition to rejected
@@ -146,7 +147,7 @@ class TicketStateService
             throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
         }
 
-        if (!$ticket->canBeTransferred()) {
+        if (! $ticket->canBeTransferred()) {
             throw new \InvalidArgumentException('Ticket cannot be transferred in current status');
         }
 
@@ -170,7 +171,7 @@ class TicketStateService
                 'reason' => $reason,
                 'created_by' => $userId,
                 'engineer_id' => $engineerId,
-                'created_at' => now()
+                'created_at' => now(),
             ]);
 
             // Clear engineer assignment
@@ -191,9 +192,9 @@ class TicketStateService
         TicketReportForm $report,
         $actor = null
     ): Ticket {
-        return DB::transaction(function () use ($ticket, $visit, $report, $actor) {
+        return DB::transaction(function () use ($ticket, $actor) {
             // Set report submitted timestamp
-            if (!$ticket->report_submitted_at) {
+            if (! $ticket->report_submitted_at) {
                 $ticket->update(['report_submitted_at' => now()]);
             }
 
@@ -222,12 +223,15 @@ class TicketStateService
                 $ticket->completed_at = now();
                 $ticket->save();
             }
-            
+
             // Finish ticket visit - mark as final only if completed
-            $isFinal = $nextStatus === TicketStatusEnum::COMPLETE 
-                && !$report->revisit_required 
-                && !$report->awaiting_spares;
-            
+            $isFinal = $nextStatus === TicketStatusEnum::COMPLETE
+                && ! $report->revisit_required
+                && ! $report->awaiting_spares;
+
+            // Refresh visit to ensure we have the latest state before updating
+            $visit->refresh();
+
             $visit->update([
                 'ended_at' => now(),
                 'is_final' => $isFinal,
@@ -248,6 +252,7 @@ class TicketStateService
         }
 
         $allowedNextStates = self::ALLOWED_TRANSITIONS[$from->value] ?? [];
+
         return in_array($to->value, $allowedNextStates);
     }
 
@@ -293,12 +298,12 @@ class TicketStateService
 
     /**
      * Get user_id from actor or engineer_id
-     * 
+     *
      * Since ticket_actions.created_by references users.id (not engineers.id or employees.id),
      * we need to get the user_id from the actor or engineer's employee record.
-     * 
-     * @param mixed $actor The actor (User or Employee instance, or null)
-     * @param int $engineerId The engineer ID as fallback
+     *
+     * @param  mixed  $actor  The actor (User or Employee instance, or null)
+     * @param  int  $engineerId  The engineer ID as fallback
      * @return int The user ID to use for created_by
      */
     private function getUserIdFromActor($actor, int $engineerId): int
@@ -309,7 +314,7 @@ class TicketStateService
             if ($actor instanceof User) {
                 return $actor->id;
             }
-            
+
             // If actor is an Employee, check if employee.id exists in users table
             if ($actor instanceof Employee) {
                 $user = User::find($actor->id);
@@ -325,7 +330,7 @@ class TicketStateService
 
     /**
      * Get user_id from engineer_id
-     * 
+     *
      * Since ticket_actions.created_by references users.id (not engineers.id),
      * we need to get the user_id from the engineer's employee record.
      * If employee.id exists in users table, use it; otherwise fallback to first user.
@@ -333,10 +338,10 @@ class TicketStateService
     private function getUserIdFromEngineerId(int $engineerId): int
     {
         $engineer = Engineer::with('employee')->find($engineerId);
-        
+
         if ($engineer && $engineer->employee) {
             $employeeId = $engineer->employee->id;
-            
+
             // Check if employee.id exists in users table
             $user = User::find($employeeId);
             if ($user) {
@@ -354,4 +359,3 @@ class TicketStateService
         return 1;
     }
 }
-
