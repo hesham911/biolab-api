@@ -25,7 +25,7 @@ class CreateClientTicketRequest extends FormRequest
         return [
             'product_serial_id' => 'required|exists:product_serials,id',
             'alarm_code' => 'required|string|max:100',
-            'alarm_message' => 'required|string|max:1000',
+            'alarm_message' => 'required|string',
             'order_type' => 'sometimes|in:normal,urgent',
             'priority' => 'sometimes|in:normal,urgent',
             'attachments' => 'sometimes|array|max:5',

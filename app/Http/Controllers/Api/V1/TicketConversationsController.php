@@ -40,8 +40,8 @@ class TicketConversationsController extends Controller
     public function store(Request $request, Ticket $ticket): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'reason' => 'required|string|max:1000',
-            'message' => 'required|string|max:1000',
+            'reason' => 'required|string',
+            'message' => 'required|string',
             'attachments.*' => 'sometimes|file|mimes:jpeg,png,jpg,gif,pdf|max:5120',
         ]);
 
@@ -95,7 +95,7 @@ class TicketConversationsController extends Controller
     public function addMessage(Request $request, Ticket $ticket, TicketConversation $conversation): JsonResponse
     {
         $validator = Validator::make($request->all(), [
-            'message' => 'required|string|max:1000',
+            'message' => 'required|string',
             'attachments.*' => 'sometimes|file|mimes:jpeg,png,jpg,gif,pdf|max:5120',
         ]);
 

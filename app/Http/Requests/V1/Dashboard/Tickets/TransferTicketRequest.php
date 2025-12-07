@@ -23,7 +23,7 @@ class TransferTicketRequest extends FormRequest
     {
         return [
             'to_branch_id' => 'required|exists:branches,id',
-            'reason' => 'required|string|max:1000',
+            'reason' => 'required|string',
         ];
     }
 

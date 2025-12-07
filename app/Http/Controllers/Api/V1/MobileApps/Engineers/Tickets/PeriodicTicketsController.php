@@ -145,7 +145,7 @@ class PeriodicTicketsController extends Controller
             'maintenance_data.*.product_serial_id' => 'required|exists:product_serials,id',
             'maintenance_data.*.priority' => 'sometimes|in:normal,urgent',
             'maintenance_data.*.scheduled_for' => 'sometimes|date',
-            'maintenance_data.*.notes' => 'sometimes|string|max:1000',
+            'maintenance_data.*.notes' => 'sometimes|string',
         ]);
 
         $scheduledTickets = $this->periodicService->schedulePeriodicMaintenance(

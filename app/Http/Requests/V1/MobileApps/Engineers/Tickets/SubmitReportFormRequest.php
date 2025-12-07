@@ -30,14 +30,14 @@ class SubmitReportFormRequest extends FormRequest
             'job_completed' => 'required|boolean',
             'instrument_working' => 'required|integer|in:0,1,2',
             'mat_no' => 'sometimes|string|max:255',// TODO:- make it as text not string
-            'description' => 'sometimes|string|max:1000',
+            'description' => 'sometimes|string',
             'quantity' => 'sometimes|integer|min:1',
             
             // Step 3: Alarm and action
             'alarm_code' => 'required|string|max:255',// TODO:- make it as text not string
-            'alarm_description' => 'sometimes|string|max:1000',
-            'action' => 'required|string|max:1000',
-            'note' => 'sometimes|string|max:1000',
+            'alarm_description' => 'sometimes|string',
+            'action' => 'required|string',
+            'note' => 'sometimes|string',
         ];
     }
 

@@ -25,18 +25,18 @@ class CreatePeriodicTicketRequest extends FormRequest
             'customer_id' => 'required|exists:customers,id',
             'product_serial_id' => 'required|exists:product_serials,id',
             'priority' => 'sometimes|in:normal,urgent',
-            'notes' => 'sometimes|string|max:1000',
+            'notes' => 'sometimes|string',
 
             // Report form fields
             'job_completed' => 'required|boolean',
             'instrument_working' => 'required|integer|in:0,1,2',
             'mat_no' => 'nullable|string|max:255',
-            'description' => 'required|string|max:1000',
+            'description' => 'required|string',
             'quantity' => 'nullable|integer|min:1',
             'alarm_code' => 'nullable|string|max:255',
-            'alarm_description' => 'nullable|string|max:1000',
-            'action' => 'required|string|max:1000',
-            'note' => 'nullable|string|max:1000',
+            'alarm_description' => 'nullable|string',
+            'action' => 'required|string',
+            'note' => 'nullable|string',
             'received_by' => 'required|array|min:1',
             'received_by.*' => 'required|exists:received_by_options,id',
         ];

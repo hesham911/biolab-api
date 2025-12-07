@@ -20,7 +20,7 @@ class AddCustomerSignatureRequest extends FormRequest
             'name' => 'required|string|max:255',
             'signature' => 'required|file|mimes:jpeg,png,jpg,gif|max:5120',
             'rating' => 'required|integer|min:1|max:5',
-            'rating_note' => 'nullable|string|max:1000',
+            'rating_note' => 'nullable|string',
         ];
     }
 

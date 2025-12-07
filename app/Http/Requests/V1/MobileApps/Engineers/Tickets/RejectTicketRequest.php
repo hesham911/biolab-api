@@ -22,7 +22,7 @@ class RejectTicketRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'reason' => 'required|string|max:1000',
+            'reason' => 'required|string',
         ];
     }
 

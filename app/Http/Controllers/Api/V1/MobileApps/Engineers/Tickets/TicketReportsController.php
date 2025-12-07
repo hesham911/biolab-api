@@ -243,7 +243,7 @@ class TicketReportsController extends Controller
         $engineer = $user->employable;
 
         $validator = Validator::make($request->all(), [
-            'reason' => 'required|string|max:1000',
+            'reason' => 'required|string',
         ]);
 
         if ($validator->fails()) {
