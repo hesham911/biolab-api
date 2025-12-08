@@ -15,10 +15,7 @@ class EngineerTicketsController extends Controller
 {
     use ApiResponse;
 
-    /**
-     * Display a listing of tickets assigned to the authenticated engineer.
-     * If engineer has selected a branch, filter by that branch.
-     */
+
     public function index(Request $request): JsonResponse|AnonymousResourceCollection
     {
         $user = $request->user();
@@ -75,13 +72,7 @@ class EngineerTicketsController extends Controller
         );
     }
 
-    /**
-     * Display the specified ticket.
-     * Engineer must be assigned to the ticket.
-     */
-    /**
-     * Get equipment history for a ticket.
-     */
+
     public function equipmentHistory(Request $request, Ticket $ticket): JsonResponse
     {
         //        $user = $request->user();
@@ -147,9 +138,7 @@ class EngineerTicketsController extends Controller
         );
     }
 
-    /**
-     * Display the specified ticket.
-     */
+
     public function show(Request $request, Ticket $ticket): JsonResponse
     {
         $user = $request->user();

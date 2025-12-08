@@ -35,7 +35,28 @@ class SendTicketCreatedNotification
                 'recipients_count' => $dashboardUsers->count(),
                 'recipient_ids' => $dashboardUsers->pluck('id')->all(),
             ]);
+            if ($ticket->status == 'need_signature' && $ticket->type == 'periodic'){
+                $duplicateExists = $ticket->customer->notifications()
+                    ->where('type', TicketEventNotification::class)
+                    ->where('data->type', 'ticket')
+                    ->where('data->entity', 'ticket')
+                    ->where('data->entity_id', $ticket->id)
+                    ->where('data->event_type', 'need_signature')
+                    ->exists();
 
+                if ($duplicateExists) {
+                    Log::info('SendTicketStatusChangedNotification: skipping duplicate customer notification for need_signature', [
+                        'ticket_id' => $ticket->id ?? null,
+                        'customer_id' => $ticket->customer->id ?? null,
+                    ]);
+                } else {
+                    $ticket->customer->notify(new TicketEventNotification($ticket, 'need_signature'));
+                    Log::info('SendTicketStatusChangedNotification: notified customer for need_signature', [
+                        'ticket_id' => $ticket->id ?? null,
+                        'customer_id' => $ticket->customer->id ?? null,
+                    ]);
+                }
+            }
             // Notify dashboard users
             foreach ($dashboardUsers as $user) {
                 try {
