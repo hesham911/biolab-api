@@ -2,6 +2,8 @@
 
 namespace App\Listeners\V1;
 
+use App\Enum\TicketStatusEnum;
+use App\Enum\TicketTypeEnum;
 use App\Events\Api\TicketRequested;
 use App\Notifications\V1\Tickets\TicketEventNotification;
 use App\Services\V1\Notifications\NotificationRecipientResolver;
@@ -35,7 +37,7 @@ class SendTicketCreatedNotification
                 'recipients_count' => $dashboardUsers->count(),
                 'recipient_ids' => $dashboardUsers->pluck('id')->all(),
             ]);
-            if ($ticket->status == 'need_signature' && $ticket->type == 'periodic'){
+            if ($ticket->status === TicketStatusEnum::NEED_SIGNATURE && $ticket->type === TicketTypeEnum::PERIODIC) {
                 $duplicateExists = $ticket->customer->notifications()
                     ->where('type', TicketEventNotification::class)
                     ->where('data->type', 'ticket')
@@ -79,6 +81,7 @@ class SendTicketCreatedNotification
 
                         // Trigger realtime broadcast (Pusher) without creating a new DB row
                         $notification->toArray($user);
+
                         continue;
                     }
 
@@ -100,4 +103,3 @@ class SendTicketCreatedNotification
         }
     }
 }
-

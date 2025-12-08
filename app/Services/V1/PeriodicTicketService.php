@@ -5,6 +5,7 @@ namespace App\Services\V1;
 use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
 use App\Enum\VisitSourceEnum;
+use App\Events\Api\TicketRequested;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
@@ -15,6 +16,7 @@ use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PeriodicTicketService
 {
@@ -80,13 +82,27 @@ class PeriodicTicketService
             // Generate PDF report
             app(PdfReportService::class)->generateTicketReport($ticket, $visit);
 
-            return $ticket->load([
+            // Load relations including customer for notification
+            $ticket->load([
                 'customer.employee',
                 'productSerial.product',
                 'assignedEngineer.employee',
                 'assignedBranch',
                 'visits.reportForm',
             ]);
+
+            // Fire TicketRequested event to notify customer and dashboard users
+            try {
+                event(new TicketRequested($ticket, $ticket->customer));
+            } catch (\Throwable $e) {
+                Log::error('Failed to fire TicketRequested event for periodic ticket', [
+                    'ticket_id' => $ticket->id ?? null,
+                    'customer_id' => $ticket->customer->id ?? null,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
+            return $ticket;
         });
     }
 
