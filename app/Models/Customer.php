@@ -13,10 +13,15 @@ use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Notifications\Notifiable;
+use Spatie\Image\Enums\CropPosition;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
-class Customer extends Model
+class Customer extends Model implements HasMedia
 {
-    use HasActiveFlag, HasDeviceTokens, HasPhones, Notifiable, SoftDeletes;
+    use HasActiveFlag, HasDeviceTokens, HasPhones,InteractsWithMedia, Notifiable, SoftDeletes;
 
     public $role_label = 'عميل';
 
@@ -86,5 +91,15 @@ class Customer extends Model
     public function getOrganizationLogoAttribute(): ?string
     {
         return $this->organization?->getFirstMediaUrl('images') ?: null;
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('thumb')
+            ->fit(Fit::Crop, 300, 300)
+            ->format('webp');
+
+        $this->addMediaConversion('square-center')
+            ->crop(400, 400, CropPosition::Center);
     }
 }
