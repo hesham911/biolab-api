@@ -14,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\PeriodicTicketService;
 use App\Trait\ApiResponse;
+use GPBMetadata\Google\Api\Auth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 class PeriodicTicketsController extends Controller
@@ -94,8 +95,14 @@ class PeriodicTicketsController extends Controller
      */
     public function productSerials(Request $request): JsonResponse
     {
+        $customer = Customer::query()->where('id',$request->customer_id)->first();
+        $engineer = \auth()->user()->employable;
+
+        $branches = $customer->branches()->where('biolab_branch_id',$engineer->current_branch_id)->pluck('branches.id');
+
         $productSerials = ProductSerial::query()
-            ->whereIn('branch_id',$request->branchs_ids)
+            ->whereIn('branch_id',$branches)
+            ->where('organization_id',$customer->organization_id)
             ->select(['id','product_id','serial_number','status'])
             ->with(['product:name_ar,name_en,id'])
             ->get();
