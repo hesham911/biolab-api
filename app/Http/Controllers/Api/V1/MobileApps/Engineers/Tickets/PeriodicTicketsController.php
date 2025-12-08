@@ -13,17 +13,16 @@ use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\PeriodicTicketService;
-use App\Trait\ApiResponse;
 use GPBMetadata\Google\Api\Auth;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+
 class PeriodicTicketsController extends Controller
 {
-
     public function __construct(
         private PeriodicTicketService $periodicService
     ) {
-        //$this->middleware('auth:api');
+        // $this->middleware('auth:api');
     }
 
     /**
@@ -62,6 +61,7 @@ class PeriodicTicketsController extends Controller
             $data['product_serial_id'],
             $data
         );
+
         return $this->apiResponse(
             'success response',
             'success create Periodic Ticket',
@@ -95,18 +95,22 @@ class PeriodicTicketsController extends Controller
      */
     public function productSerials(Request $request): JsonResponse
     {
-        $customer = Customer::query()->where('id',$request->customer_id)->first();
+        $request->validate([
+            'customer_id' => 'required|exists:customers,id',
+        ]);
+
+        $customer = Customer::query()->findOrFail($request->customer_id);
         $engineer = \auth()->user()->employable;
 
-        $branches = $customer->branches()->where('biolab_branch_id',$engineer->current_branch_id)->pluck('branches.id');
+        $branches = $customer->branches()->where('biolab_branch_id', $engineer->current_branch_id)->pluck('branches.id');
 
         $productSerials = ProductSerial::query()
-            ->whereIn('branch_id',$branches)
-            ->where('organization_id',$customer->organization_id)
-            ->select(['id','product_id','serial_number','status'])
+            ->whereIn('branch_id', $branches)
+            ->where('organization_id', $customer->organization_id)
+            ->select(['id', 'product_id', 'serial_number', 'status'])
             ->with(['product:name_ar,name_en,id'])
             ->get();
-        
+
         return $this->apiResponse(
             'success response',
             'success retrieve productSerials',
@@ -123,7 +127,7 @@ class PeriodicTicketsController extends Controller
     {
         $user = $request->user();
         $engineer = $user->employable;
-        
+
         $from = $request->query('from') ? new \DateTime($request->query('from')) : null;
         $to = $request->query('to') ? new \DateTime($request->query('to')) : null;
 
@@ -145,7 +149,7 @@ class PeriodicTicketsController extends Controller
     {
         $user = $request->user();
         $engineer = $user->employable;
-        
+
         $request->validate([
             'maintenance_data' => 'required|array|min:1',
             'maintenance_data.*.customer_id' => 'required|exists:customers,id',
@@ -159,6 +163,7 @@ class PeriodicTicketsController extends Controller
             $engineer->id,
             $request->input('maintenance_data')
         );
+
         return $this->apiResponse(
             'success response',
             'Periodic maintenance scheduled successfully',
@@ -185,7 +190,7 @@ class PeriodicTicketsController extends Controller
             ])
             ->whereHas('tickets.visits', function ($q) use ($engineer) {
                 $q->where('engineer_id', $engineer->id)
-                    ->where('source',TicketTypeEnum::PERIODIC);
+                    ->where('source', TicketTypeEnum::PERIODIC);
             })
             ->orderByDesc('id')
             ->paginate($perPage);
@@ -210,7 +215,7 @@ class PeriodicTicketsController extends Controller
             'priority',
             'date_from',
             'date_to',
-            'per_page'
+            'per_page',
         ]);
         $query = Ticket::with([
             'productSerial.product',
@@ -218,8 +223,8 @@ class PeriodicTicketsController extends Controller
             'visits.signatures',
         ])
             ->where('customer_id', $customer->id)
-            ->where('type',TicketTypeEnum::PERIODIC)
-            ->whereHas('visits',function ($q) use ($engineer){
+            ->where('type', TicketTypeEnum::PERIODIC)
+            ->whereHas('visits', function ($q) use ($engineer) {
                 $q->where('engineer_id', $engineer->id);
             });
         if ($engineer->current_branch_id) {
@@ -227,6 +232,7 @@ class PeriodicTicketsController extends Controller
         }
 
         $tickets = $query->filter($filters)->paginate($filters['per_page'] ?? 15);
+
         return $this->apiResponse(
             'success',
             'Tickets retrieved successfully',
@@ -251,7 +257,7 @@ class PeriodicTicketsController extends Controller
             'media',
         ])
             ->where('engineer_id', $engineer->id)
-            ->where('ticket_id',$ticket->id)
+            ->where('ticket_id', $ticket->id)
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
