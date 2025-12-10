@@ -12,6 +12,7 @@ use App\Models\ProductSerial;
 use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketReportForm;
+use App\Services\V1\Dashboard\BranchScopeService;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,16 +26,15 @@ class HomeController extends Controller
         $user = $request->user();
         $data = [];
 
-        // Get user's branch IDs for filtering
-        $userBranchIds = $user->branches()->pluck('branch_id');
-        $isSuperAdmin = $userBranchIds->isEmpty();
+        $shouldFilterByBranch = BranchScopeService::shouldFilterByBranch($user);
+        $currentBranchId = BranchScopeService::getCurrentBranchId($user);
 
         // Card: Number of Clients
         if ($user->hasPermissionTo('customer-show')) {
             $customersQuery = Customer::query();
-            if (! $isSuperAdmin) {
-                $customersQuery->whereHas('branches', function ($q) use ($userBranchIds) {
-                    $q->whereIn('branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $customersQuery->whereHas('branches', function ($q) use ($currentBranchId) {
+                    $q->where('branch_id', $currentBranchId);
                 });
             }
             $data['customers_count'] = $customersQuery->count();
@@ -43,9 +43,9 @@ class HomeController extends Controller
         // Card: Number of Engineers
         if ($user->hasPermissionTo('engineer-show')) {
             $engineersQuery = Engineer::query();
-            if (! $isSuperAdmin) {
-                $engineersQuery->whereHas('branches', function ($q) use ($userBranchIds) {
-                    $q->whereIn('branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $engineersQuery->whereHas('branches', function ($q) use ($currentBranchId) {
+                    $q->where('branch_id', $currentBranchId);
                 });
             }
             $data['engineers_count'] = $engineersQuery->count();
@@ -55,9 +55,7 @@ class HomeController extends Controller
         if ($user->hasPermissionTo('ticket-show')) {
             $completedTicketsQuery = Ticket::query()
                 ->where('status', TicketStatusEnum::COMPLETE);
-            if (! $isSuperAdmin) {
-                $completedTicketsQuery->whereIn('assigned_branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($completedTicketsQuery, $user, 'assigned_branch_id');
             $data['completed_tickets_count'] = $completedTicketsQuery->count();
         }
 
@@ -65,9 +63,7 @@ class HomeController extends Controller
         if ($user->hasPermissionTo('ticket-show')) {
             $incompleteTicketsQuery = Ticket::query()
                 ->where('status', TicketStatusEnum::INCOMPLETE);
-            if (! $isSuperAdmin) {
-                $incompleteTicketsQuery->whereIn('assigned_branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($incompleteTicketsQuery, $user, 'assigned_branch_id');
             $data['incomplete_tickets_count'] = $incompleteTicketsQuery->count();
         }
 
@@ -75,9 +71,7 @@ class HomeController extends Controller
         if ($user->hasPermissionTo('sales-ticket-show')) {
             $completedSalesOrdersQuery = SalesOrder::query()
                 ->where('status', SalesOrderStatusEnum::DELIVERED);
-            if (! $isSuperAdmin) {
-                $completedSalesOrdersQuery->whereIn('branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($completedSalesOrdersQuery, $user, 'branch_id');
             $data['completed_sales_orders_count'] = $completedSalesOrdersQuery->count();
         }
 
@@ -85,9 +79,7 @@ class HomeController extends Controller
         if ($user->hasPermissionTo('sales-ticket-show')) {
             $incompleteSalesOrdersQuery = SalesOrder::query()
                 ->whereNotIn('status', [SalesOrderStatusEnum::DELIVERED, SalesOrderStatusEnum::CANCELLED]);
-            if (! $isSuperAdmin) {
-                $incompleteSalesOrdersQuery->whereIn('branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($incompleteSalesOrdersQuery, $user, 'branch_id');
             $data['incomplete_sales_orders_count'] = $incompleteSalesOrdersQuery->count();
         }
 
@@ -102,8 +94,8 @@ class HomeController extends Controller
                 ->orderByDesc('tickets_count')
                 ->limit(10);
 
-            if (! $isSuperAdmin) {
-                $equipmentQuery->whereIn('tickets.assigned_branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $equipmentQuery->where('tickets.assigned_branch_id', $currentBranchId);
             }
 
             $data['top_equipment'] = $equipmentQuery->get()->map(function ($item) {
@@ -128,8 +120,8 @@ class HomeController extends Controller
                 ->orderByDesc('tickets_count')
                 ->limit(10);
 
-            if (! $isSuperAdmin) {
-                $branchesQuery->whereIn('branches.id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $branchesQuery->where('branches.id', $currentBranchId);
             }
 
             $data['top_branches'] = $branchesQuery->get()->map(function ($item) {
@@ -157,9 +149,9 @@ class HomeController extends Controller
                 ->orderByDesc('tickets_count')
                 ->limit(10);
 
-            if (! $isSuperAdmin) {
-                $engineersQuery->whereHas('branches', function ($q) use ($userBranchIds) {
-                    $q->whereIn('branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $engineersQuery->whereHas('branches', function ($q) use ($currentBranchId) {
+                    $q->where('branch_id', $currentBranchId);
                 });
             }
 
@@ -183,9 +175,9 @@ class HomeController extends Controller
                 ->limit(10);
 
             // Filter by user's branches through ticket visits
-            if (! $isSuperAdmin) {
-                $actionsQuery->whereHas('ticketVisit.ticket', function ($q) use ($userBranchIds) {
-                    $q->whereIn('assigned_branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $actionsQuery->whereHas('ticketVisit.ticket', function ($q) use ($currentBranchId) {
+                    $q->where('assigned_branch_id', $currentBranchId);
                 });
             }
 
@@ -200,9 +192,9 @@ class HomeController extends Controller
             $actionsTakenQuery = TicketReportForm::query()
                 ->whereNotNull('actions_taken');
 
-            if (! $isSuperAdmin) {
-                $actionsTakenQuery->whereHas('ticketVisit.ticket', function ($q) use ($userBranchIds) {
-                    $q->whereIn('assigned_branch_id', $userBranchIds);
+            if ($shouldFilterByBranch) {
+                $actionsTakenQuery->whereHas('ticketVisit.ticket', function ($q) use ($currentBranchId) {
+                    $q->where('assigned_branch_id', $currentBranchId);
                 });
             }
 
@@ -246,9 +238,7 @@ class HomeController extends Controller
                 ->orderByDesc('id')
                 ->limit(10);
 
-            if (! $isSuperAdmin) {
-                $recentTicketsQuery->whereIn('assigned_branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($recentTicketsQuery, $user, 'assigned_branch_id');
 
             $data['recent_tickets'] = $recentTicketsQuery->get()->map(function ($ticket) {
                 return [
@@ -271,9 +261,7 @@ class HomeController extends Controller
                 ->orderByDesc('id')
                 ->limit(10);
 
-            if (! $isSuperAdmin) {
-                $recentSalesTicketsQuery->whereIn('branch_id', $userBranchIds);
-            }
+            BranchScopeService::applyBranchScope($recentSalesTicketsQuery, $user, 'branch_id');
 
             $data['recent_sales_tickets'] = $recentSalesTicketsQuery->get()->map(function ($order) {
                 return [

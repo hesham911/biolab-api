@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Admins;
 
 use App\Actions\Auth\IssueTempPassword;
 use App\Actions\ToggleActive;
+use App\Enum\AdminTypesEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\V1\Admin\SelectBranchRequest;
 use App\Http\Requests\V1\Admin\StoreAdminRequest;
 use App\Http\Requests\V1\Admin\UpdateAdminRequest;
 use App\Http\Resources\V1\Admins\AdminResource;
@@ -12,6 +14,7 @@ use App\Models\User;
 use App\Services\V1\Delete\UserDeletionService;
 use App\Services\V1\Media\UpdateImageService;
 use App\Services\V1\Media\UploadImageService;
+use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -63,7 +66,7 @@ class AdminsController extends Controller
             );
         }
 
-        $data = $admin->load(['media', 'roles']);
+        $data = $admin->load(['media', 'roles', 'phones', 'adminBranches']);
 
         return $this->apiResponse(
             'success Data return',
@@ -74,7 +77,7 @@ class AdminsController extends Controller
         );
     }
 
-    public function store(StoreAdminRequest $request, IssueTempPassword $issue): JsonResponse
+    public function store(StoreAdminRequest $request, IssueTempPassword $issue, PhoneService $phones): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('admin-create')) {
             return $this->apiResponse(
@@ -86,7 +89,7 @@ class AdminsController extends Controller
             );
         }
 
-        $data = $request->safe()->except(['image', 'role']);
+        $data = $request->safe()->except(['image', 'role', 'phones', 'branches']);
         $password = Str::random(8);
         $data['password'] = bcrypt($password);
 
@@ -114,17 +117,31 @@ class AdminsController extends Controller
         if ($request->has('role')) {
             $admin->assignRole($request->role);
         }
+        if ($request->has('phones')) {
+            $phones->addMany($admin, $request->phones ?? []);
+        }
+
+        if ($admin->type === \App\Enum\AdminTypesEnum::BranchADMIN->value && $request->has('branches')) {
+            $pivotData = [];
+            foreach ($request->branches as $branchId) {
+                $pivotData[$branchId] = [
+                    'assigned_by' => $request->user()->id,
+                    'assigned_at' => now(),
+                ];
+            }
+            $admin->adminBranches()->attach($pivotData);
+        }
 
         return $this->apiResponse(
             'success Data return',
             __('admins.responses.create'),
             null,
-            new AdminResource($admin->load('media')),
+            new AdminResource($admin->load(['media', 'adminBranches'])),
             201
         );
     }
 
-    public function update(UpdateAdminRequest $request, User $admin): JsonResponse
+    public function update(UpdateAdminRequest $request, User $admin, PhoneService $phones): JsonResponse
     {
         if (! $request->user()->hasPermissionTo('admin-update')) {
             return $this->apiResponse(
@@ -136,7 +153,7 @@ class AdminsController extends Controller
             );
         }
 
-        $admin->update($request->safe()->except(['image', 'role']));
+        $admin->update($request->safe()->except(['image', 'role', 'branches']));
 
         if ($request->hasFile('image')) {
             $this->updater->handle(
@@ -151,11 +168,40 @@ class AdminsController extends Controller
             $admin->syncRoles($request->role);
         }
 
+        if ($request->has('phones')) {
+            $admin->phones()->delete();
+
+            $phonesData = $request->validated('phones', []);
+            $phones->addMany($admin, $phonesData);
+            if (! $admin->phones()->where('is_primary', true)->exists()) {
+                $firstId = $admin->phones()->value('id');
+                if ($firstId) {
+                    $admin->phones()->update(['is_primary' => false]);
+                    $admin->phones()->whereKey($firstId)->update(['is_primary' => true]);
+                }
+            }
+        }
+
+        if ($request->has('branches')) {
+            if ($admin->type === \App\Enum\AdminTypesEnum::BranchADMIN->value) {
+                $pivotData = [];
+                foreach ($request->branches as $branchId) {
+                    $pivotData[$branchId] = [
+                        'assigned_by' => $request->user()->id,
+                        'assigned_at' => now(),
+                    ];
+                }
+                $admin->adminBranches()->sync($pivotData);
+            } else {
+                $admin->adminBranches()->detach();
+            }
+        }
+
         return $this->apiResponse(
             'success Data return',
             __('admins.responses.update'),
             null,
-            new AdminResource($admin->load('media')),
+            new AdminResource($admin->load(['media', 'adminBranches'])),
             200
         );
     }
@@ -250,6 +296,31 @@ class AdminsController extends Controller
             __('admins.responses.delete') ?? 'تم الحذف بنجاح',
             null,
             null,
+            200
+        );
+    }
+
+    public function selectBranch(SelectBranchRequest $request): JsonResponse
+    {
+        $admin = $request->user();
+
+        if ($admin->type !== AdminTypesEnum::BranchADMIN->value) {
+            return $this->apiResponse(
+                'error',
+                __('admins.responses.not_branch_admin'),
+                [__('admins.responses.not_branch_admin')],
+                null,
+                403
+            );
+        }
+
+        $admin->update(['current_branch_id' => $request->validated('branch_id')]);
+
+        return $this->apiResponse(
+            'success Data return',
+            __('admins.responses.branch_selected'),
+            null,
+            new AdminResource($admin->load(['currentBranch', 'adminBranches'])),
             200
         );
     }

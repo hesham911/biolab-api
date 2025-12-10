@@ -158,7 +158,7 @@ class AuthController extends Controller
     public function myProfile(Request $request): JsonResponse
     {
         $admin = Auth::user();
-        $data = $admin->load(['media','phones']);
+        $data = $admin->load(['media','phones','adminBranches','currentBranch','roles','roles.permissions']);
 
         return $this->apiResponse(
             'success Data return',

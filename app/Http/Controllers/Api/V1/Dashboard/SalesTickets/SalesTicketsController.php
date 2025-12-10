@@ -7,6 +7,7 @@ use App\Http\Requests\V1\SalesTickets\Dashboard\AssignDeliveryRequest;
 use App\Http\Requests\V1\SalesTickets\Dashboard\CreateOrderRequest;
 use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
 use App\Models\SalesOrder;
+use App\Services\V1\Dashboard\BranchScopeService;
 use App\Services\V1\Delete\SalesOrderDeletionService;
 use App\Services\V1\SalesTickets\SalesOrderWorkflowService;
 use Illuminate\Http\JsonResponse;
@@ -31,6 +32,9 @@ class SalesTicketsController extends Controller
         }
 
         $q = SalesOrder::query()->with(['customer', 'branch', 'seller', 'exhibition', 'stocker', 'delivery', 'items.product', 'items.productSerial']);
+
+        BranchScopeService::applyBranchScope($q, $request->user(), 'branch_id');
+
         if ($request->filled('status')) {
             $q->where('status', $request->string('status'));
         }

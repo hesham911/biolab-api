@@ -13,7 +13,13 @@ return new class extends Migration
     {
         Schema::create('branch_user', function (Blueprint $table) {
             $table->id();
+            $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+            $table->foreignId('branch_id')->constrained('branches')->cascadeOnDelete();
+            $table->foreignId('assigned_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestamp('assigned_at')->nullable();
             $table->timestamps();
+
+            $table->unique(['user_id', 'branch_id']);
         });
     }
 

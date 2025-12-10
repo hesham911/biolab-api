@@ -68,8 +68,9 @@ Route::prefix('v1/dashboard')->group(function () {
         // Start Admins routes
         Route::prefix('admins')->controller(AdminsController::class)->group(function () {
             Route::get('/', 'index')->name('admins.index');
-            Route::get('/{admin}', 'show')->name('admin.show');
             Route::post('/', 'store')->name('admin.store');
+            Route::post('/select-branch', 'selectBranch')->name('admins.select-branch');
+            Route::get('/{admin}', 'show')->name('admin.show');
             Route::post('/{admin}', 'update')->name('admin.update');
             Route::patch('/status/{admin}', 'updateStatus')->name('admin.update.status');
             Route::post('/{admin}/send-password', 'sendPassword')->name('admins.send-password');

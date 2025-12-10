@@ -161,4 +161,11 @@ class Branch extends Model implements HasMedia
     {
         return $this->city?->name ?? null;
     }
+
+    public function admins(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'branch_user')
+            ->withTimestamps()
+            ->withPivot('assigned_by', 'assigned_at');
+    }
 }

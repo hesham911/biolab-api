@@ -10,6 +10,7 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
+use App\Services\V1\Dashboard\BranchScopeService;
 use App\Services\V1\Delete\TicketDeletionService;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
@@ -46,29 +47,17 @@ class TicketsController extends Controller
 
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'customer_id', 'product_id', 'date_from', 'date_to', 'search', 'per_page']);
 
-        // Apply authorization filters based on user role
-        if ($user->type == 'super-admin') {
+        $query = Ticket::with([
+            'customer.employee',
+            'productSerial.product',
+            'assignedEngineer.employee',
+            'assignedBranch',
+            'clientRequestDetails',
+        ]);
 
-            // Super admin can see all tickets
-            $tickets = Ticket::with([
-                'customer.employee',
-                'productSerial.product',
-                'assignedEngineer.employee',
-                'assignedBranch',
-                'clientRequestDetails',
-                // 'media'
-            ])->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
-        } else {
-            $branchIds = $user->branches()->pluck('branch_id');
-            $tickets = Ticket::with([
-                'customer.employee',
-                'productSerial.product',
-                'assignedEngineer.employee.',
-                'assignedBranch',
-                'clientRequestDetails',
-                // 'media'
-            ])->whereIn('assigned_branch_id', $branchIds)->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
-        }
+        BranchScopeService::applyBranchScope($query, $user, 'assigned_branch_id');
+
+        $tickets = $query->orderByDesc('id')->filter($filters)->paginate($filters['per_page'] ?? 15);
 
         return $this->apiResponse(
             'success Data return',
@@ -216,15 +205,9 @@ class TicketsController extends Controller
         $user = $request->user();
 
         $query = Customer::query()
-            ->whereHas('tickets');
-
-        // If not super-admin, filter by user's branches
-        if ($user->type !== 'super-admin') {
-            $branchIds = $user->branches()->pluck('branch_id');
-            $query->whereHas('tickets', function ($q) use ($branchIds) {
-                $q->whereIn('assigned_branch_id', $branchIds);
+            ->whereHas('tickets', function ($q) use ($user) {
+                BranchScopeService::applyBranchScope($q, $user, 'assigned_branch_id');
             });
-        }
 
         $customers = $query
             ->with('employee:id,name,employable_id,employable_type')
@@ -256,15 +239,9 @@ class TicketsController extends Controller
         $user = $request->user();
 
         $query = Product::query()
-            ->whereHas('serials.tickets');
-
-        // If not super-admin, filter by user's branches
-        if ($user->type !== 'super-admin') {
-            $branchIds = $user->branches()->pluck('branch_id');
-            $query->whereHas('serials.tickets', function ($q) use ($branchIds) {
-                $q->whereIn('assigned_branch_id', $branchIds);
+            ->whereHas('serials.tickets', function ($q) use ($user) {
+                BranchScopeService::applyBranchScope($q, $user, 'assigned_branch_id');
             });
-        }
 
         $products = $query
             ->select('id', 'name_en', 'name_ar')

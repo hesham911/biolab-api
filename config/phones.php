@@ -1,4 +1,5 @@
 <?php
+
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
@@ -17,15 +18,13 @@ return [
     */
 
     'owners' => [
-        'branches'   => Branch::class,
-        'customers'  => Customer::class,
-        'engineers'  => Engineer::class,
+        'branches' => Branch::class,
+        'customers' => Customer::class,
+        'engineers' => Engineer::class,
     ],
 
-
-    'types' => ['mobile','landline','whatsapp','fax','other'],
+    'types' => ['mobile', 'landline', 'whatsapp', 'fax', 'other'],
 
     'default_country' => 'YE',
-
 
 ];

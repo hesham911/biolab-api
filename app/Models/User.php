@@ -9,6 +9,8 @@ use App\Trait\HasDeviceTokens;
 use App\Trait\HasLoginMeta;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -37,6 +39,7 @@ class User extends Authenticatable implements HasMedia
         'password',
         'is_active',
         'type',
+        'current_branch_id',
     ];
 
     /**
@@ -61,6 +64,18 @@ class User extends Authenticatable implements HasMedia
             'password' => 'hashed',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function adminBranches(): BelongsToMany
+    {
+        return $this->belongsToMany(Branch::class, 'branch_user')
+            ->withTimestamps()
+            ->withPivot('assigned_by', 'assigned_at');
+    }
+
+    public function currentBranch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class, 'current_branch_id');
     }
 
     public function registerMediaCollections(): void
