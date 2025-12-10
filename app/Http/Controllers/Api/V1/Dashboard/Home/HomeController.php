@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
+use App\Models\ReceivedByOption;
 use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketReportForm;
@@ -164,71 +165,41 @@ class HomeController extends Controller
             });
         }
 
-        // Flow Chart: Top Actions/Treatments during Engineer Visits
+        // Flow Chart: Received By Options with Orders Count
         if ($user->hasPermissionTo('ticket-show')) {
-            $actionsQuery = TicketReportForm::query()
-                ->selectRaw('action, COUNT(*) as count')
-                ->whereNotNull('action')
-                ->where('action', '!=', '')
-                ->groupBy('action')
-                ->orderByDesc('count')
-                ->limit(10);
+            // Get all active received_by_options
+            $receivedByOptionsQuery = ReceivedByOption::query()
+                ->where('is_active', true)
+                ->orderByRaw('COALESCE(sort, 999999) ASC')
+                ->orderBy('id');
 
-            // Filter by user's branches through ticket visits
-            if ($shouldFilterByBranch) {
-                $actionsQuery->whereHas('ticketVisit.ticket', function ($q) use ($currentBranchId) {
-                    $q->where('assigned_branch_id', $currentBranchId);
-                });
-            }
+            $receivedByOptions = $receivedByOptionsQuery->get();
 
-            $actionsFromField = $actionsQuery->get()->map(function ($item) {
+            // Count orders (ticket visits) for each received_by_option
+            $data['received_by_options_stats'] = $receivedByOptions->map(function ($option) use ($shouldFilterByBranch, $currentBranchId) {
+                $countQuery = TicketReportForm::query()
+                    ->whereJsonContains('received_by', $option->id);
+
+                // Filter by user's branches through ticket visits
+                if ($shouldFilterByBranch) {
+                    $countQuery->whereHas('ticketVisit.ticket', function ($q) use ($currentBranchId) {
+                        $q->where('assigned_branch_id', $currentBranchId);
+                    });
+                }
+
+                $ordersCount = $countQuery->count();
+
                 return [
-                    'action' => $item->action,
-                    'count' => (int) $item->count,
+                    'id' => $option->id,
+                    'label_ar' => $option->options_ar ?? $option->options ?? '',
+                    'label_en' => $option->options_en ?? $option->options ?? '',
+                    'label' => $option->options, // Locale-aware
+                    'orders_count' => (int) $ordersCount,
                 ];
-            });
+            })->sortByDesc('orders_count')->values();
 
-            // Also get from actions_taken JSON field
-            $actionsTakenQuery = TicketReportForm::query()
-                ->whereNotNull('actions_taken');
-
-            if ($shouldFilterByBranch) {
-                $actionsTakenQuery->whereHas('ticketVisit.ticket', function ($q) use ($currentBranchId) {
-                    $q->where('assigned_branch_id', $currentBranchId);
-                });
-            }
-
-            $actionsFromJson = $actionsTakenQuery->get()
-                ->flatMap(function ($form) {
-                    $actions = $form->actions_taken ?? [];
-
-                    return is_array($actions) ? $actions : [];
-                })
-                ->filter()
-                ->countBy();
-
-            // Merge results
-            $mergedActions = [];
-            foreach ($actionsFromField as $item) {
-                $action = $item['action'];
-                $mergedActions[$action] = ($mergedActions[$action] ?? 0) + $item['count'];
-            }
-
-            foreach ($actionsFromJson as $action => $count) {
-                $mergedActions[$action] = ($mergedActions[$action] ?? 0) + $count;
-            }
-
-            // Sort and limit
-            arsort($mergedActions);
-            $data['top_actions'] = collect($mergedActions)
-                ->take(10)
-                ->map(function ($count, $action) {
-                    return [
-                        'action' => $action,
-                        'count' => $count,
-                    ];
-                })
-                ->values();
+            // Keep top_actions for backward compatibility (empty array)
+            $data['top_actions'] = [];
         }
 
         // Recent Maintenance Tickets (Last 10)
