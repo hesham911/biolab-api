@@ -290,6 +290,16 @@ class OldReportsController
 
     public function VisitTicketsReport(Request $request): JsonResponse
     {
+        // Check permission
+        if (!$request->user()->hasPermissionTo('report-show')) {
+            return $this->apiResponse(
+                statusMessage: 'error',
+                message: 'ليس لديك صلاحية لعرض تقارير الصيانة',
+                data: null,
+                status: 403
+            );
+        }
+
         $query = $this->buildVisitTicketsQuery($request);
 
         // Get stats (without pagination)
@@ -341,6 +351,15 @@ class OldReportsController
      */
     public function exportVisitTicketsReport(Request $request)
     {
+        // Check permission
+        if (!$request->user()->hasPermissionTo('download-report')) {
+            return response()->json([
+                'statusMessage' => 'error',
+                'message' => 'ليس لديك صلاحية لتحميل التقارير',
+                'data' => null,
+            ], 403);
+        }
+
         $query = $this->buildVisitTicketsQuery($request);
         
         // Get all visits (no pagination for export)
@@ -543,6 +562,16 @@ class OldReportsController
      */
     public function salesOrdersReport(Request $request): JsonResponse
     {
+        // Check permission
+        if (!$request->user()->hasPermissionTo('report-show-sales')) {
+            return $this->apiResponse(
+                statusMessage: 'error',
+                message: 'ليس لديك صلاحية لعرض تقارير المبيعات',
+                data: null,
+                status: 403
+            );
+        }
+
         $query = $this->buildSalesOrdersQuery($request);
 
         // Stats (without pagination)
@@ -590,6 +619,15 @@ class OldReportsController
      */
     public function exportSalesOrdersReport(Request $request)
     {
+        // Check permission
+        if (!$request->user()->hasPermissionTo('download-report')) {
+            return response()->json([
+                'statusMessage' => 'error',
+                'message' => 'ليس لديك صلاحية لتحميل التقارير',
+                'data' => null,
+            ], 403);
+        }
+
         $query = $this->buildSalesOrdersQuery($request);
         $orders = $query->orderBy('created_at', 'desc')->get();
 

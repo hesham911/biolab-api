@@ -738,8 +738,34 @@ class PermissionsSeeder extends Seeder
         Permission::query()->insert([
             [
                 'name' => 'report-show',
-                'slug_en' => 'View Reports',
-                'slug_ar' => 'عرض التقارير',
+                'slug_en' => 'View Reports maintain',
+                'slug_ar' => 'عرض التقارير الصيانه',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'reports',
+                'group_label_ar' => 'التقارير',
+                'group_label_en' => 'Reports',
+            ],
+        ]);
+
+        Permission::query()->insert([
+            [
+                'name' => 'report-show-sales',
+                'slug_en' => 'View Reports sales',
+                'slug_ar' => 'عرض التقارير المبيعات',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'reports',
+                'group_label_ar' => 'التقارير',
+                'group_label_en' => 'Reports',
+            ],
+        ]);
+
+        Permission::query()->insert([
+            [
+                'name' => 'download-report',
+                'slug_en' => 'download Reports',
+                'slug_ar' => 'تحميل التقارير',
                 'guard_name' => 'api',
                 'type' => PermissionTypesEnum::ALL,
                 'group' => 'reports',
