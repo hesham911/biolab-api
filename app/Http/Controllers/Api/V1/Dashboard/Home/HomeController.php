@@ -34,7 +34,7 @@ class HomeController extends Controller
             $customersQuery = Customer::query();
             if ($shouldFilterByBranch) {
                 $customersQuery->whereHas('branches', function ($q) use ($currentBranchId) {
-                    $q->where('branch_id', $currentBranchId);
+                    $q->where('biolab_branch_id', $currentBranchId);
                 });
             }
             $data['customers_count'] = $customersQuery->count();

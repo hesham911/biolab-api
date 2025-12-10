@@ -17,9 +17,17 @@ class ReceivedByOptionController extends Controller
         private readonly ReceivedByOptionDeletionService $deletionService,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', ReceivedByOption::class);
+        if (! $request->user()->hasPermissionTo('received-by-option-show')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         $options = ReceivedByOption::query()
             ->orderBy('options_en')
@@ -32,7 +40,15 @@ class ReceivedByOptionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $this->authorize('create', ReceivedByOption::class);
+        if (! $request->user()->hasPermissionTo('received-by-option-create')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         $data = $request->validate([
             'options_en' => 'required_without:options_ar|nullable|string|max:255',
@@ -51,7 +67,15 @@ class ReceivedByOptionController extends Controller
 
     public function update(Request $request, ReceivedByOption $receivedByOption): JsonResponse
     {
-        $this->authorize('update', $receivedByOption);
+        if (! $request->user()->hasPermissionTo('received-by-option-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         $data = $request->validate([
             'options_en' => 'required_without:options_ar|nullable|string|max:255',
@@ -68,9 +92,17 @@ class ReceivedByOptionController extends Controller
         return $this->apiResponse('success', null, null, $receivedByOption->fresh());
     }
 
-    public function destroy(ReceivedByOption $receivedByOption): JsonResponse
+    public function destroy(Request$request, ReceivedByOption $receivedByOption): JsonResponse
     {
-        $this->authorize('delete', $receivedByOption);
+        if (! $request->user()->hasPermissionTo('received-by-option-delete')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
 
         if (! $this->deletionService->canDelete($receivedByOption)) {
             $errors = $this->deletionService->getDeletionErrors($receivedByOption);
