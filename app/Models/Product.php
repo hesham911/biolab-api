@@ -34,7 +34,7 @@ class Product extends Model implements HasMedia
 
     public function manufacturer(): BelongsTo
     {
-        return $this->belongsTo(Manufacturer::class);
+        return $this->belongsTo(Manufacturer::class,'manufacturer_id');
     }
 
     public function registerMediaConversions(?Media $media = null): void

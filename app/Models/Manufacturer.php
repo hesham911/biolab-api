@@ -23,7 +23,7 @@ class Manufacturer extends Model implements HasMedia
 
     public function products(): HasMany
     {
-        return $this->hasMany(Product::class);
+        return $this->hasMany(Product::class,'manufacturer_id');
     }
 
     public function registerMediaConversions(?Media $media = null): void
