@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\Branches\BranchResource;
+use App\Models\Branch;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ class EngineerWorkBranchController extends Controller
         $user = $request->user();
         $engineer = $user->employable;
         $branches = $engineer->branches()
-            ->where('organization_id',1)
+            ->where('organization_id', 1)
             ->where('is_active', true)
             ->with(['city', 'state'])
             ->get();
@@ -36,11 +37,13 @@ class EngineerWorkBranchController extends Controller
      */
     public function select(Request $request): JsonResponse
     {
+
         $request->validate([
             'branch_id' => 'required|exists:branches,id',
         ]);
 
         $user = $request->user();
+
         $engineer = $user->employable;
         $branchId = (int) $request->input('branch_id');
 
@@ -53,6 +56,7 @@ class EngineerWorkBranchController extends Controller
 
         // Update current branch
         $engineer->update(['current_branch_id' => $branchId]);
+        $branch = Branch::query()->where('id', $branchId)->first();
 
         return $this->apiResponse(
             'success',
@@ -60,7 +64,7 @@ class EngineerWorkBranchController extends Controller
             null,
             [
                 'current_branch_id' => $branchId,
-                'current_branch' => new BranchResource($engineer->currentBranch),
+                'current_branch' => new BranchResource($branch),
             ]
         );
     }
@@ -75,7 +79,7 @@ class EngineerWorkBranchController extends Controller
 
         $engineer->load('currentBranch.city', 'currentBranch.state');
 
-        if (!$engineer->current_branch_id || !$engineer->currentBranch) {
+        if (! $engineer->current_branch_id || ! $engineer->currentBranch) {
             return $this->apiResponse(
                 'success',
                 'No branch selected',
@@ -109,14 +113,14 @@ class EngineerWorkBranchController extends Controller
             );
         }
         $engineer = $request->user()->employable;
-        if (!$engineer){
+        if (! $engineer) {
             return $this->validationApiResponse(
                 statusMessage: 'fail',
                 errors: ['engineer is not found'],
                 status: 404
             );
         }
-        if (!$engineer->current_branch_id){
+        if (! $engineer->current_branch_id) {
             return $this->validationApiResponse(
                 statusMessage: 'fail',
                 errors: ['need current branch'],
@@ -124,10 +128,10 @@ class EngineerWorkBranchController extends Controller
             );
         }
         DB::table('branchables')
-            ->where('branch_id',$engineer->current_branch_id)
-            ->where('branchable_type','App\Models\Seller')
-            ->where('branchable_id',$engineer->id)->update([
-                'is_available'=> $request->is_available
+            ->where('branch_id', $engineer->current_branch_id)
+            ->where('branchable_type', 'App\Models\Seller')
+            ->where('branchable_id', $engineer->id)->update([
+                'is_available' => $request->is_available,
             ]);
 
         return $this->apiResponse(
@@ -138,4 +142,3 @@ class EngineerWorkBranchController extends Controller
         );
     }
 }
-

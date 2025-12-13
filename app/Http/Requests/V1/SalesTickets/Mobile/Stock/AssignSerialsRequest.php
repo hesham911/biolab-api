@@ -10,13 +10,17 @@ class AssignSerialsRequest extends FormRequest
 {
     use ApiResponse;
 
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
         return [
-            'items' => ['required','array','min:1'],
-            'items.*.product_serial_id' => ['required','integer','exists:product_serials,id'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.id' => ['required', 'integer', 'exists:sales_order_items,id'],
+            'items.*.product_serial_id' => ['required', 'integer', 'exists:product_serials,id'],
         ];
     }
 
@@ -25,5 +29,3 @@ class AssignSerialsRequest extends FormRequest
         return $this->validationApiResponse('validation fail', $validator->errors());
     }
 }
-
-

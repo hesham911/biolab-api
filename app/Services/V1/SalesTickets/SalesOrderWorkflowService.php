@@ -12,11 +12,11 @@ use App\Models\SalesOrderEvent;
 use App\Models\SalesOrderItem;
 use App\Trait\ApiResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class SalesOrderWorkflowService
 {
     use ApiResponse;
+
     public function createFromDashboard(array $payload): SalesOrder
     {
         return DB::transaction(function () use ($payload) {
@@ -26,11 +26,11 @@ class SalesOrderWorkflowService
             $order->store_assigned_at = now();
             $order->save();
             $this->log($order, null, $order->status->value, 'admin', $payload['created_by_id'] ?? null, 'Created from dashboard');
-            
+
             // Fire created event
             event(new SalesOrderCreated($order));
-            
-            return $order->load(['items.product','items.productSerial','customer','branch','delivery','seller','exhibition','stocker']);
+
+            return $order->load(['items.product', 'items.productSerial', 'customer', 'branch', 'delivery', 'seller', 'exhibition', 'stocker']);
         });
     }
 
@@ -38,37 +38,55 @@ class SalesOrderWorkflowService
     {
         return DB::transaction(function () use ($payload) {
             $order = $this->newOrder($payload, 'seller');
-            $this->attachItemsAndReserveSerials($order, $payload['items'] ?? []);
-            $order->status = SalesOrderStatusEnum::TO_EXHIBITION;
+            $this->attachItemsWithoutSerials($order, $payload['items'] ?? []);
+
+            $type = $payload['type'] ?? null;
+
+            if ($type === 'biolab') {
+                $order->status = SalesOrderStatusEnum::TO_STORE;
+                $order->store_assigned_at = now();
+            } else {
+                $order->status = SalesOrderStatusEnum::TO_EXHIBITION;
+                $order->exhibition_assigned_at = $order->exhibition_id ? now() : null;
+            }
+
             $order->save();
-            $this->log($order, null, $order->status->value, 'seller', $payload['seller_id'] ?? null, 'Created from seller app');
-            
+
+            $this->log(
+                $order,
+                null,
+                $order->status->value,
+                'seller',
+                $payload['seller_id'] ?? null,
+                $payload['notes'] ?? 'Created from seller app'
+            );
+
             // Fire created event
             event(new SalesOrderCreated($order));
-            
-            return $order->load(['items.product','items.productSerial']);
+
+            return $order->load(['items.product', 'items.productSerial']);
         });
     }
 
-    public function forwardToStore(SalesOrder $order, int $stockerId = null, ?string $note = null, $status = null): SalesOrder
+    public function forwardToStore(SalesOrder $order, ?int $stockerId = null, ?string $note = null, $status = null): SalesOrder
     {
 
-        return DB::transaction(function () use ($order, $stockerId, $note,$status) {
+        return DB::transaction(function () use ($order, $stockerId, $note, $status) {
             $from = $order->status->value;
             $order->status = $status ?? SalesOrderStatusEnum::TO_STORE;
             $order->stocker_id = $stockerId ?? null;
             $order->store_assigned_at = now();
             $order->save();
             $this->log($order, $from, $order->status->value, 'exhibition', $order->exhibition_id, $note);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
 
-    public function assignDelivery(SalesOrder $order, int $deliveryId, ?string $note = null, $status =null): SalesOrder
+    public function assignDelivery(SalesOrder $order, int $deliveryId, ?string $note = null, $status = null): SalesOrder
     {
         return DB::transaction(function () use ($order, $deliveryId, $note, $status) {
             $from = $order->status->value;
@@ -77,10 +95,10 @@ class SalesOrderWorkflowService
             $order->delivery_assigned_at = now();
             $order->save();
             $this->log($order, $from, $order->status->value, 'stocker', $order->stocker_id, $note);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
@@ -94,13 +112,15 @@ class SalesOrderWorkflowService
             $order->save();
             // serials -> SHIPPED
             foreach ($order->items as $item) {
-                $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::SHIPPED);
+                if ($item->product_serial_id) {
+                    $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::SHIPPED);
+                }
             }
             $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
@@ -114,13 +134,15 @@ class SalesOrderWorkflowService
             $order->save();
             // serials -> DELIVERED
             foreach ($order->items as $item) {
-                $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::DELIVERED);
+                if ($item->product_serial_id) {
+                    $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::DELIVERED);
+                }
             }
             $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
@@ -133,10 +155,10 @@ class SalesOrderWorkflowService
             $order->hold_reason = $reason;
             $order->save();
             $this->log($order, $from, $order->status->value, 'admin', null, $reason);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
@@ -150,13 +172,15 @@ class SalesOrderWorkflowService
             $order->save();
             // release serials back to AVAILABLE
             foreach ($order->items as $item) {
-                $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::AVAILABLE);
+                if ($item->product_serial_id) {
+                    $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::AVAILABLE);
+                }
             }
             $this->log($order, $from, $order->status->value, 'admin', null, $reason);
-            
+
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
-            
+
             return $order;
         });
     }
@@ -165,17 +189,18 @@ class SalesOrderWorkflowService
     protected function newOrder(array $payload, string $source): SalesOrder
     {
         $code = $payload['code'] ?? $this->nextCode();
-        $order = new SalesOrder();
+        $order = new SalesOrder;
         $order->fill([
             'code' => $code,
             'source' => $source,
+            'type' => $payload['type'] ?? null,
             'customer_id' => $payload['customer_id'],
             'branch_id' => $payload['branch_id'] ?? null,
             'seller_id' => $payload['seller_id'] ?? null,
             'exhibition_id' => $payload['exhibition_id'] ?? null,
             'stocker_id' => $payload['stocker_id'] ?? null,
             'delivery_id' => $payload['delivery_id'] ?? null,
-            'exhibition_assigned_at' => $payload['exhibition_id'] ? now() : null,
+            'exhibition_assigned_at' => ($payload['exhibition_id'] ?? null) ? now() : null,
             'priority' => $payload['priority'] ?? 'normal',
             'notes' => $payload['notes'] ?? null,
             'requested_at' => now(),
@@ -183,7 +208,20 @@ class SalesOrderWorkflowService
         ]);
         $order->status = SalesOrderStatusEnum::NEW;
         $order->save();
+
         return $order;
+    }
+
+    protected function attachItemsWithoutSerials(SalesOrder $order, array $items): void
+    {
+        foreach ($items as $item) {
+            SalesOrderItem::query()->create([
+                'sales_order_id' => $order->id,
+                'product_id' => $item['product_id'],
+                'product_serial_id' => $item['product_serial_id'] ?? null,
+                'notes' => $item['notes'] ?? null,
+            ]);
+        }
     }
 
     protected function attachItemsAndReserveSerials(SalesOrder $order, array $items): void
@@ -193,7 +231,7 @@ class SalesOrderWorkflowService
             /** @var ProductSerial $serial */
             $serial = ProductSerial::query()->lockForUpdate()->findOrFail($item['product_serial_id']);
             if ($serial->status !== ProductSerialsStatusEnum::AVAILABLE->value) {
-               $this->validationApiResponse('fail to create order',[__('products_serials.responses.unavailable')],400);
+                $this->validationApiResponse('fail to create order', [__('products_serials.responses.unavailable')], 400);
             }
 
             SalesOrderItem::query()->create([
@@ -207,7 +245,7 @@ class SalesOrderWorkflowService
         }
     }
 
-    protected function setSerialStatus(int $serialId, ProductSerialsStatusEnum $status): void
+    public function setSerialStatus(int $serialId, ProductSerialsStatusEnum $status): void
     {
         ProductSerial::query()->where('id', $serialId)->update(['status' => $status->value]);
     }
@@ -230,10 +268,9 @@ class SalesOrderWorkflowService
         $last = SalesOrder::query()->orderByDesc('id')->value('code');
         $number = 1;
         if ($last && preg_match('/BLO-(\d{4})$/', $last, $m)) {
-            $number = (int)$m[1] + 1;
+            $number = (int) $m[1] + 1;
         }
-        return 'BLO-' . str_pad((string)$number, 4, '0', STR_PAD_LEFT);
+
+        return 'BLO-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
     }
 }
-
-

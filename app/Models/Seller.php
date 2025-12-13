@@ -7,9 +7,9 @@ use App\Trait\HasActiveFlag;
 use App\Trait\HasDeviceTokens;
 use App\Trait\HasPhones;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Notifications\Notifiable;
 use Spatie\Image\Enums\CropPosition;
 use Spatie\Image\Enums\Fit;
 use Spatie\MediaLibrary\HasMedia;
@@ -18,16 +18,15 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class Seller extends Model implements HasMedia
 {
-    use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches, Notifiable, HasDeviceTokens;
+    use BelongsToBranches, HasActiveFlag, HasDeviceTokens, HasPhones, InteractsWithMedia, Notifiable, SoftDeletes;
 
     protected $fillable = [
-        'is_active',
+        'is_active', 'current_branch_id',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
     ];
-
 
     public function registerMediaConversions(?Media $media = null): void
     {

@@ -21,7 +21,7 @@ class Exhibition extends Model implements HasMedia
     use SoftDeletes, HasActiveFlag, HasPhones, InteractsWithMedia, BelongsToBranches, Notifiable, HasDeviceTokens;
 
     protected $fillable = [
-        'is_active',
+        'is_active','current_branch_id'
     ];
 
     protected $casts = [

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Stockers\SalesTickets;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\V1\Branches\BranchResource;
+use App\Models\Branch;
 use App\Trait\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -53,14 +54,14 @@ class StockersWorkBranchController extends Controller
 
         // Update current branch
         $engineer->update(['current_branch_id' => $branchId]);
-
+        $branch = Branch::query()->where('id', $branchId)->first();
         return $this->apiResponse(
             'success',
             __('branches.responses.update'),
             null,
             [
                 'current_branch_id' => $branchId,
-                'current_branch' => new BranchResource($engineer->currentBranch),
+                'current_branch' => new BranchResource($branch),
             ]
         );
     }

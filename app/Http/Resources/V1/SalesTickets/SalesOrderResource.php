@@ -14,9 +14,11 @@ class SalesOrderResource extends JsonResource
             'id' => $this->id,
             'code' => $this->code,
             'source' => $this->source,
-            'source_label' => trans('sales_orders.source.' . $this->source),
+            'source_label' => trans('sales_orders.source.'.$this->source),
+            'type' => $this->type,
+            'type_label' => $this->type ? trans('sales_orders.type.'.$this->type) : null,
             'status' => $this->status->value,
-            'status_label' => trans('sales_orders.status.' . $this->status->value),
+            'status_label' => trans('sales_orders.status.'.$this->status->value),
             'priority' => $this->priority,
             'notes' => $this->notes,
             'timestamps' => [
@@ -38,15 +40,16 @@ class SalesOrderResource extends JsonResource
                 $name = $locale === 'ar'
                     ? ($this->branch->name_ar ?: $this->branch->name_en)
                     : ($this->branch->name_en ?: $this->branch->name_ar);
+
                 return [
                     'id' => $this->branch->id,
                     'name' => $name,
                 ];
             }),
-            'seller' => $this->whenLoaded('seller', fn() => [ 'id' => $this->seller->id, 'name' => $this->seller->employee->name ?? null ]),
-            'exhibition' => $this->whenLoaded('exhibition', fn() => [ 'id' => $this->exhibition->id, 'name' => $this->exhibition->employee->name ?? null ]),
-            'stocker' => $this->whenLoaded('stocker', fn() => [ 'id' => $this->stocker->id, 'name' => $this->stocker->employee->name ?? null ]),
-            'delivery' => $this->whenLoaded('delivery', fn() => [ 'id' => $this->delivery->id, 'name' => $this->delivery->employee->name ?? null ]),
+            'seller' => $this->whenLoaded('seller', fn () => ['id' => $this->seller->id, 'name' => $this->seller->employee->name ?? null]),
+            'exhibition' => $this->whenLoaded('exhibition', fn () => ['id' => $this->exhibition->id, 'name' => $this->exhibition->employee->name ?? null]),
+            'stocker' => $this->whenLoaded('stocker', fn () => ['id' => $this->stocker->id, 'name' => $this->stocker->employee->name ?? null]),
+            'delivery' => $this->whenLoaded('delivery', fn () => ['id' => $this->delivery->id, 'name' => $this->delivery->employee->name ?? null]),
             'items' => SalesOrderItemResource::collection($this->whenLoaded('items', $this->items)),
             'events' => $this->whenLoaded('events', function () {
                 return $this->events->map(function ($e) {
@@ -63,5 +66,3 @@ class SalesOrderResource extends JsonResource
         ];
     }
 }
-
-
