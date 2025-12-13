@@ -48,9 +48,6 @@ class AccountWriter
         // Attach phones to owner customer
         $this->attachPhones($ownerCustomer, $ownerData['phones']);
 
-        // Link to branch
-        $ownerCustomer->branches()->attach($headBranchId);
-
         $credentials[] = [
             'legacy_cstm_id' => $legacyRow['cstm_id'],
             'new_customer_id' => $ownerCustomer->id,
@@ -87,7 +84,6 @@ class AccountWriter
             ]);
 
             $this->attachPhones($personCustomer, $personData['phones']);
-            $personCustomer->branches()->attach($headBranchId);
 
             $credentials[] = [
                 'legacy_cstm_id' => $legacyRow['cstm_id'],
@@ -174,7 +170,7 @@ class AccountWriter
     protected function extractPhones(array $rawPhones): array
     {
         $phones = [];
-        $countryCode = config('legacy_import.default_country_code', '+20');
+        $countryCode = config('legacy_import.default_country_code', '+967');
 
         foreach ($rawPhones as $phone) {
             $cleaned = $this->cleanPhone($phone);

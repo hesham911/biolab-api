@@ -802,14 +802,15 @@ class LegacyMigrateAll extends Command
             ->update(['biolab_branch_id' => null]);
 
         // 2) branch_customer: any relation currently pointing to a vendor branch
-        //    should be moved to the client's head branch (first branch for the org).
+        //    should be moved to the client's head branch (first branch for the org),
+        //    مع إزالة أية علاقات مكررة لنفس (customer_id, branch_id).
         $affected = 0;
 
         $rows = DB::table('branch_customer as bc')
             ->join('customers as c', 'bc.customer_id', '=', 'c.id')
             ->join('branches as b', 'bc.branch_id', '=', 'b.id')
             ->where('b.organization_id', $vendorOrgId)
-            ->select('bc.id', 'c.organization_id')
+            ->select('bc.id', 'bc.customer_id', 'bc.branch_id', 'c.organization_id')
             ->get();
 
         foreach ($rows as $row) {
@@ -819,9 +820,24 @@ class LegacyMigrateAll extends Command
                 ->value('id');
 
             if ($headBranchId) {
-                DB::table('branch_customer')
-                    ->where('id', $row->id)
-                    ->update(['branch_id' => $headBranchId]);
+                // لو العلاقة المطلوبة (customer_id, headBranchId) موجودة بالفعل،
+                // احذف الصف الحالي بدل ما تكرره.
+                $duplicateExists = DB::table('branch_customer')
+                    ->where('customer_id', $row->customer_id)
+                    ->where('branch_id', $headBranchId)
+                    ->where('id', '!=', $row->id)
+                    ->exists();
+
+                if ($duplicateExists) {
+                    DB::table('branch_customer')
+                        ->where('id', $row->id)
+                        ->delete();
+                } else {
+                    DB::table('branch_customer')
+                        ->where('id', $row->id)
+                        ->update(['branch_id' => $headBranchId]);
+                }
+
                 $affected++;
             }
         }
