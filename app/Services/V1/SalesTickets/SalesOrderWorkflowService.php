@@ -265,7 +265,7 @@ class SalesOrderWorkflowService
 
     protected function nextCode(): string
     {
-        $last = SalesOrder::query()->orderByDesc('id')->value('code');
+        $last = SalesOrder::query()->orderByDesc('id')->withTrashed()->value('code');
         $number = 1;
         if ($last && preg_match('/BLO-(\d{4})$/', $last, $m)) {
             $number = (int) $m[1] + 1;
