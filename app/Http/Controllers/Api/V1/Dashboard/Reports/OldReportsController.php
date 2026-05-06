@@ -170,8 +170,8 @@ class OldReportsController
         // Apply date filters - if no date filters provided, default to last month
         if (empty($filters['date_from']) && empty($filters['date_to'])) {
             // Default to last month
-            $dateFrom = Carbon::now()->subMonth()->startOfMonth()->format('Y-m-d');
-            $dateTo = Carbon::now()->subMonth()->endOfMonth()->format('Y-m-d');
+            $dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $dateTo = Carbon::now()->endOfMonth()->format('Y-m-d');
         } else {
             $dateFrom = $filters['date_from'] ?? null;
             $dateTo = $filters['date_to'] ?? null;
@@ -523,8 +523,8 @@ class OldReportsController
 
         // Apply date filters - default to last month if none provided
         if (empty($filters['date_from']) && empty($filters['date_to'])) {
-            $dateFrom = Carbon::now()->subMonth()->startOfMonth()->format('Y-m-d');
-            $dateTo = Carbon::now()->subMonth()->endOfMonth()->format('Y-m-d');
+            $dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
+            $dateTo = Carbon::now()->endOfMonth()->format('Y-m-d');
         } else {
             $dateFrom = $filters['date_from'] ?? null;
             $dateTo = $filters['date_to'] ?? null;

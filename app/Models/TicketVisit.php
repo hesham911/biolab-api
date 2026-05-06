@@ -59,12 +59,12 @@ class TicketVisit extends Model implements HasMedia
     // Relationships
     public function ticket(): BelongsTo
     {
-        return $this->belongsTo(Ticket::class);
+        return $this->belongsTo(Ticket::class)->withTrashed();
     }
 
     public function engineer(): BelongsTo
     {
-        return $this->belongsTo(Engineer::class);
+        return $this->belongsTo(Engineer::class)->withTrashed();
     }
 
     public function reportForm(): HasOne
@@ -74,7 +74,7 @@ class TicketVisit extends Model implements HasMedia
 
     public function signatures(): HasMany
     {
-        return $this->hasMany(TicketReportSignature::class);
+        return $this->hasMany(TicketReportSignature::class)->withTrashed();
     }
 
     // Helper methods
