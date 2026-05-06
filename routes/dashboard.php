@@ -33,7 +33,6 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/dashboard')->group(function () {
     Route::post('login', [AuthController::class, 'login']);
-    Route::get('/my-profile/', [AuthController::class, 'myProfile']);
     Route::post('update/profile/', [AuthController::class, 'updateProfile']);
     Route::post('forgot-password', [AuthController::class, 'forgetPassword'])->name('password.emails');
     Route::post('reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
@@ -45,7 +44,9 @@ Route::prefix('v1/dashboard')->group(function () {
         Route::post('reset', [DashboardOtpController::class, 'resetWithToken']);
     });
 
-    Route::middleware(['auth:sanctum'])->group(function () {
+    Route::middleware(['auth:sanctum', 'ensure_active'])->group(function () {
+
+        Route::get('/my-profile/', [AuthController::class, 'myProfile']);
 
         // Dashboard Home
         Route::get('home', [HomeController::class, 'index'])->name('dashboard.home');

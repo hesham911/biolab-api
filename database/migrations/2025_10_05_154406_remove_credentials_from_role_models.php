@@ -11,75 +11,30 @@ return new class extends Migration
      */
     public function up(): void
     {
-        if (Schema::hasTable('customers')) {
-            Schema::table('customers', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
-            });
-        }
+        $columns = ['name', 'username', 'email', 'email_verified_at', 'password'];
+        $tables = ['customers', 'engineers', 'sellers', 'stockers', 'deliveries', 'exhibitions'];
 
-        if (Schema::hasTable('engineers')) {
-            Schema::table('engineers', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
-            });
-        }
+        foreach ($tables as $tableName) {
+            if (! Schema::hasTable($tableName)) {
+                continue;
+            }
 
-        if (Schema::hasTable('sellers')) {
-            Schema::table('sellers', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
-            });
-        }
+            Schema::table($tableName, function (Blueprint $table) use ($tableName, $columns) {
+                // Drop unique indexes on credential columns before dropping the columns
+                foreach (['username', 'email'] as $col) {
+                    if (Schema::hasColumn($tableName, $col)) {
+                        try {
+                            $table->dropUnique("{$tableName}_{$col}_unique");
+                        } catch (\Throwable) {
+                            // index may not exist
+                        }
+                    }
+                }
 
-        if (Schema::hasTable('stockers')) {
-            Schema::table('stockers', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
-            });
-        }
-
-        if (Schema::hasTable('deliveries')) {
-            Schema::table('deliveries', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
-            });
-        }
-
-        if (Schema::hasTable('exhibitions')) {
-            Schema::table('exhibitions', function (Blueprint $table) {
-                $table->dropColumn([
-                    'name',
-                    'username',
-                    'email',
-                    'email_verified_at',
-                    'password'
-                ]);
+                $existing = array_filter($columns, fn ($col) => Schema::hasColumn($tableName, $col));
+                if (! empty($existing)) {
+                    $table->dropColumn(array_values($existing));
+                }
             });
         }
     }

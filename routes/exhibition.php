@@ -1,10 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\MobileApps\Exhibitions\SalesTickets\ExhibitionWorkBranchController;
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\V1\MobileApps\Exhibitions\SalesTickets\SalesTicketsController as ExhibitionSalesTicketsController;
+use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1/exhibitions')->middleware(['auth:sanctum','abilities:exhibition'])->group(function () {
+Route::prefix('v1/exhibitions')->middleware(['auth:sanctum', 'ensure_active', 'abilities:exhibition'])->group(function () {
     Route::prefix('sales-tickets')->controller(ExhibitionSalesTicketsController::class)->group(function () {
         Route::get('/', 'index');
         Route::post('{order}/forward-to-store', 'forwardToStore');
@@ -14,10 +14,10 @@ Route::prefix('v1/exhibitions')->middleware(['auth:sanctum','abilities:exhibitio
         Route::get('/', 'branches');
         Route::post('/select', 'select');
         Route::get('/selected', 'selected');
-        Route::post('toggle-available','toggleAvailable');
+        Route::post('toggle-available', 'toggleAvailable');
     });
 
-    Route::prefix('stockers')->controller(ExhibitionSalesTicketsController::class)->group(function (){
+    Route::prefix('stockers')->controller(ExhibitionSalesTicketsController::class)->group(function () {
         Route::get('/', 'getStockers');
     });
 });

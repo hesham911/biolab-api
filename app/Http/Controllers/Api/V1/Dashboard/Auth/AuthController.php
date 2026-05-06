@@ -21,11 +21,12 @@ class AuthController extends Controller
     public function __construct(
         private readonly UpdateImageService $updater,
     ) {}
+
     public function login(Request $request): JsonResponse
     {
         // 1) فاليديشن بسيط لحقل واحد
         $data = $request->validate([
-            'login'    => ['required', 'string', 'max:255'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ]);
 
@@ -45,15 +46,24 @@ class AuthController extends Controller
         // 4) هات اليوزر
         $user = User::query()
             ->when($isEmail, fn ($q) => $q->where('email', $queryValue))
-            ->when(!$isEmail, fn ($q) => $q->where('username', $queryValue))
+            ->when(! $isEmail, fn ($q) => $q->where('username', $queryValue))
             ->first();
 
         // 5) تحقق الباسورد
-        if (!$user || !Hash::check($data['password'], $user->password)) {
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => __('auth.failed')], 422);
         }
 
-        // 6) اصنع توكن Sanctum
+        // 6) تحقق أن الحساب مفعّل
+        if (! $user->is_active) {
+            return response()->json([
+                'statusMessage' => 'error',
+                'message' => __('auth.account_inactive'),
+                'errors' => [__('auth.account_inactive')],
+            ], 422);
+        }
+
+        // 7) اصنع توكن Sanctum
         $token = $user->createToken('dashboard')->plainTextToken;
 
         // تحميل الأدوار والصلاحيات
@@ -158,7 +168,7 @@ class AuthController extends Controller
     public function myProfile(Request $request): JsonResponse
     {
         $admin = Auth::user();
-        $data = $admin->load(['media','phones','adminBranches','currentBranch','roles','roles.permissions']);
+        $data = $admin->load(['media', 'phones', 'adminBranches', 'currentBranch', 'roles', 'roles.permissions']);
 
         return $this->apiResponse(
             'success Data return',
@@ -172,8 +182,8 @@ class AuthController extends Controller
     public function updateProfile(UpdateProfileRequest $request, PhoneService $phones): JsonResponse
     {
 
-        $admin = User::query()->where('id',Auth::id())->first();
-        if(!$admin){
+        $admin = User::query()->where('id', Auth::id())->first();
+        if (! $admin) {
             return $this->apiResponse(
                 'Not Find This User',
                 __('admins.responses.Notfound'),
@@ -199,7 +209,7 @@ class AuthController extends Controller
 
             $phonesData = $request->validated('phones', []);
             $phones->addMany($admin, $phonesData);
-            if (!$admin->phones()->where('is_primary', true)->exists()) {
+            if (! $admin->phones()->where('is_primary', true)->exists()) {
                 $firstId = $admin->phones()->value('id');
                 if ($firstId) {
                     $admin->phones()->update(['is_primary' => false]);
@@ -217,5 +227,3 @@ class AuthController extends Controller
         );
     }
 }
-
-

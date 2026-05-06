@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureOtpableUser;
+use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -31,8 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'otpable' => EnsureOtpableUser::class,
-            'abilities' => CheckAbilities::class,       // يتطلب كل القدرات المذكورة
-            'ability' => CheckForAnyAbility::class,   // يكفي أي قدرة
+            'ensure_active' => EnsureUserIsActive::class,
+            'abilities' => CheckAbilities::class,
+            'ability' => CheckForAnyAbility::class,
         ]);
     })
 

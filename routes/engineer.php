@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1/engineers')->group(function () {
 
-    Route::middleware(['auth:sanctum','abilities:engineer'])->group(function () {
+    Route::middleware(['auth:sanctum', 'ensure_active', 'abilities:engineer'])->group(function () {
         // Branch selection endpoints
         Route::prefix('branches')->controller(EngineerWorkBranchController::class)->group(function () {
             Route::get('/', 'branches'); // Get engineer's branches
             Route::post('/select', 'select'); // Select work branch
             Route::get('/selected', 'selected'); // Get currently selected branch
-            Route::post('toggle-available','toggleAvailable');
+            Route::post('toggle-available', 'toggleAvailable');
         });
 
         Route::prefix('tickets')->group(function () {
@@ -40,18 +40,18 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/{ticket}/request-transfer', [TicketReportsController::class, 'requestTransfer']);
             Route::get('/{ticket}/timeline', [TicketReportsController::class, 'timeline']);
             Route::patch('/{ticket}/archive', [TicketReportsController::class, 'archive']);
-            
+
             // Equipment history
             Route::get('/{ticket}/equipment-history', [EngineerTicketsController::class, 'equipmentHistory']);
-            
+
             // Conversations
             Route::get('/{ticket}/conversations', [TicketConversationsController::class, 'index']);
             Route::post('/{ticket}/conversations', [TicketConversationsController::class, 'store']);
             Route::post('/{ticket}/conversations/{conversation}/messages', [TicketConversationsController::class, 'addMessage']);
             Route::post('/{ticket}/conversations/{conversation}/close', [TicketConversationsController::class, 'close']);
         });
-        Route::prefix('ReceivedByOption')->controller(ReceivedByOptionController::class)->group(function (){
-            Route::get('/','index');
+        Route::prefix('ReceivedByOption')->controller(ReceivedByOptionController::class)->group(function () {
+            Route::get('/', 'index');
         });
         // Engineer reports listing
         Route::prefix('reports')->controller(EngineerReportsController::class)->group(function () {
@@ -69,10 +69,10 @@ Route::prefix('v1/engineers')->group(function () {
             Route::post('/', [PeriodicTicketsController::class, 'store']);
             Route::post('/schedule-multiple', [PeriodicTicketsController::class, 'scheduleMultiple']);
 
-            Route::prefix('tickets-customers')->controller(PeriodicTicketsController::class)->group(function (){
-                Route::get('/','customersHavePeriodicTickets');
-                Route::get('tickets/{customer}/','customerPeriodicTickets');
-                Route::get('tickets/{ticket}/visits','customerPeriodicTicketVisits');
+            Route::prefix('tickets-customers')->controller(PeriodicTicketsController::class)->group(function () {
+                Route::get('/', 'customersHavePeriodicTickets');
+                Route::get('tickets/{customer}/', 'customerPeriodicTickets');
+                Route::get('tickets/{ticket}/visits', 'customerPeriodicTicketVisits');
             });
             // Helper routes
             Route::get('/customers', [PeriodicTicketsController::class, 'customers']);

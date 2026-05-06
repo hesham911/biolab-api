@@ -4,7 +4,7 @@ use App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets\EngineerWorkBran
 use App\Http\Controllers\Api\V1\MobileApps\Sellers\SalesTickets\SalesTicketsController as SellerSalesTicketsController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1/sellers')->middleware(['auth:sanctum', 'abilities:seller'])->group(function () {
+Route::prefix('v1/sellers')->middleware(['auth:sanctum', 'ensure_active', 'abilities:seller'])->group(function () {
     Route::prefix('branches')->controller(EngineerWorkBranchController::class)->group(function () {
         Route::get('/', 'branches');
         Route::post('/select', 'select');

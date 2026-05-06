@@ -1,12 +1,10 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Broadcast;
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\V1\Dashboard\Phones\PhoneController;
+use App\Http\Controllers\Api\V1\DeviceTokenController;
 use App\Http\Controllers\Api\V1\MobileApps\Sliders\SlidersController;
 use App\Http\Controllers\Api\V1\TicketMessagesController;
-use App\Http\Controllers\Api\V1\DeviceTokenController;
+use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Route;
 
 // Broadcasting authentication routes
 Broadcast::routes(['middleware' => ['auth:sanctum']]);
@@ -25,13 +23,13 @@ Route::prefix('v1/sliders')->group(function () {
 });
 
 // Ticket messages - available to all authenticated users
-Route::prefix('v1/tickets')->middleware('auth:sanctum')->group(function () {
+Route::prefix('v1/tickets')->middleware(['auth:sanctum', 'ensure_active'])->group(function () {
     Route::get('/{ticket}/messages', [TicketMessagesController::class, 'index']);
     Route::post('/{ticket}/messages', [TicketMessagesController::class, 'store']);
 });
 
 // Device tokens management - available to all authenticated users
-Route::prefix('v1/devices')->middleware('auth:sanctum')->controller(DeviceTokenController::class)->group(function () {
+Route::prefix('v1/devices')->middleware(['auth:sanctum', 'ensure_active'])->controller(DeviceTokenController::class)->group(function () {
     Route::post('/register', 'register');
     Route::delete('/{token}', 'unregister');
     Route::get('/', 'index');

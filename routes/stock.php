@@ -4,7 +4,7 @@ use App\Http\Controllers\Api\V1\MobileApps\Stockers\SalesTickets\SalesTicketsCon
 use App\Http\Controllers\Api\V1\MobileApps\Stockers\SalesTickets\StockersWorkBranchController;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('v1/stock')->middleware(['auth:sanctum', 'abilities:stocker'])->group(function () {
+Route::prefix('v1/stock')->middleware(['auth:sanctum', 'ensure_active', 'abilities:stocker'])->group(function () {
     Route::prefix('branches')->controller(StockersWorkBranchController::class)->group(function () {
         Route::get('/', 'branches');
         Route::post('/select', 'select');
