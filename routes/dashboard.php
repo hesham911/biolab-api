@@ -182,6 +182,7 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/{productSerial}', 'show')->name('products.serials.show');
             Route::post('/', 'store')->name('products.serials.store');
             Route::post('/{productSerial}', 'update')->name('products.serials.update');
+            Route::post('/{productSerial}/assign', 'assign')->name('products.serials.assign');
             Route::post('/block/{productSerial}', 'block')->name('products.serials.block');
             Route::delete('/{productSerial}', 'destroy')->name('products.serials.destroy');
         });

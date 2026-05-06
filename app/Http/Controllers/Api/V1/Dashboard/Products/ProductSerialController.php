@@ -115,7 +115,9 @@ class ProductSerialController extends Controller
             );
         }
 
-        $data = $product->serials;
+        $data = $product->serials()
+            ->when($request->boolean('available'), fn ($q) => $q->whereNull('organization_id'))
+            ->get();
 
         return $this->apiResponse(
             'success Data return',
@@ -203,6 +205,16 @@ class ProductSerialController extends Controller
             );
         }
 
+        if ($productSerial->organization_id !== null) {
+            return $this->apiResponse(
+                'error',
+                'لا يمكن تعديل معدة مرتبطة بعميل',
+                ['لا يمكن تعديل معدة مرتبطة بعميل'],
+                null,
+                422
+            );
+        }
+
         $productSerial->update($request->validated());
 
         return $this->apiResponse(
@@ -211,6 +223,48 @@ class ProductSerialController extends Controller
             null,
             new ProductSerialResource($productSerial),
             201
+        );
+    }
+
+    public function assign(Request $request, ProductSerial $productSerial): JsonResponse
+    {
+        if (! $request->user()->hasPermissionTo('serial-update')) {
+            return $this->apiResponse(
+                'error',
+                'غير مصرح لك بالدخول على هذه الصفحة',
+                ['غير مصرح لك بالدخول على هذه الصفحة'],
+                null,
+                403
+            );
+        }
+
+        if ($productSerial->organization_id !== null) {
+            return $this->apiResponse(
+                'error',
+                'المعدة مرتبطة بعميل بالفعل',
+                ['المعدة مرتبطة بعميل بالفعل'],
+                null,
+                422
+            );
+        }
+
+        $data = $request->validate([
+            'organization_id' => ['required', 'integer', 'exists:organizations,id'],
+            'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
+            'warranty_start_at' => ['nullable', 'date', 'date_format:Y-m-d'],
+            'warranty_end_at' => ['nullable', 'date', 'date_format:Y-m-d', 'after_or_equal:warranty_start_at'],
+            'operating_date' => ['nullable', 'date', 'date_format:Y-m-d'],
+            'status' => ['nullable', 'string'],
+        ]);
+
+        $productSerial->update($data);
+
+        return $this->apiResponse(
+            'success Data return',
+            'تم ربط المعدة بالعميل بنجاح',
+            null,
+            new ProductSerialResource($productSerial),
+            200
         );
     }
 

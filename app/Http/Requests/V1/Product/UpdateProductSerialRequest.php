@@ -3,8 +3,8 @@
 namespace App\Http\Requests\V1\Product;
 
 use App\Trait\ApiResponse;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Contracts\Validation\Validator;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 class UpdateProductSerialRequest extends FormRequest
@@ -34,9 +34,9 @@ class UpdateProductSerialRequest extends FormRequest
 
         // نبني القواعد
         $rules = [
-//            'product_id' => [
-//                'sometimes', 'integer', 'exists:products,id',
-//            ],
+            //            'product_id' => [
+            //                'sometimes', 'integer', 'exists:products,id',
+            //            ],
             'serial_number' => [
                 'sometimes', 'string', 'max:255',
                 $uniqueSerial,
@@ -61,15 +61,32 @@ class UpdateProductSerialRequest extends FormRequest
 
     public function prepareForValidation(): void
     {
-        $serial = $this->input('serial_number');
+        $data = [];
 
-        $this->merge([
-            'product_id'        => $this->input('product_id'),
-            'serial_number'     => is_string($serial) ? trim($serial) : $serial,
-            'warranty_start_at' => $this->input('warranty_start_at'),
-            'warranty_end_at'   => $this->input('warranty_end_at'),
-            'operating_date'    => $this->input('operating_date'),
-        ]);
+        if ($this->has('product_id')) {
+            $data['product_id'] = $this->input('product_id');
+        }
+
+        if ($this->has('serial_number')) {
+            $serial = $this->input('serial_number');
+            $data['serial_number'] = is_string($serial) ? trim($serial) : $serial;
+        }
+
+        if ($this->has('warranty_start_at')) {
+            $data['warranty_start_at'] = $this->input('warranty_start_at');
+        }
+
+        if ($this->has('warranty_end_at')) {
+            $data['warranty_end_at'] = $this->input('warranty_end_at');
+        }
+
+        if ($this->has('operating_date')) {
+            $data['operating_date'] = $this->input('operating_date');
+        }
+
+        if (! empty($data)) {
+            $this->merge($data);
+        }
     }
 
     protected function failedValidation(Validator $validator)
