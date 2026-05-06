@@ -31,3 +31,4 @@ Homestead.json
 auth.json
 /storage/media-library
 /MIGRATION_FIXES_SUMMARY.md
+/.claude/settings.local.json
