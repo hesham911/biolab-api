@@ -259,6 +259,8 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/customer-branches/{customerId}', [TicketsController::class, 'customerBranches']);
             Route::get('/filter/customers', [TicketsController::class, 'filterCustomers']);
             Route::get('/filter/products', [TicketsController::class, 'filterProducts']);
+            Route::get('/filter/branches', [TicketsController::class, 'filterBranches']);
+            Route::get('/filter/engineers', [TicketsController::class, 'filterEngineers']);
 
             // Timeline (dashboard view uses same endpoint as engineer)
             Route::get('/{ticket}/timeline', [\App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets\TicketReportsController::class, 'timeline']);

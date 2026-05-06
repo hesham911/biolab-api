@@ -288,6 +288,9 @@ class Ticket extends Model implements HasMedia
             ->when($filters['priority'] ?? null, function ($query, $priority) {
                 $query->where('priority', $priority);
             })
+            ->when($filters['ticket_id'] ?? null, function ($query, $ticketId) {
+                $query->where('id', $ticketId);
+            })
             ->when($filters['branch_id'] ?? null, function ($query, $branchId) {
                 $query->where('assigned_branch_id', $branchId);
             })

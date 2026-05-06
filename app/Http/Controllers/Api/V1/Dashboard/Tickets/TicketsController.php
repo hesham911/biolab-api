@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
 use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
 use App\Http\Resources\V1\TicketResource;
+use App\Models\Branch;
 use App\Models\Customer;
+use App\Models\Engineer;
 use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
@@ -45,7 +47,7 @@ class TicketsController extends Controller
 
         $user = $request->user();
 
-        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'customer_id', 'product_id', 'date_from', 'date_to', 'search', 'per_page']);
+        $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'customer_id', 'product_id', 'date_from', 'date_to', 'search', 'ticket_id', 'per_page']);
 
         $query = Ticket::with([
             'customer.employee',
@@ -254,6 +256,59 @@ class TicketsController extends Controller
             message: 'Products retrieved successfully',
             errors: null,
             data: $products
+        );
+    }
+
+    /**
+     * Get engineers for filter dropdown.
+     */
+    public function filterEngineers(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $engineers = Engineer::query()
+            ->whereHas('tickets', function ($q) use ($user) {
+                BranchScopeService::applyBranchScope($q, $user, 'assigned_branch_id');
+            })
+            ->with('employee:id,name,employable_id,employable_type')
+            ->select('id')
+            ->distinct()
+            ->get()
+            ->map(fn ($engineer) => [
+                'id' => $engineer->id,
+                'name' => $engineer->employee?->name ?? 'N/A',
+            ])
+            ->sortBy('name')
+            ->values();
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'Engineers retrieved successfully',
+            errors: null,
+            data: $engineers
+        );
+    }
+
+    /**
+     * Get branches for filter dropdown.
+     */
+    public function filterBranches(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        $branches = Branch::query()
+            ->whereHas('tickets', function ($q) use ($user) {
+                BranchScopeService::applyBranchScope($q, $user, 'assigned_branch_id');
+            })
+            ->select('id', 'name_en', 'name_ar')
+            ->orderBy('name_en')
+            ->get();
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'Branches retrieved successfully',
+            errors: null,
+            data: $branches
         );
     }
 
