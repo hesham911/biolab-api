@@ -7,18 +7,15 @@ use App\Enum\TicketTypeEnum;
 use App\Events\Api\TicketRequested;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Customers\Tickets\CreateClientTicketRequest;
-use App\Http\Requests\V1\Dashboard\Tickets\AssignTicketRequest;
-use App\Http\Requests\V1\Dashboard\Tickets\TransferTicketRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Product;
-use App\Models\Ticket;
 use App\Models\ProductSerial;
+use App\Models\Ticket;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class TicketsController extends Controller
 {
@@ -36,7 +33,7 @@ class TicketsController extends Controller
         $filters = $request->only(['status', 'type', 'priority', 'branch_id', 'engineer_id', 'date_from', 'date_to', 'per_page']);
         $customer = $user->employable;
 
-        if (!$customer) {
+        if (! $customer) {
             return $this->apiResponse(
                 statusMessage: 'failed',
                 message: 'Customer No Found',
@@ -54,9 +51,8 @@ class TicketsController extends Controller
             'clientRequestDetails',
             'visits',
             'visits.media',
-            'media'
+            'media',
         ])->where('customer_id', $customer->id)->filter($filters)->paginate($filters['per_page'] ?? 15);
-
 
         return $this->apiResponse(
             statusMessage: 'success',
@@ -107,7 +103,7 @@ class TicketsController extends Controller
         $ticket->load([
             'customer.employee',
             'productSerial.product',
-            'clientRequestDetails'
+            'clientRequestDetails',
         ]);
 
         // Fire ticket requested event for dashboard notifications (with logging)
@@ -130,7 +126,6 @@ class TicketsController extends Controller
         );
     }
 
-
     public function show(Ticket $ticket): JsonResponse
     {
 
@@ -146,7 +141,7 @@ class TicketsController extends Controller
             'transfers.fromBranch',
             'transfers.toBranch',
             'transfers.transferredBy',
-            'media'
+            'media',
         ]);
 
         return $this->apiResponse(
@@ -163,9 +158,9 @@ class TicketsController extends Controller
 
         $customer = $user->employable;
 
-        $products = Product::query()->whereHas('serials',function ($q)use ($customer){
-            $q->where('organization_id',$customer->organization_id)->where('is_blocked',0);
-        })->get(['id','name_ar','name_en']);
+        $products = Product::query()->whereHas('serials', function ($q) use ($customer) {
+            $q->where('organization_id', $customer->organization_id)->where('is_blocked', 0);
+        })->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']);
 
         return $this->apiResponse(
             statusMessage: 'success',
@@ -174,15 +169,16 @@ class TicketsController extends Controller
             data: $products
         );
     }
+
     public function getSerials(Request $request, Product $product): JsonResponse
     {
         $user = $request->user();
         $customer = $user->employable;
-        $serials =  $product->serials()
-            ->where('organization_id',$customer->organization_id)
-            ->where('is_blocked',false)
-            ->where('is_blocked',false)
-            ->get(['id','serial_number','status','product_id','serial_number']);
+        $serials = $product->serials()
+            ->where('organization_id', $customer->organization_id)
+            ->where('is_blocked', false)
+            ->where('is_blocked', false)
+            ->get(['id', 'serial_number', 'status', 'product_id', 'serial_number']);
 
         return $this->apiResponse(
             statusMessage: 'success',

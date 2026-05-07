@@ -138,6 +138,7 @@ class PeriodicTicketService
                     ->whereColumn('employees.employable_id', 'customers.id')
                     ->where('employees.employable_type', Customer::class);
             }, 'name')
+            ->orderBy('name')
             ->get();
 
         if ($customers->isEmpty()) {

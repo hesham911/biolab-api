@@ -192,7 +192,9 @@ class PeriodicTicketsController extends Controller
                 $q->where('engineer_id', $engineer->id)
                     ->where('source', TicketTypeEnum::PERIODIC);
             })
-            ->orderByDesc('id')
+            ->join('organizations', 'customers.organization_id', '=', 'organizations.id')
+            ->orderBy('organizations.name_ar')
+            ->select('customers.*')
             ->paginate($perPage);
 
         return $this->apiResponse(
