@@ -15,9 +15,13 @@ class Kernel extends ConsoleKernel
     {
         // Run signature reminders daily at 9 AM
         $schedule->call(function () {
-            $job = new RemindPendingSignatureJob();
+            $job = new RemindPendingSignatureJob;
             $job->handle(app(\App\Services\V1\Auth\Otp\WhatsappSender::class));
         })
+            ->dailyAt('09:00')
+            ->withoutOverlapping();
+
+        $schedule->command('serials:send-warranty-reminders')
             ->dailyAt('09:00')
             ->withoutOverlapping();
     }
