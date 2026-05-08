@@ -74,7 +74,7 @@ class TicketVisit extends Model implements HasMedia
 
     public function signatures(): HasMany
     {
-        return $this->hasMany(TicketReportSignature::class)->withTrashed();
+        return $this->hasMany(TicketReportSignature::class);
     }
 
     // Helper methods
