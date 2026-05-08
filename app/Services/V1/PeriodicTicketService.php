@@ -121,7 +121,7 @@ class PeriodicTicketService
         $customers = Customer::query()->whereHas('branches', function ($query) use ($engineerCurrentBranch) {
             $query->where('biolab_branch_id', $engineerCurrentBranch->id);
         })
-            ->active()
+            ->where('customers.is_active', true)
             ->with([
                 'branches' => function ($q) use ($engineerCurrentBranch) {
                     $q->select('branches.id', 'branches.biolab_branch_id', 'branches.name_ar', 'branches.name_en', 'branches.city_id')
@@ -131,14 +131,15 @@ class PeriodicTicketService
                 'organization:id,name_ar,name_en',
                 'organization.media',
             ])
-            ->select('id', 'organization_id')
+            ->join('organizations', 'organizations.id', '=', 'customers.organization_id')
+            ->select('customers.id', 'customers.organization_id')
             ->selectSub(function ($q) {
                 $q->from('employees')
                     ->select('name')
                     ->whereColumn('employees.employable_id', 'customers.id')
                     ->where('employees.employable_type', Customer::class);
             }, 'name')
-            ->orderBy('name')
+            ->orderBy(str_starts_with(app()->getLocale(), 'ar') ? 'organizations.name_ar' : 'organizations.name_en')
             ->get();
 
         if ($customers->isEmpty()) {
