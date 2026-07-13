@@ -111,7 +111,7 @@ class TicketResource extends JsonResource
                         'duration_minutes' => $visit->getDurationInMinutes(),
                         'engineer' => $visit->engineer->employee->name ?? null,
 
-                        'attachment' => $visit->when($visit->relationLoaded('media'), function () use($visit) {
+                        'attachment' => $visit->when($visit->relationLoaded('media'), function () use ($visit) {
                             return $visit->getMedia('report_pdf')->map(function ($media) {
 
                                 $data = [
@@ -151,12 +151,8 @@ class TicketResource extends JsonResource
                             'actions_taken' => $visit->reportForm->actions_taken,
                             'actions_list' => $visit->reportForm->getActionsList(),
 
-                            // المواد المستخدمة
-                            'mat_no' => $visit->reportForm->mat_no,
-                            'description' => $visit->reportForm->description,
-                            'quantity' => $visit->reportForm->quantity,
-                            'materials_used' => $visit->reportForm->materials_used,
-                            'materials_summary' => $visit->reportForm->getMaterialsSummary(),
+                            // المواد المستخدمة (canonical spare parts)
+                            'materials' => $visit->reportForm->getMaterialsSummary(),
 
                             // الخاتمة / النتيجة
                             'work_summary' => $visit->reportForm->work_summary,
@@ -180,7 +176,6 @@ class TicketResource extends JsonResource
                     ];
                 });
             }),
-
 
             'transfers' => $this->whenLoaded('transfers', function () {
                 return $this->transfers->map(function ($transfer) {
@@ -206,6 +201,7 @@ class TicketResource extends JsonResource
             'has_open_visit' => $this->hasOpenVisit(),
             'current_visit' => $this->when($this->relationLoaded('visits'), function () {
                 $currentVisit = $this->getCurrentVisit();
+
                 return $currentVisit ? [
                     'id' => $currentVisit->id,
                     'visit_no' => $currentVisit->visit_no,
@@ -214,6 +210,7 @@ class TicketResource extends JsonResource
             }),
             'open_visit' => $this->when($this->relationLoaded('visits'), function () {
                 $openVisit = $this->getOpenVisit();
+
                 return $openVisit ? [
                     'id' => $openVisit->id,
                     'visit_no' => $openVisit->visit_no,

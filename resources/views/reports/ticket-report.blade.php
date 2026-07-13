@@ -447,23 +447,26 @@
 
 <table>
     <tr class="blue-header">
-        <th>Part Name</th>
-        <th>Part No.</th>
+        <th>Description</th>
+        <th>BMID / Catalog No.</th>
+        <th>Manufacturing No.</th>
         <th>Quantity</th>
     </tr>
     @if(!empty($materials))
         @foreach($materials as $material)
             <tr>
-                <td>{{ $material['description'] ?? $material['part_name'] ?? '-' }}</td>
-                <td>{{ $material['part_no'] ?? $material['mat_no'] ?? '-' }}</td>
-                <td class="center">{{ $material['qty'] ?? $material['quantity'] ?? 1 }}</td>
+                <td>{{ $material['description'] ?? '-' }}</td>
+                <td>{{ $material['part_no'] ?? '-' }}</td>
+                <td>{{ $material['manufacturing_no'] ?? '-' }}</td>
+                <td class="center">{{ $material['qty'] ?? 1 }}</td>
             </tr>
         @endforeach
     @else
         <tr>
             <td>-</td>
             <td>-</td>
-            <td class="center">0.0</td>
+            <td>-</td>
+            <td class="center">0</td>
         </tr>
     @endif
 </table>

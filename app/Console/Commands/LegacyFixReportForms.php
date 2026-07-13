@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 class LegacyFixReportForms extends Command
 {
     protected $signature = 'legacy:fix:report-forms';
+
     protected $description = 'إنشاء ticket_report_forms لجميع الزيارات التي لها post_doc';
 
     public function handle(): int
@@ -36,8 +37,9 @@ class LegacyFixReportForms extends Command
             $postId = $doc->pst_no;
             $ticketId = $ticketMap[$postId] ?? null;
 
-            if (!$ticketId) {
+            if (! $ticketId) {
                 $skipped++;
+
                 continue;
             }
 
@@ -50,12 +52,12 @@ class LegacyFixReportForms extends Command
             if ($visits->isEmpty()) {
                 // No visits - create a default visit
                 $engineerId = DB::table('tickets')->where('id', $ticketId)->value('assigned_engineer_id');
-                
+
                 // If engineer doesn't exist, try to find any engineer
-                if ($engineerId && !DB::table('engineers')->where('id', $engineerId)->exists()) {
+                if ($engineerId && ! DB::table('engineers')->where('id', $engineerId)->exists()) {
                     $engineerId = DB::table('engineers')->orderBy('id')->value('id');
                 }
-                
+
                 $visitId = DB::table('ticket_visits')->insertGetId([
                     'ticket_id' => $ticketId,
                     'visit_no' => 1,
@@ -69,7 +71,7 @@ class LegacyFixReportForms extends Command
                     'updated_at' => now(),
                 ]);
 
-                $visit = (object)['id' => $visitId];
+                $visit = (object) ['id' => $visitId];
             } else {
                 // Use the last visit (or the only visit)
                 $visit = $visits->last();
@@ -82,6 +84,7 @@ class LegacyFixReportForms extends Command
 
             if ($existingForm) {
                 $alreadyExists++;
+
                 continue;
             }
 
@@ -91,8 +94,9 @@ class LegacyFixReportForms extends Command
                 ->where('pst_id', $postId)
                 ->first();
 
-            if (!$post) {
+            if (! $post) {
                 $skipped++;
+
                 continue;
             }
 
@@ -101,9 +105,9 @@ class LegacyFixReportForms extends Command
                 ->table('achievement_report')
                 ->where('pst_id', $postId)
                 ->first();
-            
-            $jobCompleted = $achievementReport && isset($achievementReport->ach_done) 
-                ? ($achievementReport->ach_done == 1) 
+
+            $jobCompleted = $achievementReport && isset($achievementReport->ach_done)
+                ? ($achievementReport->ach_done == 1)
                 : false;
 
             // Create report form
@@ -111,9 +115,7 @@ class LegacyFixReportForms extends Command
                 'ticket_visit_id' => $visit->id,
                 'job_completed' => $jobCompleted,
                 'instrument_working' => null,
-                'mat_no' => null,
-                'description' => $post->pst_content ?? null,
-                'quantity' => null,
+                'work_summary' => $post->pst_content ?? null,
                 'alarm_code' => $post->pst_title ?? null,
                 'alarm_description' => null,
                 'action' => null,
@@ -129,7 +131,7 @@ class LegacyFixReportForms extends Command
                     ->where('signed_by_role', SignatureRoleEnum::CUSTOMER)
                     ->exists();
 
-                if (!$existingCustomerSig) {
+                if (! $existingCustomerSig) {
                     try {
                         TicketReportSignature::create([
                             'ticket_visit_id' => $visit->id,
@@ -149,15 +151,15 @@ class LegacyFixReportForms extends Command
                 ->where('signed_by_role', SignatureRoleEnum::ENGINEER)
                 ->exists();
 
-            if (!$existingEngineerSig) {
+            if (! $existingEngineerSig) {
                 try {
-                        TicketReportSignature::create([
-                            'ticket_visit_id' => $visit->id,
-                            'signed_by_role' => SignatureRoleEnum::CUSTOMER,
-                            'name' => null,
-                            'signed_at' => $doc->pst_cdate ?? now(),
-                            'source' => 'engineer_app', // Legacy import treated as engineer app
-                        ]);
+                    TicketReportSignature::create([
+                        'ticket_visit_id' => $visit->id,
+                        'signed_by_role' => SignatureRoleEnum::CUSTOMER,
+                        'name' => null,
+                        'signed_at' => $doc->pst_cdate ?? now(),
+                        'source' => 'engineer_app', // Legacy import treated as engineer app
+                    ]);
                 } catch (\Exception $e) {
                     // Ignore duplicate
                 }
@@ -167,7 +169,7 @@ class LegacyFixReportForms extends Command
         }
 
         $this->newLine();
-        $this->info("✅ النتائج:");
+        $this->info('✅ النتائج:');
         $this->info("   • تم إنشاء: {$created} report form");
         $this->info("   • موجود مسبقاً: {$alreadyExists}");
         $this->info("   • تم التخطي: {$skipped}");
@@ -177,12 +179,11 @@ class LegacyFixReportForms extends Command
         // Final stats
         $totalForms = DB::table('ticket_report_forms')->count();
         $totalSignatures = DB::table('ticket_report_signatures')->count();
-        
-        $this->info("📊 الإحصائيات النهائية:");
+
+        $this->info('📊 الإحصائيات النهائية:');
         $this->info("   • Report Forms: {$totalForms}");
         $this->info("   • Signatures: {$totalSignatures}");
 
         return 0;
     }
 }
-

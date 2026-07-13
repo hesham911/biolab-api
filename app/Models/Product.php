@@ -16,7 +16,7 @@ class Product extends Model implements HasMedia
 {
     use HasActiveFlag, InteractsWithMedia;
 
-    protected $fillable = ['name_en', 'name_ar', 'description_en', 'description_ar', 'price', 'is_active', 'manufacturer_id'];
+    protected $fillable = ['name_en', 'name_ar', 'model', 'description_en', 'description_ar', 'price', 'is_active', 'manufacturer_id'];
 
     protected $casts = [
         'is_active' => 'boolean',
@@ -34,7 +34,7 @@ class Product extends Model implements HasMedia
 
     public function manufacturer(): BelongsTo
     {
-        return $this->belongsTo(Manufacturer::class,'manufacturer_id');
+        return $this->belongsTo(Manufacturer::class, 'manufacturer_id');
     }
 
     public function registerMediaConversions(?Media $media = null): void

@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\ReceivedByOption;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +37,24 @@ class ReceivedByOptionsSeeder extends Seeder
                 'label' => $key,
                 'options_en' => $key,
                 'options_ar' => $option,
+                'is_active' => true,
+            ]);
+        }
+
+        $reportCategories = [
+            'emergency_call' => ['en' => 'Emergency call', 'ar' => 'مكالمة طوارئ'],
+            'installation' => ['en' => 'Installation', 'ar' => 'تركيب'],
+            'ppm' => ['en' => 'PPM', 'ar' => 'صيانة وقائية دورية'],
+            'workshop' => ['en' => 'Workshop', 'ar' => 'ورشة'],
+            'on_call' => ['en' => 'On call', 'ar' => 'تحت الطلب'],
+        ];
+
+        foreach ($reportCategories as $code => $labels) {
+            ReceivedByOption::create([
+                'label' => $labels['en'],
+                'code' => $code,
+                'options_en' => $labels['en'],
+                'options_ar' => $labels['ar'],
                 'is_active' => true,
             ]);
         }

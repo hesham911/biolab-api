@@ -5,8 +5,8 @@ namespace App\Services\V1;
 use App\Enum\SignatureRoleEnum;
 use App\Enum\TicketStatusEnum;
 use App\Enum\VisitSourceEnum;
-use App\Events\TicketStatusChanged;
 use App\Events\TicketCompleted;
+use App\Events\TicketStatusChanged;
 use App\Jobs\SendWhatsAppOnEngineerSignatureJob;
 use App\Models\ReceivedByOption;
 use App\Models\Ticket;
@@ -14,9 +14,9 @@ use App\Models\TicketReportForm;
 use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use App\Notifications\V1\Tickets\TicketEventNotification;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Auth;
 
 class TicketReportService
 {
@@ -24,8 +24,7 @@ class TicketReportService
         private TicketStateService $stateService,
         private VisitService $visitService,
         private PdfReportService $pdfService
-    ) {
-    }
+    ) {}
 
     public function submitReportForm(TicketVisit $visit, array $formData): TicketReportForm
     {
@@ -40,6 +39,16 @@ class TicketReportService
                 if (count($validOptions) !== count($formData['received_by'])) {
                     throw new \InvalidArgumentException('Invalid received by options provided');
                 }
+            }
+
+            // Map canonical materials input to storage.
+            //  - key absent            => preserve existing materials_used
+            //  - materials: []         => clear (materials_used = null)
+            //  - materials: [ ... ]    => replace with normalized array
+            if (array_key_exists('materials', $formData)) {
+                $materials = TicketReportForm::normalizeMaterials($formData['materials'] ?? []);
+                $formData['materials_used'] = empty($materials) ? null : $materials;
+                unset($formData['materials']);
             }
 
             // Create or update report form
@@ -70,7 +79,7 @@ class TicketReportService
         int $rating,
         ?string $ratingNote = null
     ): TicketReportSignature {
-        return DB::transaction(function () use ($visit, $role, $name, $signatureFile, $source, $rating, $ratingNote) {
+        return DB::transaction(function () use ($visit, $role, $name, $source, $rating, $ratingNote) {
             // Check if signature already exists for this role
             $existingSignature = $visit->signatures()->where('signed_by_role', $role)->first();
             if ($existingSignature) {
@@ -99,7 +108,7 @@ class TicketReportService
 
             // Get report form to determine next status
             $report = $visit->reportForm;
-            if (!$report) {
+            if (! $report) {
                 throw new \InvalidArgumentException('Visit must have a report form before adding signature');
             }
 
@@ -140,13 +149,13 @@ class TicketReportService
     private function regeneratePdfReport(TicketVisit $visit): void
     {
         $ticket = $visit->ticket;
-        
+
         // Delete old PDF if exists
         $visit->clearMediaCollection('report_pdf');
-        
+
         // Generate new PDF with signatures
         $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
-        
+
         // Store new PDF in media collection
         $visit->addMedia($pdfPath)
             ->usingName("Ticket {$ticket->id} Visit {$visit->visit_no} Report")
@@ -158,10 +167,10 @@ class TicketReportService
     {
         return DB::transaction(function () use ($visit) {
             // Validate that report form is complete
-            if (!$visit->reportForm || !$visit->reportForm->isComplete()) {
+            if (! $visit->reportForm || ! $visit->reportForm->isComplete()) {
                 throw new \InvalidArgumentException('Report form must be complete before finishing visit');
             }
-            
+
             // Note: Signatures are not required to finish visit anymore
             // PDF will be regenerated when signatures are added later
 
@@ -169,7 +178,7 @@ class TicketReportService
             $ticket = $visit->ticket;
 
             // Update visit - mark as final if job is completed and no revisit needed
-            $isFinal = $report->job_completed && !$report->revisit_required && !$report->awaiting_spares;
+            $isFinal = $report->job_completed && ! $report->revisit_required && ! $report->awaiting_spares;
 
             $visit->update([
                 'ended_at' => now(),
@@ -178,7 +187,7 @@ class TicketReportService
 
             // Generate PDF report always (before state transition)
             $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
-            
+
             // Store PDF in media collection
             $visit->addMedia($pdfPath)
                 ->usingName("Ticket {$ticket->id} Visit {$visit->visit_no} Report")
@@ -214,7 +223,7 @@ class TicketReportService
                 throw new \InvalidArgumentException('Engineer is not assigned to this ticket');
             }
 
-            if (!$ticket->canBeRejected()) {
+            if (! $ticket->canBeRejected()) {
                 throw new \InvalidArgumentException('Ticket cannot be rejected in current status');
             }
 
@@ -257,10 +266,9 @@ class TicketReportService
         });
     }
 
-
     protected function updateEquipmentHistory(Ticket $ticket): void
     {
-        if (!$ticket->product_serial_id) {
+        if (! $ticket->product_serial_id) {
             return;
         }
 
@@ -274,8 +282,8 @@ class TicketReportService
     public function getReportFormData(TicketVisit $visit): array
     {
         $reportForm = $visit->reportForm;
-        
-        if (!$reportForm) {
+
+        if (! $reportForm) {
             return [];
         }
 
@@ -286,9 +294,7 @@ class TicketReportService
             'step2' => [
                 'job_completed' => $reportForm->job_completed,
                 'instrument_working' => $reportForm->instrument_working,
-                'mat_no' => $reportForm->mat_no,
-                'description' => $reportForm->description,
-                'quantity' => $reportForm->quantity,
+                'materials' => $reportForm->getMaterialsSummary(),
             ],
             'step3' => [
                 'alarm_code' => $reportForm->alarm_code,

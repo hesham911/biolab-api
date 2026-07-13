@@ -13,9 +13,6 @@ class TicketReportForm extends Model
         'received_by',
         'job_completed',
         'instrument_working',
-        'mat_no',
-        'description',
-        'quantity',
         'alarm_code',
         'alarm_description',
         'action',
@@ -36,7 +33,6 @@ class TicketReportForm extends Model
         'received_by' => 'array',
         'job_completed' => 'boolean',
         'instrument_working' => InstrumentWorkingStatusEnum::class,
-        'quantity' => 'integer',
         'actions_taken' => 'array',
         'materials_used' => 'array',
         'revisit_required' => 'boolean',
@@ -44,6 +40,11 @@ class TicketReportForm extends Model
         'spares_list' => 'array',
         'service_rating' => 'integer',
     ];
+
+    /**
+     * Canonical material keys stored inside `materials_used`.
+     */
+    public const MATERIAL_KEYS = ['part_no', 'manufacturing_no', 'description', 'qty'];
 
     public function ticketVisit(): BelongsTo
     {
@@ -53,13 +54,13 @@ class TicketReportForm extends Model
     // Helper methods
     public function getReceivedByOptions(): array
     {
-        if (!$this->received_by) {
+        if (! $this->received_by) {
             return [];
         }
 
         return ReceivedByOption::whereIn('id', $this->received_by)
             ->where('is_active', true)
-            ->get(['options_en','options_ar'])
+            ->get(['options_en', 'options_ar'])
             ->map(function ($opt) {
                 return [
                     'en' => $opt->options_en ?? $opt->options,
@@ -72,7 +73,7 @@ class TicketReportForm extends Model
 
     public function isStep1Complete(): bool
     {
-        return !empty($this->received_by);
+        return ! empty($this->received_by);
     }
 
     public function isStep2Complete(): bool
@@ -82,7 +83,7 @@ class TicketReportForm extends Model
 
     public function isStep3Complete(): bool
     {
-        return !empty($this->alarm_code) && !empty($this->action);
+        return ! empty($this->alarm_code) && ! empty($this->action);
     }
 
     public function isComplete(): bool
@@ -90,42 +91,70 @@ class TicketReportForm extends Model
         return $this->isStep1Complete() && $this->isStep2Complete() && $this->isStep3Complete();
     }
 
-    // Material helpers - map legacy fields and new fields
+    /**
+     * Canonical materials list. Reads `materials_used` only (no legacy
+     * scalar fallback) and returns a predictable normalized shape with all
+     * canonical keys present.
+     *
+     * @return array<int, array{part_no: ?string, manufacturing_no: ?string, description: ?string, qty: int}>
+     */
     public function getMaterialsSummary(): array
     {
-        $materials = [];
+        return static::normalizeMaterials($this->materials_used);
+    }
 
-        // Add from legacy fields if present
-        if ($this->mat_no || $this->description) {
-            $materials[] = [
-                'part_no' => $this->mat_no,
-                'description' => $this->description,
-                'qty' => $this->quantity ?? 1,
+    /**
+     * Normalize an arbitrary materials array into the canonical shape:
+     * trimmed strings, empty strings as null, integer qty (min 1), only the
+     * canonical keys, and empty rows dropped.
+     *
+     * @return array<int, array{part_no: ?string, manufacturing_no: ?string, description: ?string, qty: int}>
+     */
+    public static function normalizeMaterials(?array $materials): array
+    {
+        if (empty($materials)) {
+            return [];
+        }
+
+        $normalized = [];
+
+        foreach ($materials as $material) {
+            if (! is_array($material)) {
+                continue;
+            }
+
+            $partNo = self::cleanString($material['part_no'] ?? null);
+            $manufacturingNo = self::cleanString($material['manufacturing_no'] ?? null);
+            $description = self::cleanString($material['description'] ?? null);
+
+            $qtyRaw = $material['qty'] ?? null;
+            $qty = is_numeric($qtyRaw) ? max(1, (int) round((float) $qtyRaw)) : 1;
+
+            // Skip completely empty rows
+            if ($partNo === null && $manufacturingNo === null && $description === null) {
+                continue;
+            }
+
+            $normalized[] = [
+                'part_no' => $partNo,
+                'manufacturing_no' => $manufacturingNo,
+                'description' => $description,
+                'qty' => $qty,
             ];
         }
 
-        // Add from JSON field
-        if ($this->materials_used && is_array($this->materials_used)) {
-            foreach ($this->materials_used as $material) {
-                $materials[] = $material;
-            }
-        }
-
-        return $materials;
+        return $normalized;
     }
 
-    public function setMaterialsFromArray(array $materials): void
+    private static function cleanString(mixed $value): ?string
     {
-        // Store in JSON field
-        $this->materials_used = $materials;
-
-        // Also set first material to legacy fields for backward compatibility
-        if (!empty($materials)) {
-            $first = $materials[0];
-            $this->mat_no = $first['part_no'] ?? null;
-            $this->description = $first['description'] ?? null;
-            $this->quantity = $first['qty'] ?? 1;
+        if ($value === null) {
+            return null;
         }
+
+        $trimmed = trim((string) $value);
+
+        return $trimmed === '' ? null : $trimmed;
     }
 
     // Actions helpers
@@ -141,7 +170,7 @@ class TicketReportForm extends Model
         // Add from JSON field
         if ($this->actions_taken && is_array($this->actions_taken)) {
             foreach ($this->actions_taken as $action) {
-                if (!in_array($action, $actions)) {
+                if (! in_array($action, $actions)) {
                     $actions[] = $action;
                 }
             }
@@ -156,7 +185,7 @@ class TicketReportForm extends Model
         $this->actions_taken = $actions;
 
         // Also set first action to legacy field for backward compatibility
-        if (!empty($actions)) {
+        if (! empty($actions)) {
             $this->action = $actions[0];
         }
     }

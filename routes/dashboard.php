@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\OldReportsController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\OperationalReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsController as DSalesTicketsController;
 use App\Http\Controllers\Api\V1\Dashboard\SalesTickets\SalesTicketsReportsController as DSalesTicketsReportsController;
@@ -294,6 +295,33 @@ Route::prefix('v1/dashboard')->group(function () {
             Route::get('/timeline-audit', [ReportsController::class, 'timelineAudit']);
             Route::get('/assignment-effectiveness', [ReportsController::class, 'assignmentEffectiveness']);
             Route::get('/customer-satisfaction-proxy', [ReportsController::class, 'customerSatisfactionProxy']);
+
+            // Operational reports module (11 reports, JSON + Excel export)
+            Route::controller(OperationalReportsController::class)->group(function () {
+                Route::get('/emergency', 'emergency');
+                Route::get('/emergency/export', 'emergencyExport');
+                Route::get('/visitforque', 'visitforque');
+                Route::get('/visitforque/export', 'visitforqueExport');
+                Route::get('/installation', 'installation');
+                Route::get('/installation/export', 'installationExport');
+                Route::get('/ppm', 'ppm');
+                Route::get('/ppm/export', 'ppmExport');
+                Route::get('/workshop', 'workshop');
+                Route::get('/workshop/export', 'workshopExport');
+                Route::get('/bycall', 'bycall');
+                Route::get('/bycall/export', 'bycallExport');
+                Route::get('/labor-hours', 'laborHours');
+                Route::get('/labor-hours/export', 'laborHoursExport');
+                Route::get('/accomplished-less-labor', 'accomplishedLessLabor');
+                Route::get('/accomplished-less-labor/export', 'accomplishedLessLaborExport');
+                Route::get('/unaccomplished', 'unaccomplished');
+                Route::get('/unaccomplished/export', 'unaccomplishedExport');
+                Route::get('/customer-devices', 'customerDevices');
+                Route::get('/customer-devices/export', 'customerDevicesExport');
+                Route::get('/customers-data', 'customersData');
+                Route::get('/customers-data/export', 'customersDataExport');
+                Route::get('/customers-data/{branch}/export', 'customersDataBranchExport');
+            });
 
             // Old Reports routes
             Route::prefix('old-reports')->controller(OldReportsController::class)->group(function () {

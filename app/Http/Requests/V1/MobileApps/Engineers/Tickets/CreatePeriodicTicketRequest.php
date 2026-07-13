@@ -30,9 +30,16 @@ class CreatePeriodicTicketRequest extends FormRequest
             // Report form fields
             'job_completed' => 'required|boolean',
             'instrument_working' => 'required|integer|in:0,1,2',
-            'mat_no' => 'nullable|string|max:255',
             'description' => 'required|string',
-            'quantity' => 'nullable|integer|min:1',
+
+            // Materials / spare parts (canonical, manually entered by engineer)
+            'materials' => 'sometimes|array|max:50',
+            'materials.*' => 'array',
+            'materials.*.part_no' => 'nullable|string|max:255',
+            'materials.*.manufacturing_no' => 'nullable|string|max:255',
+            'materials.*.description' => 'required|string|max:1000',
+            'materials.*.qty' => 'required|integer|min:1',
+
             'alarm_code' => 'nullable|string|max:255',
             'alarm_description' => 'nullable|string',
             'action' => 'required|string',
@@ -63,8 +70,12 @@ class CreatePeriodicTicketRequest extends FormRequest
             'instrument_working.in' => 'Instrument working must be 0 (not working), 1 (working), or 2 (under test).',
             'description.required' => 'Please provide a description of the maintenance.',
             'description.max' => 'Description must not exceed 1000 characters.',
-            'quantity.integer' => 'Quantity must be a whole number.',
-            'quantity.min' => 'Quantity must be at least 1.',
+            'materials.array' => 'Materials must be a list of spare part items.',
+            'materials.max' => 'A report cannot contain more than 50 spare part items.',
+            'materials.*.description.required' => 'Each spare part must include a description.',
+            'materials.*.qty.required' => 'Each spare part must include a quantity.',
+            'materials.*.qty.integer' => 'Spare part quantity must be a whole number.',
+            'materials.*.qty.min' => 'Spare part quantity must be at least 1.',
             'action.required' => 'Please describe the actions taken.',
             'action.max' => 'Action description must not exceed 1000 characters.',
             'received_by.required' => 'Please select at least one received by option.',

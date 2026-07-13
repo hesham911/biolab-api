@@ -16,7 +16,7 @@ class PostsReader
             $q->limit($limit);
         }
 
-        $q->chunk(1000, fn($rows) => $cb($rows->map(fn($r) => (array)$r)));
+        $q->chunk(1000, fn ($rows) => $cb($rows->map(fn ($r) => (array) $r)));
     }
 
     public function getStatusHistory(int $postId): array
@@ -26,7 +26,7 @@ class PostsReader
             ->where('order_id', $postId)
             ->orderBy('date_status')
             ->get()
-            ->map(fn($r) => (array)$r)
+            ->map(fn ($r) => (array) $r)
             ->toArray();
     }
 
@@ -36,7 +36,7 @@ class PostsReader
             ->table('post_doc')
             ->where('pst_no', $postId)
             ->get()
-            ->map(fn($r) => (array)$r)
+            ->map(fn ($r) => (array) $r)
             ->toArray();
     }
 
@@ -47,7 +47,7 @@ class PostsReader
             ->where('nt_post', $postId)
             ->orderBy('nt_date')
             ->get()
-            ->map(fn($r) => (array)$r)
+            ->map(fn ($r) => (array) $r)
             ->toArray();
     }
 
@@ -58,7 +58,7 @@ class PostsReader
             ->where('pst_id', $postId)
             ->orderBy('cdate')
             ->get()
-            ->map(fn($r) => (array)$r)
+            ->map(fn ($r) => (array) $r)
             ->toArray();
     }
 
@@ -68,8 +68,24 @@ class PostsReader
             ->table('achievement_report')
             ->where('pst_id', $postId)
             ->first();
-        
+
         return $report ? (array) $report : null;
     }
-}
 
+    /**
+     * All achievement_report rows for a post. Needed for material
+     * re-derivation because a single post can hold multiple part rows.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function getAchievementReportRows(int $postId): array
+    {
+        return DB::connection('mysql_legacy')
+            ->table('achievement_report')
+            ->where('pst_id', $postId)
+            ->orderBy('id')
+            ->get()
+            ->map(fn ($r) => (array) $r)
+            ->toArray();
+    }
+}

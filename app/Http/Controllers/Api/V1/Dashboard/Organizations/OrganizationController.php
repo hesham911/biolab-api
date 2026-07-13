@@ -232,7 +232,7 @@ class OrganizationController extends Controller
                             'alarm_description' => $visit->reportForm->alarm_description,
                             'action' => $visit->reportForm->action,
                             'actions_taken' => $visit->reportForm->actions_taken ?? [],
-                            'materials_used' => $visit->reportForm->materials_used ?? [],
+                            'materials' => $visit->reportForm->getMaterialsSummary(),
                             'work_summary' => $visit->reportForm->work_summary,
                             'note' => $visit->reportForm->note,
                             'rating' => $visit->signatures->whereNotNull('rating')->first()?->rating ?? null,

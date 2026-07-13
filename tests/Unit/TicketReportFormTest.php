@@ -8,61 +8,83 @@ use Tests\TestCase;
 class TicketReportFormTest extends TestCase
 {
     /**
-     * Test materials summary merges legacy and new fields
+     * materials_used null returns an empty array (no scalar fallback).
      */
-    public function test_materials_summary_merges_fields()
+    public function test_materials_summary_is_empty_when_no_materials(): void
     {
-        $form = new TicketReportForm();
-        $form->mat_no = 'PART-123';
-        $form->description = 'Test Part';
-        $form->quantity = 2;
+        $form = new TicketReportForm;
+        $form->materials_used = null;
+
+        $this->assertSame([], $form->getMaterialsSummary());
+    }
+
+    /**
+     * Canonical array is returned normalized, including manufacturing_no.
+     */
+    public function test_materials_summary_returns_canonical_array(): void
+    {
+        $form = new TicketReportForm;
         $form->materials_used = [
-            ['part_no' => 'PART-456', 'description' => 'Another Part', 'qty' => 1],
+            ['part_no' => 'BM-1001', 'manufacturing_no' => 'MN-9001', 'description' => 'Filter', 'qty' => 2],
+            ['part_no' => 'BM-1002', 'manufacturing_no' => 'MN-9002', 'description' => 'Seal', 'qty' => 1],
         ];
 
         $materials = $form->getMaterialsSummary();
 
         $this->assertCount(2, $materials);
-        $this->assertEquals('PART-123', $materials[0]['part_no']);
-        $this->assertEquals('PART-456', $materials[1]['part_no']);
+        $this->assertSame(['part_no', 'manufacturing_no', 'description', 'qty'], array_keys($materials[0]));
+        $this->assertSame('BM-1001', $materials[0]['part_no']);
+        $this->assertSame('MN-9001', $materials[0]['manufacturing_no']);
+        $this->assertSame(2, $materials[0]['qty']);
     }
 
     /**
-     * Test actions list merges legacy and new fields
+     * normalizeMaterials trims strings, nulls empties, casts qty to int>=1,
+     * and drops fully-empty rows.
      */
-    public function test_actions_list_merges_fields()
+    public function test_normalize_materials_cleans_values(): void
     {
-        $form = new TicketReportForm();
-        $form->action = 'Replaced sensor';
-        $form->actions_taken = ['Calibrated device', 'Tested all functions'];
+        $normalized = TicketReportForm::normalizeMaterials([
+            ['part_no' => '  BM-1  ', 'manufacturing_no' => '', 'description' => ' Filter ', 'qty' => '3'],
+            ['part_no' => null, 'manufacturing_no' => null, 'description' => '', 'qty' => 5], // empty row -> dropped
+            ['part_no' => 'BM-2', 'description' => 'Seal', 'qty' => 0], // qty floored to 1
+        ]);
 
-        $actions = $form->getActionsList();
-
-        $this->assertCount(3, $actions);
-        $this->assertContains('Replaced sensor', $actions);
-        $this->assertContains('Calibrated device', $actions);
+        $this->assertCount(2, $normalized);
+        $this->assertSame('BM-1', $normalized[0]['part_no']);
+        $this->assertNull($normalized[0]['manufacturing_no']);
+        $this->assertSame('Filter', $normalized[0]['description']);
+        $this->assertSame(3, $normalized[0]['qty']);
+        $this->assertSame('BM-2', $normalized[1]['part_no']);
+        $this->assertNull($normalized[1]['manufacturing_no']);
+        $this->assertSame(1, $normalized[1]['qty']);
     }
 
     /**
-     * Test set materials from array updates both fields
+     * No merge of scalar fields: only materials_used is read.
      */
-    public function test_set_materials_updates_both_fields()
+    public function test_no_scalar_fallback(): void
     {
-        $form = new TicketReportForm();
-        $materials = [
-            ['part_no' => 'PART-789', 'description' => 'Primary Part', 'qty' => 3],
-            ['part_no' => 'PART-101', 'description' => 'Secondary Part', 'qty' => 1],
+        $form = new TicketReportForm;
+        $form->materials_used = [
+            ['part_no' => 'ONLY-JSON', 'manufacturing_no' => null, 'description' => 'Part', 'qty' => 1],
         ];
 
-        $form->setMaterialsFromArray($materials);
+        $materials = $form->getMaterialsSummary();
 
-        // Legacy fields should have first material
-        $this->assertEquals('PART-789', $form->mat_no);
-        $this->assertEquals('Primary Part', $form->description);
-        $this->assertEquals(3, $form->quantity);
+        $this->assertCount(1, $materials);
+        $this->assertSame('ONLY-JSON', $materials[0]['part_no']);
+    }
 
-        // JSON field should have all materials
-        $this->assertCount(2, $form->materials_used);
+    /**
+     * Non-numeric quantity defaults to 1.
+     */
+    public function test_non_numeric_qty_defaults_to_one(): void
+    {
+        $normalized = TicketReportForm::normalizeMaterials([
+            ['part_no' => 'X', 'description' => 'Y', 'qty' => 'abc'],
+        ]);
+
+        $this->assertSame(1, $normalized[0]['qty']);
     }
 }
-

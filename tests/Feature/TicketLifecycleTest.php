@@ -10,9 +10,7 @@ use App\Models\Customer;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Foundation\Testing\WithFaker;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -22,8 +20,11 @@ class TicketLifecycleTest extends TestCase
     use RefreshDatabase;
 
     private Customer $customer;
+
     private Engineer $engineer;
+
     private Branch $branch;
+
     private ProductSerial $productSerial;
 
     protected function setUp(): void
@@ -99,7 +100,7 @@ class TicketLifecycleTest extends TestCase
         $reportForm = $visit->reportForm()->create([
             'job_completed' => true,
             'instrument_working' => \App\Enum\InstrumentWorkingStatusEnum::WORKING,
-            'description' => 'Test description',
+            'work_summary' => 'Test description',
             'action' => 'Test action',
             'received_by' => [],
         ]);

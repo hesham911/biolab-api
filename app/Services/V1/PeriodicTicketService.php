@@ -11,6 +11,7 @@ use App\Models\Customer;
 use App\Models\Engineer;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
+use App\Models\TicketReportForm;
 use App\Models\TicketVisit;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
@@ -65,13 +66,15 @@ class PeriodicTicketService
                 'is_final' => true,
             ]);
 
+            // Canonical materials from manual entry
+            $materials = TicketReportForm::normalizeMaterials($additionalData['materials'] ?? []);
+
             // Create report form
             $visit->reportForm()->create([
                 'job_completed' => $additionalData['job_completed'] ?? true,
                 'instrument_working' => $additionalData['instrument_working'] ?? \App\Enum\InstrumentWorkingStatusEnum::WORKING,
-                'mat_no' => $additionalData['mat_no'] ?? null,
-                'description' => $additionalData['description'] ?? null,
-                'quantity' => $additionalData['quantity'] ?? null,
+                'work_summary' => $additionalData['description'] ?? null,
+                'materials_used' => empty($materials) ? null : $materials,
                 'alarm_code' => $additionalData['alarm_code'] ?? null,
                 'alarm_description' => $additionalData['alarm_description'] ?? null,
                 'action' => $additionalData['action'] ?? null,

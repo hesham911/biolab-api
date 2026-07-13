@@ -12,6 +12,8 @@ class ReceivedByOption extends Model
     protected $table = 'received_by_options';
 
     protected $fillable = [
+        'label',
+        'code',
         'options',
         'options_en',
         'options_ar',

@@ -17,7 +17,7 @@ class LegacyBackfillReportForms extends Command
     public function handle(): int
     {
         $dry = $this->option('dry');
-        $limit = $this->option('limit') ? (int)$this->option('limit') : null;
+        $limit = $this->option('limit') ? (int) $this->option('limit') : null;
 
         if ($dry) {
             $this->info('🔍 Running in DRY-RUN mode. No data will be written.');
@@ -30,8 +30,8 @@ class LegacyBackfillReportForms extends Command
         // Load mappings
         $this->info('=== Loading mappings ===');
         $maps = $this->loadMappings();
-        $this->info("  ✓ Received by options (by sort): " . count($maps['received_by_options_by_sort']));
-        $this->info("  ✓ Received by options (by name): " . count($maps['received_by_options_by_name']));
+        $this->info('  ✓ Received by options (by sort): '.count($maps['received_by_options_by_sort']));
+        $this->info('  ✓ Received by options (by name): '.count($maps['received_by_options_by_name']));
 
         $this->newLine();
 
@@ -40,9 +40,10 @@ class LegacyBackfillReportForms extends Command
         $ticketMapJson = DB::table('import_state')
             ->where('section', 'ticket_map')
             ->value('id_map');
-        
-        if (!$ticketMapJson) {
+
+        if (! $ticketMapJson) {
             $this->error('No ticket map found in import_state. Run legacy:migrate:tickets first.');
+
             return 1;
         }
 
@@ -76,12 +77,12 @@ class LegacyBackfillReportForms extends Command
         $receivedByOptionsBySort = DB::table('received_by_options')
             ->pluck('id', 'sort')
             ->toArray();
-        
+
         // Load received_by_options by name for fallback
         $receivedByOptionsByName = DB::table('received_by_options')
             ->get(['id', 'options_en', 'options_ar'])
-            ->keyBy(fn($o) => strtolower(trim($o->options_en ?: $o->options_ar)))
-            ->map(fn($o) => $o->id)
+            ->keyBy(fn ($o) => strtolower(trim($o->options_en ?: $o->options_ar)))
+            ->map(fn ($o) => $o->id)
             ->toArray();
 
         return [
@@ -115,13 +116,14 @@ class LegacyBackfillReportForms extends Command
                 ->where('pst_id', $legacyPostId)
                 ->first();
 
-            if (!$achievementReport) {
+            if (! $achievementReport) {
                 $noAchievement++;
                 $progressBar->advance();
+
                 continue;
             }
 
-            $achievementReport = (array)$achievementReport;
+            $achievementReport = (array) $achievementReport;
 
             // Get post data for pst_content and pst_note_trans
             $post = DB::connection('mysql_legacy')
@@ -129,12 +131,13 @@ class LegacyBackfillReportForms extends Command
                 ->where('pst_id', $legacyPostId)
                 ->first();
 
-            if (!$post) {
+            if (! $post) {
                 $progressBar->advance();
+
                 continue;
             }
 
-            $post = (array)$post;
+            $post = (array) $post;
 
             // Find the ticket's last visit with a report form
             $visit = DB::table('ticket_visits')
@@ -142,9 +145,10 @@ class LegacyBackfillReportForms extends Command
                 ->orderBy('visit_no', 'desc')
                 ->first();
 
-            if (!$visit) {
+            if (! $visit) {
                 $noVisit++;
                 $progressBar->advance();
+
                 continue;
             }
 
@@ -153,28 +157,27 @@ class LegacyBackfillReportForms extends Command
                 ->where('ticket_visit_id', $visit->id)
                 ->first();
 
-            if (!$reportForm) {
+            if (! $reportForm) {
                 $noReportForm++;
                 $progressBar->advance();
+
                 continue;
             }
 
             // Build received_by IDs
             $receivedByIds = $this->buildReceivedByIds($achievementReport, $maps);
 
-            // Build materials_used JSON
-            $materialsUsed = [];
-            $matNo = trim($achievementReport['matNO'] ?? '');
-            $matDescription = trim($achievementReport['description'] ?? '');
-            $qty = $achievementReport['qty'] ?? 0;
-            
-            if ($matNo || $matDescription) {
-                $materialsUsed[] = [
-                    'part_no' => $matNo ?: null,
-                    'description' => $matDescription ?: null,
-                    'qty' => $qty > 0 ? $qty : 1,
-                ];
-            }
+            // Canonical materials from every achievement row of this post
+            $materials = app(\App\Services\LegacyImport\LegacyMaterialClassifier::class)
+                ->materialsFromRows(
+                    DB::connection('mysql_legacy')
+                        ->table('achievement_report')
+                        ->where('pst_id', $legacyPostId)
+                        ->orderBy('id')
+                        ->get()
+                        ->map(fn ($r) => (array) $r)
+                        ->toArray()
+                );
 
             // Build actions_taken JSON
             $actionsTaken = [];
@@ -187,8 +190,8 @@ class LegacyBackfillReportForms extends Command
             // ach_work: 0 = not working, 1 = working, 2 = under test
             // Any other value (like 10) is treated as invalid and defaults to working (1)
             $updateData = [
-                'job_completed' => (bool)($achievementReport['ach_done'] ?? false),
-                'instrument_working' => match((int)($achievementReport['ach_work'] ?? 1)) {
+                'job_completed' => (bool) ($achievementReport['ach_done'] ?? false),
+                'instrument_working' => match ((int) ($achievementReport['ach_work'] ?? 1)) {
                     0 => \App\Enum\InstrumentWorkingStatusEnum::NOT_WORKING,
                     1 => \App\Enum\InstrumentWorkingStatusEnum::WORKING,
                     2 => \App\Enum\InstrumentWorkingStatusEnum::UNDER_TEST,
@@ -198,17 +201,15 @@ class LegacyBackfillReportForms extends Command
                 'alarm_description' => trim($achievementReport['alarmDesc'] ?? '') ?: null,
                 'work_summary' => trim($achievementReport['description'] ?? '') ?: null,
                 'action' => $action ?: null,
-                'actions_taken' => !empty($actionsTaken) ? json_encode($actionsTaken) : null,
-                'mat_no' => $matNo ?: null,
-                'quantity' => $qty > 0 ? (int)$qty : null,
-                'materials_used' => !empty($materialsUsed) ? json_encode($materialsUsed) : null,
-                'received_by' => !empty($receivedByIds) ? json_encode($receivedByIds) : null,
+                'actions_taken' => ! empty($actionsTaken) ? json_encode($actionsTaken) : null,
+                'materials_used' => ! empty($materials) ? json_encode($materials) : null,
+                'received_by' => ! empty($receivedByIds) ? json_encode($receivedByIds) : null,
                 'note' => trim($achievementReport['achive_note'] ?? '') ?: ($reportForm->note ?? null),
                 'updated_at' => now(),
             ];
 
             // Update report form
-            if (!$dry) {
+            if (! $dry) {
                 DB::table('ticket_report_forms')
                     ->where('id', $reportForm->id)
                     ->update($updateData);
@@ -239,8 +240,8 @@ class LegacyBackfillReportForms extends Command
         $typeFields = ['achive_type', 'achive_type1', 'achive_type2', 'achive_type3', 'achive_type4'];
 
         foreach ($typeFields as $field) {
-            $typeId = (int)($achievementReport[$field] ?? 0);
-            
+            $typeId = (int) ($achievementReport[$field] ?? 0);
+
             if ($typeId <= 0) {
                 continue;
             }
@@ -254,7 +255,7 @@ class LegacyBackfillReportForms extends Command
                     ->table('type_achievement')
                     ->where('type_id', $typeId)
                     ->value('type_name');
-                
+
                 if ($typeName) {
                     $key = strtolower(trim($typeName));
                     if (isset($maps['received_by_options_by_name'][$key])) {
@@ -268,4 +269,3 @@ class LegacyBackfillReportForms extends Command
         return array_values(array_unique($receivedByIds));
     }
 }
-
