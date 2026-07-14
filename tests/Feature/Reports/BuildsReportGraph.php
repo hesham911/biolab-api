@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Enum\ReceivedByCategoryEnum;
+use App\Enum\SalesOrderStatusEnum;
 use App\Enum\TicketStatusEnum;
 use App\Enum\TicketTypeEnum;
 use App\Models\Branch;
@@ -14,6 +15,7 @@ use App\Models\OrganizationType;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use App\Models\ReceivedByOption;
+use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketReportForm;
 use App\Models\TicketVisit;
@@ -74,6 +76,49 @@ trait BuildsReportGraph
     }
 
     /**
+     * A customer/client branch linked to a BioLab/vendor branch through
+     * biolab_branch_id. The branch is owned by a client organization (the
+     * "customer" entity of the dashboard Customers page). Pass an existing
+     * client organization to link it, or let one be created. These branches
+     * must never appear as Customers Data report rows.
+     */
+    protected function makeCustomerBranch(Branch $biolabBranch, ?Organization $owner = null, string $name = 'Head Office'): Branch
+    {
+        $owner ??= $this->makeClientOrganization($name);
+
+        [$countryId, $stateId, $cityId] = $this->geoIds();
+
+        return Branch::create([
+            'name_en' => $name,
+            'name_ar' => $name,
+            'organization_id' => $owner->id,
+            'biolab_branch_id' => $biolabBranch->id,
+            'address_en' => $name.' address',
+            'address_ar' => $name.' address',
+            'country_id' => $countryId,
+            'state_id' => $stateId,
+            'city_id' => $cityId,
+            'is_active' => true,
+        ]);
+    }
+
+    protected function makeClientOrganization(string $name = 'Client Org'): Organization
+    {
+        $type = OrganizationType::firstOrCreate(
+            ['code' => 'client'],
+            ['name_en' => 'Client', 'name_ar' => 'عميل', 'is_active' => true]
+        );
+
+        return Organization::create([
+            'name_en' => $name.' '.uniqid(),
+            'name_ar' => $name,
+            'type_id' => $type->id,
+            'role' => 'client',
+            'is_active' => true,
+        ]);
+    }
+
+    /**
      * @return array{0: int, 1: int, 2: int}
      */
     private function geoIds(): array
@@ -123,13 +168,33 @@ trait BuildsReportGraph
 
     protected function makeSerial(Customer $customer, string $serialNumber = 'SN-001', array $overrides = []): ProductSerial
     {
+        $product = $this->makeProduct($overrides);
+
+        return ProductSerial::create([
+            'product_id' => $product->id,
+            'organization_id' => $customer->organization_id,
+            'branch_id' => $overrides['branch_id'] ?? null,
+            'serial_number' => $serialNumber,
+            'operating_date' => array_key_exists('operating_date', $overrides) ? $overrides['operating_date'] : '2025-01-15',
+        ]);
+    }
+
+    /**
+     * A product/device with its manufacturer. Used to build several serials
+     * that share one product (Customer Devices is serial-grain, so one product
+     * can appear across many customer-owned serials).
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    protected function makeProduct(array $overrides = []): Product
+    {
         $manufacturer = Manufacturer::create([
             'name_en' => $overrides['manufacturer'] ?? 'Roche',
             'name_ar' => $overrides['manufacturer'] ?? 'Roche',
             'is_active' => true,
         ]);
 
-        $product = Product::create([
+        return Product::create([
             'name_en' => $overrides['device'] ?? 'Analyzer X',
             'name_ar' => $overrides['device'] ?? 'Analyzer X',
             'model' => $overrides['model'] ?? 'AX-100',
@@ -139,10 +204,20 @@ trait BuildsReportGraph
             'is_active' => true,
             'manufacturer_id' => $manufacturer->id,
         ]);
+    }
 
+    /**
+     * One physical serial of a given product owned by a specific client
+     * organization. Lets tests assign several serials of the same device to
+     * different customers.
+     *
+     * @param  array<string, mixed>  $overrides
+     */
+    protected function makeOrganizationSerial(Product $product, Organization $organization, string $serialNumber, array $overrides = []): ProductSerial
+    {
         return ProductSerial::create([
             'product_id' => $product->id,
-            'organization_id' => $customer->organization_id,
+            'organization_id' => $organization->id,
             'branch_id' => $overrides['branch_id'] ?? null,
             'serial_number' => $serialNumber,
             'operating_date' => array_key_exists('operating_date', $overrides) ? $overrides['operating_date'] : '2025-01-15',
@@ -170,6 +245,18 @@ trait BuildsReportGraph
             'ended_at' => $endedAt,
             'is_final' => true,
         ]);
+    }
+
+    protected function makeSalesOrder(Customer $customer, ?Branch $branch = null, array $overrides = []): SalesOrder
+    {
+        return SalesOrder::create(array_merge([
+            'code' => 'SO-'.uniqid(),
+            'source' => 'dashboard',
+            'customer_id' => $customer->id,
+            'branch_id' => $branch?->id,
+            'status' => SalesOrderStatusEnum::NEW,
+            'priority' => 'normal',
+        ], $overrides));
     }
 
     protected function makeReportForm(TicketVisit $visit, array $overrides = []): TicketReportForm

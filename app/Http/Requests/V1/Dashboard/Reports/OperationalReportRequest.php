@@ -21,7 +21,10 @@ class OperationalReportRequest extends FormRequest
             'to_date' => ['nullable', 'date', 'after_or_equal:from_date'],
             'branch_id' => ['nullable', 'integer', 'exists:branches,id'],
             'engineer_id' => ['nullable', 'integer', 'exists:engineers,id'],
-            'customer_id' => ['nullable', 'integer', 'exists:customers,id'],
+            // "Customer" in reports is the client organization (the dashboard
+            // Customers page is /dashboard/organizations). customer_id is kept
+            // for frontend compatibility but carries a client organization ID.
+            'customer_id' => ['nullable', 'integer', 'exists:organizations,id'],
             'organization_id' => ['nullable', 'integer', 'exists:organizations,id'],
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
             'product_serial_id' => ['nullable', 'integer', 'exists:product_serials,id'],

@@ -353,21 +353,29 @@ class OperationalReportsController
             return $denied;
         }
 
-        $rows = $this->reports->branchCustomersQuery($branch)->get()->map(function ($customer) {
-            $row = $this->reports->transformBranchCustomerRow($customer);
+        if (! Branch::query()->vendor()->whereKey($branch->id)->exists()) {
+            return $this->apiResponse(
+                statusMessage: 'error',
+                message: 'الفرع المحدد ليس فرعاً تابعاً لبايولاب',
+                data: null,
+                status: 422
+            );
+        }
+
+        $rows = $this->reports->branchCustomersQuery($branch, $request->filters())->get()->map(function ($organization) {
+            $row = $this->reports->transformBranchOrganizationRow($organization);
 
             return [
-                $row['customer_id'],
-                $row['name'] ?? '',
-                $row['email'] ?? '',
-                $row['organization'] ?? '',
+                $row['organization_id'],
+                $row['name_en'] ?? '',
+                $row['name_ar'] ?? '',
                 $row['type'] ?? '',
                 $row['is_active'] ? 'Active' : 'Inactive',
                 $row['created_at'] ?? '',
             ];
         });
 
-        $headings = ['Customer ID', 'Name', 'Email', 'Organization', 'Type', 'Status', 'Registered At'];
+        $headings = ['Organization ID', 'Name (EN)', 'Name (AR)', 'Type', 'Status', 'Registered At'];
 
         return Excel::download(new OperationalReportExport($headings, $rows), $this->fileName('branch-'.$branch->id.'-customers'));
     }

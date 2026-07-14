@@ -8,6 +8,7 @@ use App\Exceptions\ReportCategoryNotConfiguredException;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
+use App\Models\Organization;
 use App\Models\ProductSerial;
 use App\Models\ReceivedByOption;
 use App\Models\TicketReportForm;
@@ -22,6 +23,38 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class ReportQueryService
 {
+    /**
+     * In this project the dashboard "customer" is the client organization
+     * (the Customers page is /dashboard/organizations). Report filters send
+     * that organization ID under `customer_id` (legacy) or `organization_id`;
+     * both are normalized here to the client organization ID.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function resolveOrganizationId(array $filters): ?int
+    {
+        $id = $filters['organization_id'] ?? $filters['customer_id'] ?? null;
+
+        return ! empty($id) ? (int) $id : null;
+    }
+
+    /**
+     * Locale-aware client organization name for the report Customer column,
+     * mirroring the Branch::getName convention.
+     */
+    private function organizationName(?Customer $customer): ?string
+    {
+        $organization = $customer?->organization;
+
+        if (! $organization) {
+            return null;
+        }
+
+        return str_starts_with(app()->getLocale(), 'ar')
+            ? ($organization->name_ar ?? $organization->name_en)
+            : ($organization->name_en ?? $organization->name_ar);
+    }
+
     /**
      * Resolve a stable category code to the received_by_options ID for this
      * environment. Fails fast instead of silently returning a wrong report.
@@ -65,8 +98,8 @@ class ReportQueryService
             $query->where('engineer_id', $filters['engineer_id']);
         }
 
-        if (! empty($filters['customer_id'])) {
-            $query->whereHas('ticket', fn (Builder $q) => $q->where('customer_id', $filters['customer_id']));
+        if ($organizationId = $this->resolveOrganizationId($filters)) {
+            $query->whereHas('ticket.customer', fn (Builder $q) => $q->where('organization_id', $organizationId));
         }
 
         if (! empty($filters['product_id'])) {
@@ -151,6 +184,14 @@ class ReportQueryService
     /**
      * Report 8 — Accomplished Work / Less Labor Hour: every completed
      * work item (no grouping, no MIN), ordered fastest to slowest.
+     *
+     * This report ranks work by real maintenance duration, so it only includes
+     * rows with a positive whole-minute duration
+     * (TIMESTAMPDIFF(MINUTE, started_at, ended_at) > 0). Sub-minute visits — a
+     * real timestamp pair whose difference rounds to zero minutes — are
+     * excluded here so they never surface as meaningless "0h 0m" rows at the
+     * top of the ranking. No fallback timestamps are used; started_at/ended_at
+     * are the sole source of truth.
      */
     public function accomplishedWorkQuery(array $filters = []): Builder
     {
@@ -159,6 +200,7 @@ class ReportQueryService
             ->whereNotNull('started_at')
             ->whereNotNull('ended_at')
             ->whereColumn('ended_at', '>', 'started_at')
+            ->whereRaw('TIMESTAMPDIFF(MINUTE, ticket_visits.started_at, ticket_visits.ended_at) > 0')
             ->orderByRaw('TIMESTAMPDIFF(MINUTE, ticket_visits.started_at, ticket_visits.ended_at) ASC');
     }
 
@@ -190,8 +232,8 @@ class ReportQueryService
             $query->where('ticket_visits.engineer_id', $filters['engineer_id']);
         }
 
-        if (! empty($filters['customer_id'])) {
-            $query->whereHas('ticketVisit.ticket', fn (Builder $q) => $q->where('customer_id', $filters['customer_id']));
+        if ($organizationId = $this->resolveOrganizationId($filters)) {
+            $query->whereHas('ticketVisit.ticket.customer', fn (Builder $q) => $q->where('organization_id', $organizationId));
         }
 
         if (! empty($filters['product_id'])) {
@@ -265,7 +307,17 @@ class ReportQueryService
     }
 
     /**
-     * Report 10 — Customer Devices: PRODUCT_SERIAL grain.
+     * Report 10 — Customer Devices: PRODUCT_SERIAL grain. Each customer-owned
+     * physical serial is one row (no grouping, no DISTINCT), so the same
+     * product appears once per serial and per owning organization. Rows require
+     * an owning client organization (product_serials.organization_id).
+     *
+     * from_date/to_date filter on product_serials.operating_date (the device's
+     * installation date). Because the dashboard sends a date range on every
+     * request and most production serials have a null operating_date, null-date
+     * serials are ALWAYS kept (they are valid owned devices) — a serial is
+     * matched when its operating_date is in range OR is null. Null dates render
+     * as "N/A".
      */
     public function customerDevicesQuery(array $filters = []): Builder
     {
@@ -273,13 +325,10 @@ class ReportQueryService
             ->with(['product.manufacturer', 'organization', 'branch'])
             ->whereNotNull('organization_id');
 
-        if (! empty($filters['organization_id'])) {
-            $query->where('organization_id', $filters['organization_id']);
-        }
-
-        if (! empty($filters['customer_id'])) {
-            $organizationId = Customer::query()->whereKey($filters['customer_id'])->value('organization_id');
-            $query->where('organization_id', $organizationId ?? 0);
+        // customer_id/organization_id both mean the client organization that
+        // owns the device (product_serials.organization_id).
+        if ($organizationId = $this->resolveOrganizationId($filters)) {
+            $query->where('organization_id', $organizationId);
         }
 
         if (! empty($filters['branch_id'])) {
@@ -290,37 +339,58 @@ class ReportQueryService
             $query->where('product_id', $filters['product_id']);
         }
 
+        if (! empty($filters['product_serial_id'])) {
+            $query->whereKey($filters['product_serial_id']);
+        }
+
         if (! empty($filters['serial_no'])) {
             $query->where('serial_number', 'like', '%'.$filters['serial_no'].'%');
         }
 
-        if (! empty($filters['from_date'])) {
-            $query->whereDate('operating_date', '>=', Carbon::parse($filters['from_date'])->toDateString());
-        }
+        if (! empty($filters['from_date']) || ! empty($filters['to_date'])) {
+            $query->where(function (Builder $dateQuery) use ($filters) {
+                if (! empty($filters['from_date'])) {
+                    $dateQuery->whereDate('operating_date', '>=', Carbon::parse($filters['from_date'])->toDateString());
+                }
 
-        if (! empty($filters['to_date'])) {
-            $query->whereDate('operating_date', '<=', Carbon::parse($filters['to_date'])->toDateString());
+                if (! empty($filters['to_date'])) {
+                    $dateQuery->whereDate('operating_date', '<=', Carbon::parse($filters['to_date'])->toDateString());
+                }
+
+                // Null installation dates are still valid owned devices, so a
+                // mandatory UI date range must never hide legacy serials.
+                $dateQuery->orWhereNull('operating_date');
+            });
         }
 
         return $query->orderByDesc('id');
     }
 
     /**
-     * Report 11 — Customers Data: BRANCH aggregate with a distinct customer
-     * count over branch_customer (duplicate pivot rows never inflate it;
-     * soft-deleted customers are excluded).
+     * Report 11 — Customers Data: aggregate rows are BioLab/vendor branches
+     * only (Branch::vendor()). `customers_count` mirrors the dashboard
+     * Customers page (GET /dashboard/organizations?biolab_branch_id=...):
+     * distinct client organizations that own a customer branch whose
+     * biolab_branch_id points at the vendor branch. Soft-deleted customer
+     * branches and organizations are excluded.
      */
     public function customersDataQuery(array $filters = []): Builder
     {
         $query = Branch::query()
-            ->leftJoin('branch_customer', 'branch_customer.branch_id', '=', 'branches.id')
-            ->leftJoin('customers', function ($join) {
-                $join->on('customers.id', '=', 'branch_customer.customer_id')
-                    ->whereNull('customers.deleted_at');
+            ->vendor()
+            ->leftJoin('branches as customer_branches', function ($join) use ($filters) {
+                $join->on('customer_branches.biolab_branch_id', '=', 'branches.id')
+                    ->whereNull('customer_branches.deleted_at');
+                $this->applyCustomerBranchDateRange($join, $filters, 'customer_branches.created_at');
+            })
+            ->leftJoin('organizations', function ($join) {
+                $join->on('organizations.id', '=', 'customer_branches.organization_id')
+                    ->whereNull('organizations.deleted_at')
+                    ->whereIn('organizations.role', ['client', 'both']);
             })
             ->groupBy('branches.id')
             ->select('branches.id', 'branches.name_en', 'branches.name_ar')
-            ->selectRaw('COUNT(DISTINCT customers.id) as customers_count')
+            ->selectRaw('COUNT(DISTINCT organizations.id) as customers_count')
             ->orderBy('branches.id');
 
         if (! empty($filters['branch_id'])) {
@@ -331,14 +401,42 @@ class ReportQueryService
     }
 
     /**
-     * Report 11 export — customers attached to one branch, with details.
+     * Report 11 export — distinct client organizations under one BioLab/vendor
+     * branch, reached through the customer branches they own (biolab_branch_id).
+     * Mirrors the count in customersDataQuery; the EXISTS subquery guarantees
+     * each organization appears once even when it owns several linked branches.
      */
-    public function branchCustomersQuery(Branch $branch): Builder
+    public function branchCustomersQuery(Branch $branch, array $filters = []): Builder
     {
-        return Customer::query()
-            ->with(['employee', 'organization'])
-            ->whereHas('branches', fn (Builder $q) => $q->where('branches.id', $branch->id))
-            ->orderBy('customers.id');
+        return Organization::query()
+            ->clients()
+            ->with('type')
+            ->whereHas('branches', function (Builder $q) use ($branch, $filters) {
+                $q->where('branches.biolab_branch_id', $branch->id)
+                    ->whereNull('branches.deleted_at');
+                $this->applyCustomerBranchDateRange($q, $filters, 'branches.created_at');
+            })
+            ->orderBy('id');
+    }
+
+    /**
+     * Customers Data date filter: constrain the customer-branch link by the
+     * customer branch's created_at (when that branch — carrying
+     * biolab_branch_id — was created). The Organizations page applies no date
+     * filter, so a broad range leaves the count equal to that endpoint's total.
+     *
+     * @param  \Illuminate\Database\Query\JoinClause|Builder  $query
+     * @param  array<string, mixed>  $filters
+     */
+    private function applyCustomerBranchDateRange($query, array $filters, string $column): void
+    {
+        if (! empty($filters['from_date'])) {
+            $query->whereDate($column, '>=', Carbon::parse($filters['from_date'])->toDateString());
+        }
+
+        if (! empty($filters['to_date'])) {
+            $query->whereDate($column, '<=', Carbon::parse($filters['to_date'])->toDateString());
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -362,10 +460,9 @@ class ReportQueryService
             'report_form_id' => $reportForm?->id,
             'date' => ($visit->started_at ?? $visit->ended_at)?->toISOString(),
             'customer' => $ticket?->customer ? [
-                'id' => $ticket->customer->id,
-                'name' => $ticket->customer->employee?->name,
-                'organization' => $ticket->customer->organization?->name_en
-                    ?? $ticket->customer->organization?->name_ar,
+                'id' => $ticket->customer->organization?->id ?? $ticket->customer->id,
+                'name' => $this->organizationName($ticket->customer),
+                'organization' => $this->organizationName($ticket->customer),
             ] : null,
             'device' => $ticket?->productSerial?->product?->name,
             'serial_no' => $ticket?->productSerial?->serial_number,
@@ -406,10 +503,9 @@ class ReportQueryService
             'report_form_id' => $form->id,
             'date' => ($visit?->started_at ?? $form->created_at)?->toISOString(),
             'customer' => $ticket?->customer ? [
-                'id' => $ticket->customer->id,
-                'name' => $ticket->customer->employee?->name,
-                'organization' => $ticket->customer->organization?->name_en
-                    ?? $ticket->customer->organization?->name_ar,
+                'id' => $ticket->customer->organization?->id ?? $ticket->customer->id,
+                'name' => $this->organizationName($ticket->customer),
+                'organization' => $this->organizationName($ticket->customer),
             ] : null,
             'device' => $ticket?->productSerial?->product?->name,
             'serial_no' => $ticket?->productSerial?->serial_number,
@@ -486,20 +582,20 @@ class ReportQueryService
     }
 
     /**
-     * Row for the branch customers export.
+     * Row for the branch customers export — one client organization (the
+     * "customer" entity shown on the dashboard Customers page).
      *
      * @return array<string, mixed>
      */
-    public function transformBranchCustomerRow(Customer $customer): array
+    public function transformBranchOrganizationRow(Organization $organization): array
     {
         return [
-            'customer_id' => $customer->id,
-            'name' => $customer->employee?->name,
-            'email' => $customer->employee?->email,
-            'organization' => $customer->organization?->name_en ?? $customer->organization?->name_ar,
-            'type' => $customer->type,
-            'is_active' => (bool) $customer->is_active,
-            'created_at' => $customer->created_at?->toDateString(),
+            'organization_id' => $organization->id,
+            'name_en' => $organization->name_en,
+            'name_ar' => $organization->name_ar,
+            'type' => $organization->type?->name_en ?? $organization->type?->name_ar,
+            'is_active' => (bool) $organization->is_active,
+            'created_at' => $organization->created_at?->toDateString(),
         ];
     }
 

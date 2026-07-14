@@ -2,25 +2,26 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\Reports;
 
+use App\Enum\SalesOrderStatusEnum;
 use App\Models\Organization;
+use App\Models\ReceivedByOption;
 use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
-use App\Models\ReceivedByOption;
 use App\Trait\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
-use Maatwebsite\Excel\Concerns\ShouldAutoSize;
-use App\Enum\SalesOrderStatusEnum;
+use Maatwebsite\Excel\Facades\Excel;
 
 class OldReportsController
 {
     use ApiResponse;
+
     public function TicketReport(Request $request)
     {
 
@@ -31,7 +32,7 @@ class OldReportsController
             'date_from',
             'date_to',
             'per_page',
-            'branch_id'
+            'branch_id',
         ]);
 
         $tickets = Ticket::with([
@@ -43,7 +44,6 @@ class OldReportsController
             'visits.reportForm',
             'visits.signatures',
         ])->filter($filters)->paginate($filters['per_page'] ?? 15);
-
 
         return $this->apiResponse(
             statusMessage: 'success',
@@ -61,7 +61,7 @@ class OldReportsController
             'priority',
             'date_from',
             'date_to',
-            'per_page'
+            'per_page',
         ]);
     }
 
@@ -79,6 +79,7 @@ class OldReportsController
             'branch_id',
             'engineer_id',
             'customer_id',
+            'organization_id',
             'received_by_ids',
             'product_id',
         ]);
@@ -89,28 +90,32 @@ class OldReportsController
             'ticket.customer.organization',
             'ticket.productSerial.product',
             'ticket.assignedBranch',
-            'reportForm'
+            'reportForm',
         ]);
 
         // Apply filters
-        if (!empty($filters['branch_id'])) {
+        if (! empty($filters['branch_id'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('assigned_branch_id', $filters['branch_id']);
             });
         }
 
-        if (!empty($filters['engineer_id'])) {
+        if (! empty($filters['engineer_id'])) {
             $query->where('engineer_id', $filters['engineer_id']);
         }
 
-        if (!empty($filters['customer_id'])) {
-            $query->whereHas('ticket', function ($q) use ($filters) {
-                $q->where('customer_id', $filters['customer_id']);
+        // "Customer" in reports is the client organization (dashboard Customers
+        // page = /dashboard/organizations). Accept customer_id (legacy) or
+        // organization_id; both mean the client organization ID.
+        $organizationId = $filters['organization_id'] ?? $filters['customer_id'] ?? null;
+        if (! empty($organizationId)) {
+            $query->whereHas('ticket.customer', function ($q) use ($organizationId) {
+                $q->where('organization_id', $organizationId);
             });
         }
 
         // Filter by equipment (product)
-        if (!empty($filters['product_id'])) {
+        if (! empty($filters['product_id'])) {
             $query->whereHas('ticket.productSerial', function ($q) use ($filters) {
                 $q->where('product_id', $filters['product_id']);
             });
@@ -118,7 +123,7 @@ class OldReportsController
 
         // Handle status - can be single value or array
         $status = $request->input('status');
-        if (!empty($status)) {
+        if (! empty($status)) {
             if (is_array($status)) {
                 $query->whereHas('ticket', function ($q) use ($status) {
                     $q->whereIn('status', $status);
@@ -130,13 +135,13 @@ class OldReportsController
             }
         }
 
-        if (!empty($filters['type'])) {
+        if (! empty($filters['type'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('type', $filters['type']);
             });
         }
 
-        if (!empty($filters['priority'])) {
+        if (! empty($filters['priority'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('priority', $filters['priority']);
             });
@@ -144,17 +149,17 @@ class OldReportsController
 
         // Handle received_by filter - array of IDs
         $receivedByIds = $request->input('received_by_ids');
-        
+
         // Ensure it's an array (handle both array and comma-separated string)
-        if (!empty($receivedByIds)) {
+        if (! empty($receivedByIds)) {
             if (is_string($receivedByIds)) {
                 $receivedByIds = explode(',', $receivedByIds);
             }
-            
+
             if (is_array($receivedByIds) && count($receivedByIds) > 0) {
                 // Filter out empty values and convert to integers
                 $receivedByIds = array_filter(array_map('intval', $receivedByIds));
-                
+
                 if (count($receivedByIds) > 0) {
                     $query->whereHas('reportForm', function ($q) use ($receivedByIds) {
                         $q->where(function ($subQ) use ($receivedByIds) {
@@ -177,7 +182,7 @@ class OldReportsController
             $dateTo = $filters['date_to'] ?? null;
         }
 
-        if (!empty($dateFrom)) {
+        if (! empty($dateFrom)) {
             $query->where(function ($q) use ($dateFrom) {
                 $q->where(function ($subQ) use ($dateFrom) {
                     $subQ->where('is_final', true)
@@ -191,7 +196,7 @@ class OldReportsController
             });
         }
 
-        if (!empty($dateTo)) {
+        if (! empty($dateTo)) {
             $query->where(function ($q) use ($dateTo) {
                 $q->where(function ($subQ) use ($dateTo) {
                     $subQ->where('is_final', true)
@@ -220,7 +225,7 @@ class OldReportsController
         $receivedBy = $reportForm?->received_by ?? null;
         $receivedByOptions = [];
         $receivedByDisplay = null;
-        
+
         // Always load option labels for listing (without changing legacy 'received_by' shape)
         if ($receivedBy && is_array($receivedBy)) {
             $opts = ReceivedByOption::whereIn('id', $receivedBy)->get(['id', 'options_en', 'options_ar']);
@@ -234,7 +239,7 @@ class OldReportsController
             // Prefer Arabic names for display if available
             $receivedByDisplay = collect($receivedByOptions)->pluck('name_ar')->filter()->implode(', ');
         }
-        
+
         // If requested, convert received_by IDs to labels for export
         if ($includeReceivedByLabels && $receivedBy && is_array($receivedBy)) {
             $options = ReceivedByOption::whereIn('id', $receivedBy)->get();
@@ -250,8 +255,8 @@ class OldReportsController
                 'name' => $visit->engineer->employee->name ?? null,
             ] : null,
             'customer' => $ticket->customer ? [
-                'id' => $ticket->customer->id,
-                'name' => $ticket->customer->employee->name ?? null,
+                'id' => $ticket->customer->organization->id ?? $ticket->customer->id,
+                'name' => $ticket->customer->organization_name ?? null,
                 'organization' => $ticket->customer->organization_name ?? null,
             ] : null,
             'product' => $ticket->productSerial && $ticket->productSerial->product ? [
@@ -291,7 +296,7 @@ class OldReportsController
     public function VisitTicketsReport(Request $request): JsonResponse
     {
         // Check permission
-        if (!$request->user()->hasPermissionTo('report-show')) {
+        if (! $request->user()->hasPermissionTo('report-show')) {
             return $this->apiResponse(
                 statusMessage: 'error',
                 message: 'ليس لديك صلاحية لعرض تقارير الصيانة',
@@ -305,7 +310,7 @@ class OldReportsController
         // Get stats (without pagination)
         $statsQuery = clone $query;
         $totalVisits = $statsQuery->count();
-        
+
         // Count completed visits (where ticket status is 'complete' OR job_completed is true)
         $completedQuery = clone $query;
         $completedCount = $completedQuery->where(function ($q) {
@@ -352,7 +357,7 @@ class OldReportsController
     public function exportVisitTicketsReport(Request $request)
     {
         // Check permission
-        if (!$request->user()->hasPermissionTo('download-report')) {
+        if (! $request->user()->hasPermissionTo('download-report')) {
             return response()->json([
                 'statusMessage' => 'error',
                 'message' => 'ليس لديك صلاحية لتحميل التقارير',
@@ -361,12 +366,14 @@ class OldReportsController
         }
 
         $query = $this->buildVisitTicketsQuery($request);
-        
+
         // Get all visits (no pagination for export)
         $visits = $query->orderBy('created_at', 'desc')->get();
 
-        $export = new class($visits, $this) implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize {
+        $export = new class($visits, $this) implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping
+        {
             private $visits;
+
             private $controller;
 
             public function __construct($visits, $controller)
@@ -407,7 +414,7 @@ class OldReportsController
             public function map($visit): array
             {
                 $transformed = $this->controller->transformVisit($visit, true);
-                
+
                 return [
                     $transformed['serial_number'] ?? '',
                     $transformed['engineer']['name'] ?? '',
@@ -419,7 +426,7 @@ class OldReportsController
                     $transformed['priority'] ?? '',
                     $transformed['branch']['name'] ?? '',
                     $transformed['type'] ?? '',
-                    is_string($transformed['received_by']) ? $transformed['received_by'] : (is_array($transformed['received_by']) ? count($transformed['received_by']) . ' items' : ''),
+                    is_string($transformed['received_by']) ? $transformed['received_by'] : (is_array($transformed['received_by']) ? count($transformed['received_by']).' items' : ''),
                     $transformed['job_completed'] ? 'نعم' : 'لا',
                     $transformed['alarm_code'] ?? '',
                     $transformed['alarm_description'] ?? '',
@@ -431,22 +438,22 @@ class OldReportsController
             }
         };
 
-        $fileName = 'visit-tickets-report-' . date('Y-m-d-His') . '.xlsx';
-        
+        $fileName = 'visit-tickets-report-'.date('Y-m-d-His').'.xlsx';
+
         return Excel::download($export, $fileName);
     }
 
     public function organizations(): JsonResponse
     {
-       $Organizations = Organization::query()->get(['id','name']);
+        $Organizations = Organization::query()->get(['id', 'name']);
 
-       return $this->apiResponse(
-           statusMessage: 'success',
-           message: 'retrieve organizations ',
-           data: $Organizations,
-           status: 200
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'retrieve organizations ',
+            data: $Organizations,
+            status: 200
 
-       );
+        );
     }
 
     /**
@@ -460,6 +467,7 @@ class OldReportsController
             'exhibition_id',
             'delivery_id',
             'customer_id',
+            'organization_id',
             'branch_id',
             'status',
             'product_id',
@@ -480,28 +488,33 @@ class OldReportsController
             'items.productSerial',
         ]);
 
-        if (!empty($filters['branch_id'])) {
+        if (! empty($filters['branch_id'])) {
             $query->where('branch_id', $filters['branch_id']);
         }
-        if (!empty($filters['customer_id'])) {
-            $query->where('customer_id', $filters['customer_id']);
+        // "Customer" = client organization; filter sales orders by the
+        // organization that owns the order's customer contact.
+        $organizationId = $filters['organization_id'] ?? $filters['customer_id'] ?? null;
+        if (! empty($organizationId)) {
+            $query->whereHas('customer', function ($q) use ($organizationId) {
+                $q->where('organization_id', $organizationId);
+            });
         }
-        if (!empty($filters['seller_id'])) {
+        if (! empty($filters['seller_id'])) {
             $query->where('seller_id', $filters['seller_id']);
         }
-        if (!empty($filters['stocker_id'])) {
+        if (! empty($filters['stocker_id'])) {
             $query->where('stocker_id', $filters['stocker_id']);
         }
-        if (!empty($filters['exhibition_id'])) {
+        if (! empty($filters['exhibition_id'])) {
             $query->where('exhibition_id', $filters['exhibition_id']);
         }
-        if (!empty($filters['delivery_id'])) {
+        if (! empty($filters['delivery_id'])) {
             $query->where('delivery_id', $filters['delivery_id']);
         }
 
         // Handle status - can be single value or array
         $status = $request->input('status');
-        if (!empty($status)) {
+        if (! empty($status)) {
             if (is_array($status)) {
                 $query->whereIn('status', $status);
             } else {
@@ -510,12 +523,12 @@ class OldReportsController
         }
 
         // Product filters via items relation
-        if (!empty($filters['product_id'])) {
+        if (! empty($filters['product_id'])) {
             $query->whereHas('items', function ($q) use ($filters) {
                 $q->where('product_id', $filters['product_id']);
             });
         }
-        if (!empty($filters['product_serial_id'])) {
+        if (! empty($filters['product_serial_id'])) {
             $query->whereHas('items', function ($q) use ($filters) {
                 $q->where('product_serial_id', $filters['product_serial_id']);
             });
@@ -530,10 +543,10 @@ class OldReportsController
             $dateTo = $filters['date_to'] ?? null;
         }
 
-        if (!empty($dateFrom)) {
+        if (! empty($dateFrom)) {
             $query->whereDate('created_at', '>=', $dateFrom);
         }
-        if (!empty($dateTo)) {
+        if (! empty($dateTo)) {
             $query->whereDate('created_at', '<=', $dateTo);
         }
 
@@ -547,7 +560,7 @@ class OldReportsController
     {
         return [
             'seller' => $order->seller?->employee?->name ?? null,
-            'customer_organization' => $order->customer?->organization?->name ?? null,
+            'customer_organization' => $order->customer?->organization_name ?? null,
             'branch' => $order->branch?->name ?? null,
             'stocker' => $order->stocker?->employee?->name ?? null,
             'exhibition' => $order->exhibition?->employee?->name ?? null,
@@ -563,7 +576,7 @@ class OldReportsController
     public function salesOrdersReport(Request $request): JsonResponse
     {
         // Check permission
-        if (!$request->user()->hasPermissionTo('report-show-sales')) {
+        if (! $request->user()->hasPermissionTo('report-show-sales')) {
             return $this->apiResponse(
                 statusMessage: 'error',
                 message: 'ليس لديك صلاحية لعرض تقارير المبيعات',
@@ -588,7 +601,7 @@ class OldReportsController
         ];
 
         // Paginate
-        $perPage = (int)$request->input('per_page', 15);
+        $perPage = (int) $request->input('per_page', 15);
         $orders = $query->orderBy('created_at', 'desc')->paginate($perPage);
 
         // Transform with row numbers
@@ -596,6 +609,7 @@ class OldReportsController
         $transformed = $orders->getCollection()->values()->map(function ($order, $idx) use ($offset) {
             $row = $this->transformOrder($order);
             $row['row_number'] = $offset + $idx + 1;
+
             return $row;
         });
 
@@ -620,7 +634,7 @@ class OldReportsController
     public function exportSalesOrdersReport(Request $request)
     {
         // Check permission
-        if (!$request->user()->hasPermissionTo('download-report')) {
+        if (! $request->user()->hasPermissionTo('download-report')) {
             return response()->json([
                 'statusMessage' => 'error',
                 'message' => 'ليس لديك صلاحية لتحميل التقارير',
@@ -631,9 +645,12 @@ class OldReportsController
         $query = $this->buildSalesOrdersQuery($request);
         $orders = $query->orderBy('created_at', 'desc')->get();
 
-        $export = new class($orders, $this) implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize {
+        $export = new class($orders, $this) implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping
+        {
             private $orders;
+
             private $controller;
+
             private int $rowCounter = 0;
 
             public function __construct($orders, $controller)
@@ -666,6 +683,7 @@ class OldReportsController
             {
                 $this->rowCounter++;
                 $row = $this->controller->transformOrder($order);
+
                 return [
                     $this->rowCounter,
                     $row['seller'] ?? '',
@@ -680,8 +698,8 @@ class OldReportsController
             }
         };
 
-        $fileName = 'sales-orders-report-' . date('Y-m-d-His') . '.xlsx';
+        $fileName = 'sales-orders-report-'.date('Y-m-d-His').'.xlsx';
+
         return Excel::download($export, $fileName);
     }
-
 }
