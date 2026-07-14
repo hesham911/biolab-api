@@ -18,13 +18,14 @@ class SelectBranchRequest extends FormRequest
 
     public function rules(): array
     {
+        $branchRules = ['required', 'integer', 'exists:branches,id'];
+
+        if ($admin = $this->user()) {
+            $branchRules[] = Rule::in($admin->adminBranches()->pluck('branches.id')->toArray());
+        }
+
         return [
-            'branch_id' => [
-                'required',
-                'integer',
-                'exists:branches,id',
-                Rule::in($this->user()->adminBranches()->pluck('branches.id')->toArray()),
-            ],
+            'branch_id' => $branchRules,
         ];
     }
 

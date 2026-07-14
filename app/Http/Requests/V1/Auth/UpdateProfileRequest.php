@@ -33,13 +33,13 @@ class UpdateProfileRequest extends FormRequest
             'username' => [
                 'sometimes',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($this->currentUser()->id),
+                Rule::unique('users', 'email')->ignore($this->currentUser()?->id),
             ],
             'email' => [
                 'sometimes',
                 'email',
                 'max:255',
-                Rule::unique('users', 'username')->ignore($this->currentUser()->username),
+                Rule::unique('users', 'username')->ignore($this->currentUser()?->username),
             ],
             'image' => ['nullable', new StrictImage()],
 
