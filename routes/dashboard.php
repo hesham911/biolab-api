@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Permissions\RoleController;
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductController;
 use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\CustomerMaintenanceOverviewController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\OldReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\OperationalReportsController;
@@ -323,6 +324,17 @@ Route::prefix('v1/dashboard')->group(function () {
                 Route::get('/customers-data', 'customersData');
                 Route::get('/customers-data/export', 'customersDataExport');
                 Route::get('/customers-data/{branch}/export', 'customersDataBranchExport');
+            });
+
+            // Customer Maintenance Summary & Details. Registered under
+            // `customer-maintenance-overview` because the legacy
+            // `/customer-maintenance-summary` above is a different report with
+            // customers.id semantics and must keep working untouched.
+            Route::controller(CustomerMaintenanceOverviewController::class)->group(function () {
+                Route::get('/customer-maintenance-overview', 'index');
+                Route::get('/customer-maintenance-overview/export', 'export');
+                Route::get('/customer-maintenance-overview/{organization}/details', 'details');
+                Route::get('/customer-maintenance-overview/{organization}/details/export', 'detailsExport');
             });
 
             // Old Reports routes
