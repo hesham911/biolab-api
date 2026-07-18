@@ -240,6 +240,10 @@ class ReportQueryService
             $query->whereHas('ticketVisit.ticket.productSerial', fn (Builder $q) => $q->where('product_id', $filters['product_id']));
         }
 
+        if (! empty($filters['product_serial_id'])) {
+            $query->whereHas('ticketVisit.ticket', fn (Builder $q) => $q->where('product_serial_id', $filters['product_serial_id']));
+        }
+
         if (! empty($filters['serial_no'])) {
             $query->whereHas('ticketVisit.ticket.productSerial', fn (Builder $q) => $q->where('serial_number', 'like', '%'.$filters['serial_no'].'%'));
         }
@@ -373,15 +377,19 @@ class ReportQueryService
      * distinct client organizations that own a customer branch whose
      * biolab_branch_id points at the vendor branch. Soft-deleted customer
      * branches and organizations are excluded.
+     *
+     * This is a CURRENT-STATE linkage report, not an activity report: it
+     * answers "who are this branch's customers today". from_date/to_date are
+     * deliberately ignored so the count always mirrors the Organizations page
+     * and always equals the row count of the per-branch export.
      */
     public function customersDataQuery(array $filters = []): Builder
     {
         $query = Branch::query()
             ->vendor()
-            ->leftJoin('branches as customer_branches', function ($join) use ($filters) {
+            ->leftJoin('branches as customer_branches', function ($join) {
                 $join->on('customer_branches.biolab_branch_id', '=', 'branches.id')
                     ->whereNull('customer_branches.deleted_at');
-                $this->applyCustomerBranchDateRange($join, $filters, 'customer_branches.created_at');
             })
             ->leftJoin('organizations', function ($join) {
                 $join->on('organizations.id', '=', 'customer_branches.organization_id')
@@ -405,38 +413,21 @@ class ReportQueryService
      * branch, reached through the customer branches they own (biolab_branch_id).
      * Mirrors the count in customersDataQuery; the EXISTS subquery guarantees
      * each organization appears once even when it owns several linked branches.
+     *
+     * Like customersDataQuery, this is current-state and ignores
+     * from_date/to_date, so the exported row count always equals the
+     * `customers_count` shown on screen for the same branch.
      */
-    public function branchCustomersQuery(Branch $branch, array $filters = []): Builder
+    public function branchCustomersQuery(Branch $branch): Builder
     {
         return Organization::query()
             ->clients()
             ->with('type')
-            ->whereHas('branches', function (Builder $q) use ($branch, $filters) {
+            ->whereHas('branches', function (Builder $q) use ($branch) {
                 $q->where('branches.biolab_branch_id', $branch->id)
                     ->whereNull('branches.deleted_at');
-                $this->applyCustomerBranchDateRange($q, $filters, 'branches.created_at');
             })
             ->orderBy('id');
-    }
-
-    /**
-     * Customers Data date filter: constrain the customer-branch link by the
-     * customer branch's created_at (when that branch — carrying
-     * biolab_branch_id — was created). The Organizations page applies no date
-     * filter, so a broad range leaves the count equal to that endpoint's total.
-     *
-     * @param  \Illuminate\Database\Query\JoinClause|Builder  $query
-     * @param  array<string, mixed>  $filters
-     */
-    private function applyCustomerBranchDateRange($query, array $filters, string $column): void
-    {
-        if (! empty($filters['from_date'])) {
-            $query->whereDate($column, '>=', Carbon::parse($filters['from_date'])->toDateString());
-        }
-
-        if (! empty($filters['to_date'])) {
-            $query->whereDate($column, '<=', Carbon::parse($filters['to_date'])->toDateString());
-        }
     }
 
     // ---------------------------------------------------------------------
@@ -460,7 +451,7 @@ class ReportQueryService
             'report_form_id' => $reportForm?->id,
             'date' => ($visit->started_at ?? $visit->ended_at)?->toISOString(),
             'customer' => $ticket?->customer ? [
-                'id' => $ticket->customer->organization?->id ?? $ticket->customer->id,
+                'id' => $ticket->customer->organization?->id,
                 'name' => $this->organizationName($ticket->customer),
                 'organization' => $this->organizationName($ticket->customer),
             ] : null,
@@ -503,7 +494,7 @@ class ReportQueryService
             'report_form_id' => $form->id,
             'date' => ($visit?->started_at ?? $form->created_at)?->toISOString(),
             'customer' => $ticket?->customer ? [
-                'id' => $ticket->customer->organization?->id ?? $ticket->customer->id,
+                'id' => $ticket->customer->organization?->id,
                 'name' => $this->organizationName($ticket->customer),
                 'organization' => $this->organizationName($ticket->customer),
             ] : null,

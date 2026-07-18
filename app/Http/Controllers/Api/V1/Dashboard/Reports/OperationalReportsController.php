@@ -109,7 +109,7 @@ class OperationalReportsController
 
     public function workshopExport(OperationalReportRequest $request): BinaryFileResponse|JsonResponse
     {
-        return $this->categoryReportExport($request, ReceivedByCategoryEnum::Workshop, 'workshop-report', withDuration: false);
+        return $this->categoryReportExport($request, ReceivedByCategoryEnum::Workshop, 'workshop-report');
     }
 
     public function bycall(OperationalReportRequest $request): JsonResponse
@@ -141,16 +141,19 @@ class OperationalReportsController
             $row = $this->reports->transformVisitRow($visit);
 
             return [
+                $this->dateCell($row['date']),
                 $row['customer']['name'] ?? '',
                 $row['customer']['organization'] ?? '',
                 $row['device'] ?? '',
+                $row['serial_no'] ?? '',
                 $row['engineer']['name'] ?? '',
+                $row['branch']['name'] ?? '',
                 $row['duration_minutes'],
                 $row['duration'] ?? '',
             ];
         });
 
-        $headings = ['Customer', 'Organization', 'Device', 'Engineer', 'Duration (minutes)', 'Maintenance Duration'];
+        $headings = ['Date', 'Customer', 'Organization', 'Device', 'Serial No.', 'Engineer', 'Branch', 'Duration (minutes)', 'Maintenance Duration'];
 
         return Excel::download(new OperationalReportExport($headings, $rows), $this->fileName('accomplished-less-labor-report'));
     }
@@ -362,7 +365,7 @@ class OperationalReportsController
             );
         }
 
-        $rows = $this->reports->branchCustomersQuery($branch, $request->filters())->get()->map(function ($organization) {
+        $rows = $this->reports->branchCustomersQuery($branch)->get()->map(function ($organization) {
             $row = $this->reports->transformBranchOrganizationRow($organization);
 
             return [
@@ -378,6 +381,39 @@ class OperationalReportsController
         $headings = ['Organization ID', 'Name (EN)', 'Name (AR)', 'Type', 'Status', 'Registered At'];
 
         return Excel::download(new OperationalReportExport($headings, $rows), $this->fileName('branch-'.$branch->id.'-customers'));
+    }
+
+    // ------------------------------------------------------------------
+    // Filter options
+    // ------------------------------------------------------------------
+
+    /**
+     * Report-safe branch options for the operational report filter panel.
+     *
+     * The management endpoint (GET /dashboard/branches) requires `branch-show`,
+     * which a reports-only user does not have — their branch dropdown would
+     * silently come back empty. This endpoint exposes the same BioLab/vendor
+     * branches under `report-show`, unpaginated, with only the fields the
+     * filter needs.
+     */
+    public function filterOptionsBranches(OperationalReportRequest $request): JsonResponse
+    {
+        if ($denied = $this->denyUnlessCan($request, 'report-show')) {
+            return $denied;
+        }
+
+        $branches = Branch::query()
+            ->vendor()
+            ->select('id', 'name_en', 'name_ar')
+            ->orderBy('id')
+            ->get();
+
+        return $this->apiResponse(
+            statusMessage: 'success',
+            message: 'تم استرجاع الفروع بنجاح',
+            data: $branches,
+            status: 200
+        );
     }
 
     // ------------------------------------------------------------------

@@ -298,6 +298,8 @@ Route::prefix('v1/dashboard')->group(function () {
 
             // Operational reports module (11 reports, JSON + Excel export)
             Route::controller(OperationalReportsController::class)->group(function () {
+                // Report-safe filter options (usable with report-show alone)
+                Route::get('/filter-options/branches', 'filterOptionsBranches');
                 Route::get('/emergency', 'emergency');
                 Route::get('/emergency/export', 'emergencyExport');
                 Route::get('/visitforque', 'visitforque');

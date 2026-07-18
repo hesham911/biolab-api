@@ -515,27 +515,50 @@ class ReportQueryServiceTest extends TestCase
         $this->assertNotContains($otherVendor->id, $rows->pluck('branch_id'));
     }
 
-    public function test_customers_data_date_filter_uses_customer_branch_created_at(): void
+    /**
+     * Customers Data is a CURRENT-STATE linkage report, not an activity
+     * report: it answers "who are this branch's customers today". A date range
+     * — which the dashboard used to send on every request — must never change
+     * the count, otherwise the number on screen stops matching the per-branch
+     * export and the Organizations page it mirrors.
+     */
+    public function test_customers_data_ignores_date_filters(): void
     {
         $org = $this->makeClientOrganization('Dated Org');
         $customerBranch = $this->makeCustomerBranch($this->branch, $org, 'Dated Branch');
         $customerBranch->forceFill(['created_at' => '2026-03-10 12:00:00'])->save();
 
-        $inRange = $this->service->customersDataQuery([
+        $countFor = fn (array $filters) => $this->service->customersDataQuery($filters)
+            ->get()
+            ->map(fn ($branch) => $this->service->transformCustomersDataRow($branch))
+            ->firstWhere('branch_id', $this->branch->id)['customers_count'];
+
+        $noDates = $countFor(['branch_id' => $this->branch->id]);
+        $inRange = $countFor([
             'branch_id' => $this->branch->id,
             'from_date' => '2026-03-01',
             'to_date' => '2026-03-31',
-        ])->get()->map(fn ($branch) => $this->service->transformCustomersDataRow($branch))->first();
-        $this->assertSame(1, $inRange['customers_count']);
-
-        $outOfRange = $this->service->customersDataQuery([
+        ]);
+        $outOfRange = $countFor([
             'branch_id' => $this->branch->id,
             'from_date' => '2026-04-01',
             'to_date' => '2026-04-30',
-        ])->get()->map(fn ($branch) => $this->service->transformCustomersDataRow($branch))->first();
-        // Vendor branch still shown, but the link falls outside the range.
-        $this->assertSame($this->branch->id, $outOfRange['branch_id']);
-        $this->assertSame(0, $outOfRange['customers_count']);
+        ]);
+
+        $this->assertSame(1, $noDates);
+        $this->assertSame(1, $inRange);
+        $this->assertSame(1, $outOfRange, 'A date range outside the link date must not reduce the count');
+    }
+
+    public function test_branch_customers_query_ignores_date_filters(): void
+    {
+        $org = $this->makeClientOrganization('Dated Org');
+        $customerBranch = $this->makeCustomerBranch($this->branch, $org, 'Dated Branch');
+        $customerBranch->forceFill(['created_at' => '2026-03-10 12:00:00'])->save();
+
+        $organizations = $this->service->branchCustomersQuery($this->branch)->get();
+
+        $this->assertTrue($organizations->contains('id', $org->id));
     }
 
     public function test_branch_customers_query_returns_distinct_client_organizations(): void
