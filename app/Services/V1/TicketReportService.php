@@ -14,6 +14,7 @@ use App\Models\TicketReportForm;
 use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use App\Notifications\V1\Tickets\TicketEventNotification;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -74,62 +75,102 @@ class TicketReportService
         TicketVisit $visit,
         SignatureRoleEnum $role,
         string $name,
-        $signatureFile,
+        UploadedFile $signatureFile,
         string $source,
-        int $rating,
+        ?int $rating = null,
         ?string $ratingNote = null
     ): TicketReportSignature {
-        return DB::transaction(function () use ($visit, $role, $name, $source, $rating, $ratingNote) {
-            // Check if signature already exists for this role
-            $existingSignature = $visit->signatures()->where('signed_by_role', $role)->first();
-            if ($existingSignature) {
-                throw new \InvalidArgumentException('تم التوقيع سابقًا على هذه الزيارة لهذا الدور');
-            }
+        $signatures = $this->addSignatures($visit, [[
+            'role' => $role,
+            'name' => $name,
+            'file' => $signatureFile,
+            'rating' => $rating,
+            'rating_note' => $ratingNote,
+        ]], $source);
 
-            // Validate rating range
-            if ($rating < 1 || $rating > 5) {
-                throw new \InvalidArgumentException('Rating must be between 1 and 5 stars');
-            }
+        return $signatures[$role->value];
+    }
 
-            // Create signature record
-            $signature = TicketReportSignature::create([
-                'ticket_visit_id' => $visit->id,
-                'signed_by_role' => $role,
-                'name' => $name,
-                'source' => $source,
-                'rating' => $rating,
-                'rating_note' => $ratingNote,
-                'signed_at' => now(),
-            ]);
-
-            // Store signature file
-            $signature->addMediaFromRequest('signature')
-                ->toMediaCollection('signature');
-
-            // Get report form to determine next status
+    /**
+     * Record one or more signatures for a visit in a single atomic operation.
+     *
+     * Every precondition is checked before anything is written, so a request
+     * carrying both a customer and an engineer signature can never persist one
+     * and fail the other. The downstream side effects (status transition, PDF
+     * regeneration, WhatsApp) run once for the batch rather than once per
+     * signature.
+     *
+     * @param  array<int, array{role: SignatureRoleEnum, name: string, file: UploadedFile, rating?: ?int, rating_note?: ?string}>  $signatures
+     * @return array<string, TicketReportSignature> keyed by role value
+     */
+    public function addSignatures(TicketVisit $visit, array $signatures, string $source): array
+    {
+        return DB::transaction(function () use ($visit, $signatures, $source) {
+            // ── Guard everything up front: no partial writes ─────────────────
             $report = $visit->reportForm;
             if (! $report) {
                 throw new \InvalidArgumentException('Visit must have a report form before adding signature');
             }
 
-            // Transition ticket status based on job completion
+            $seen = [];
+            foreach ($signatures as $input) {
+                $role = $input['role'];
+
+                if (isset($seen[$role->value])) {
+                    throw new \InvalidArgumentException('Duplicate signature role in the same request');
+                }
+                $seen[$role->value] = true;
+
+                if ($visit->signatures()->where('signed_by_role', $role)->exists()) {
+                    throw new \InvalidArgumentException('تم التوقيع سابقًا على هذه الزيارة لهذا الدور');
+                }
+
+                // Rating is customer feedback only; engineer signatures pass null.
+                $rating = $input['rating'] ?? null;
+                if ($rating !== null && ($rating < 1 || $rating > 5)) {
+                    throw new \InvalidArgumentException('Rating must be between 1 and 5 stars');
+                }
+            }
+
+            // ── Write ────────────────────────────────────────────────────────
+            $created = [];
+            foreach ($signatures as $input) {
+                $signature = TicketReportSignature::create([
+                    'ticket_visit_id' => $visit->id,
+                    'signed_by_role' => $input['role'],
+                    'name' => $input['name'],
+                    'source' => $source,
+                    'rating' => $input['rating'] ?? null,
+                    'rating_note' => $input['rating_note'] ?? null,
+                    'signed_at' => now(),
+                ]);
+
+                $signature->addMedia($input['file'])
+                    ->toMediaCollection('signature');
+
+                $created[$input['role']->value] = $signature;
+            }
+
+            // ── Side effects, once for the whole batch ───────────────────────
             $actor = Auth::user();
             $actor = $actor instanceof \App\Models\User ? $actor : null;
             $ticket = $this->stateService->onSignatureAdded($visit->ticket, $visit, $report, $actor);
 
-            // Regenerate PDF with signature and rating
-            $this->regeneratePdfReport($visit);
+            // Regenerate the PDF after every signature is on record so a
+            // combined submission renders both images in one pass.
+            $this->regeneratePdfReport($visit->fresh());
 
-            // Send notifications based on who signed
-            if ($role === SignatureRoleEnum::ENGINEER) {
-                // Notify customer that engineer has signed (in addition to WhatsApp job if enabled)
-                if ($ticket->customer) {
-                    $ticket->customer->notify(new TicketEventNotification($ticket, 'engineer_signed'));
-                }
-            } elseif ($role === SignatureRoleEnum::CUSTOMER) {
-                // Notify assigned engineer that customer has signed
-                if ($ticket->assignedEngineer) {
-                    $ticket->assignedEngineer->notify(new TicketEventNotification($ticket, 'customer_signed'));
+            foreach (array_keys($created) as $roleValue) {
+                if ($roleValue === SignatureRoleEnum::ENGINEER->value) {
+                    // Notify customer that engineer has signed (in addition to WhatsApp job if enabled)
+                    if ($ticket->customer) {
+                        $ticket->customer->notify(new TicketEventNotification($ticket, 'engineer_signed'));
+                    }
+                } elseif ($roleValue === SignatureRoleEnum::CUSTOMER->value) {
+                    // Notify assigned engineer that customer has signed
+                    if ($ticket->assignedEngineer) {
+                        $ticket->assignedEngineer->notify(new TicketEventNotification($ticket, 'customer_signed'));
+                    }
                 }
             }
 
@@ -139,7 +180,7 @@ class TicketReportService
                 SendWhatsAppOnEngineerSignatureJob::dispatchSync($visit->ticket);
             }
 
-            return $signature;
+            return $created;
         });
     }
 

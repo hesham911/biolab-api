@@ -4,8 +4,10 @@ namespace App\Services\V1;
 
 use App\Models\ReceivedByOption;
 use App\Models\Ticket;
+use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Laravel\Facades\Image;
 use misterspelik\LaravelPdf\Facades\Pdf;
@@ -13,25 +15,42 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PdfReportService
 {
+    /**
+     * Resize a signature to 200px wide and convert it to JPEG so mPDF renders
+     * it reliably (mPDF handles PNG alpha channels poorly).
+     *
+     * Returns null when there is no signature or the stored file is missing, so
+     * report generation never fails on a missing or absent signature.
+     */
+    private function prepareSignatureImage(?TicketReportSignature $signature, string $filenamePrefix): ?string
+    {
+        if (! $signature) {
+            return null;
+        }
+
+        $sigPath = $signature->getSignaturePath();
+        if (! $sigPath || ! file_exists($sigPath)) {
+            return null;
+        }
+
+        $tempJpg = storage_path('app/public/tmp/'.$filenamePrefix.'.jpg');
+
+        // Intervention writes to the absolute path, so ensure that exact
+        // directory exists rather than the Storage-disk equivalent.
+        File::ensureDirectoryExists(dirname($tempJpg));
+
+        $img = Image::read($sigPath);
+        $img->scale(width: 200);
+        $img->toJpeg(90)->save($tempJpg);
+
+        return $tempJpg;
+    }
+
     public function generateTicketReport(Ticket $ticket, TicketVisit $visit): string
     {
         // Process signature images to make them compatible with mPDF
-        $engineerSigData = null;
-        $customerSigData = null;
-
-
-        $customerSig = $visit->getInstrumentUserSignature();
-        if ($customerSig) {
-            $sigPath = $customerSig->getSignaturePath();
-            if ($sigPath && file_exists($sigPath)) {
-                // Resize and convert to JPEG
-                $img = Image::read($sigPath);
-                $img->scale(width: 200);
-                $tempJpg = storage_path('app/public/tmp/cust_sig_'.$visit->id.'.jpg');
-                $img->toJpeg(90)->save($tempJpg);
-                $customerSigData = $tempJpg;
-            }
-        }
+        $customerSigData = $this->prepareSignatureImage($visit->getInstrumentUserSignature(), 'cust_sig_'.$visit->id);
+        $engineerSigData = $this->prepareSignatureImage($visit->getEngineerSignature(), 'eng_sig_'.$visit->id);
 
         // Get all ReceivedByOption for the report
         $allReceivedByOptions = ReceivedByOption::query()
@@ -75,8 +94,6 @@ class PdfReportService
             }
         }
 
-
-
         // Prepare instrument working status flags
         $reportForm = $visit->reportForm;
         $instrumentWorking = $reportForm?->instrument_working ?? null;
@@ -114,10 +131,15 @@ class PdfReportService
             'date' => $customerSig?->created_at ? $customerSig->created_at->format('d-m-Y') : '-',
         ];
 
-        // Prepare engineer signature data
+        // Prepare engineer signature data. When the engineer has signed, the
+        // signed name and date take precedence; otherwise fall back to the
+        // assigned engineer so unsigned reports render exactly as before.
+        $engineerSig = $visit->getEngineerSignature();
         $engineerData = [
-            'name' => $ticket->assignedEngineer?->employee?->name ?? '-',
-            'date' => Carbon::now()->format('Y-m-d'),
+            'name' => $engineerSig?->name ?? $ticket->assignedEngineer?->employee?->name ?? '-',
+            'date' => $engineerSig?->created_at
+                ? $engineerSig->created_at->format('Y-m-d')
+                : Carbon::now()->format('Y-m-d'),
         ];
 
         // Get report creation date
@@ -140,6 +162,7 @@ class PdfReportService
             'allReceivedByOptions' => $allReceivedByOptions,
             'selectedOptionIds' => $selectedOptionIds,
             'customerSigImage' => $customerSigData,
+            'engineerSigImage' => $engineerSigData,
             'manufacturerLogoPath' => $manufacturerLogoPath,
             'manufacturerName' => $manufacturerName,
             'instrumentStatus' => $instrumentStatus,

@@ -12,6 +12,10 @@ class AddCustomerSignatureRequest extends FormRequest
     }
 
     /**
+     * The customer app always signs as CUSTOMER, so `signed_by_role` is
+     * prohibited here rather than silently ignored — a client sending it has
+     * misunderstood the endpoint and should be told.
+     *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
      */
     public function rules(): array
@@ -19,8 +23,9 @@ class AddCustomerSignatureRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'signature' => 'required|file|mimes:jpeg,png,jpg,gif|max:5120',
-            'rating' => 'required|integer|min:1|max:5',
-            'rating_note' => 'nullable|string',
+            'signed_by_role' => 'prohibited',
+            'rating' => 'nullable|integer|min:1|max:5',
+            'rating_note' => 'nullable|string|max:1000',
         ];
     }
 
@@ -32,7 +37,7 @@ class AddCustomerSignatureRequest extends FormRequest
             'signature.required' => 'Please upload a signature image.',
             'signature.mimes' => 'Signature must be an image file (jpeg, png, jpg, gif).',
             'signature.max' => 'Signature image must not exceed 5MB.',
-            'rating.required' => 'Please provide a rating (1-5 stars).',
+            'signed_by_role.prohibited' => 'This endpoint always records a customer signature.',
             'rating.integer' => 'Rating must be a whole number.',
             'rating.min' => 'Rating must be at least 1 star.',
             'rating.max' => 'Rating cannot exceed 5 stars.',
@@ -40,5 +45,3 @@ class AddCustomerSignatureRequest extends FormRequest
         ];
     }
 }
-
-

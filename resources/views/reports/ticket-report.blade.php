@@ -506,6 +506,12 @@
             <td class="signature-cell" style="vertical-align:top;">
                 <div>Name: {{ $engineerData['name'] ?? '-' }}</div>
                 <div>Date: {{ $engineerData['date'] ?? '-' }}</div>
+                @if($engineerSigImage ?? null)
+                    <div style="margin-top:4px;">
+                        Signature:
+                        <img src="{{ $engineerSigImage }}" class="sig-img" alt="Engineer Signature">
+                    </div>
+                @endif
             </td>
             <td class="signature-cell" style="vertical-align:top;">
                 <div>Instrument user/ Lab Senior: {{ $customerData['name'] ?? $customerData['organization_name'] ?? '-' }}</div>

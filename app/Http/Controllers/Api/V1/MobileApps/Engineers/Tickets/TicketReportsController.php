@@ -2,12 +2,11 @@
 
 namespace App\Http\Controllers\Api\V1\MobileApps\Engineers\Tickets;
 
-use App\Enum\SignatureRoleEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AcceptTicketRequest;
+use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AddSignatureRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\RejectTicketRequest;
 use App\Http\Requests\V1\MobileApps\Engineers\Tickets\SubmitReportFormRequest;
-use App\Http\Requests\V1\MobileApps\Engineers\Tickets\AddSignatureRequest;
 use App\Http\Resources\V1\TicketResource;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
@@ -15,9 +14,9 @@ use App\Services\V1\TicketReportService;
 use App\Services\V1\TicketStateService;
 use App\Services\V1\VisitService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Facades\Validator;
 
 class TicketReportsController extends Controller
@@ -42,7 +41,7 @@ class TicketReportsController extends Controller
         $engineer = $user->employable;
 
         $acceptedTicket = $this->reportService->acceptTicket($ticket, $engineer->id);
-        
+
         // Load visits to include newly created visit
         $acceptedTicket->load(['visits.reportForm', 'visits.signatures']);
 
@@ -78,7 +77,6 @@ class TicketReportsController extends Controller
         );
     }
 
-
     /**
      * Submit report form for a visit.
      */
@@ -101,19 +99,46 @@ class TicketReportsController extends Controller
     }
 
     /**
-     * Add signature to a visit.
+     * Add signatures to a visit from the engineer's device.
+     *
+     * The main mobile flow submits both signatures in one request
+     * (customer_name/customer_signature + engineer_name/engineer_signature),
+     * which are saved atomically — either both land or neither does.
+     *
+     * The legacy single-signature payload (name + signature, with an optional
+     * signed_by_role defaulting to CUSTOMER) is still accepted so existing
+     * mobile builds keep working.
      */
     public function addSignature(AddSignatureRequest $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
         $data = $request->validated();
+
         try {
+            if ($request->isCombined()) {
+                $signatures = $this->reportService->addSignatures(
+                    $visit,
+                    $request->combinedSignatures(),
+                    'engineer_app'
+                );
+
+                return $this->apiResponse(
+                    'success',
+                    'Signatures added successfully',
+                    null,
+                    [
+                        'signatures' => $signatures,
+                        'ticket' => new TicketResource($ticket->fresh()),
+                    ], status: 200
+                );
+            }
+
             $signature = $this->reportService->addSignature(
                 $visit,
-                SignatureRoleEnum::CUSTOMER,
+                $request->signedByRole(),
                 $data['name'],
                 $request->file('signature'),
                 'engineer_app',
-                $data['rating'],
+                $data['rating'] ?? null,
                 $data['rating_note'] ?? null
             );
 
@@ -124,7 +149,7 @@ class TicketReportsController extends Controller
                 [
                     'signature' => $signature,
                     'ticket' => new TicketResource($ticket->fresh()),
-                ],status: 200
+                ], status: 200
             );
         } catch (\InvalidArgumentException $e) {
             return $this->validationApiResponse('error', $e->getMessage(), 409);
@@ -151,7 +176,7 @@ class TicketReportsController extends Controller
      */
     public function getReportForm(Request $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
-        //$this->authorize('view', $visit);
+        // $this->authorize('view', $visit);
 
         $reportData = $this->reportService->getReportFormData($visit);
 
@@ -168,11 +193,11 @@ class TicketReportsController extends Controller
      */
     public function downloadReport(Request $request, Ticket $ticket, TicketVisit $visit): \Symfony\Component\HttpFoundation\BinaryFileResponse
     {
-       // $this->authorize('view', $visit);
+        // $this->authorize('view', $visit);
 
         $media = $visit->getFirstMedia('report_pdf');
-        
-        if (!$media) {
+
+        if (! $media) {
             abort(404, 'Report not found');
         }
 
@@ -297,16 +322,16 @@ class TicketReportsController extends Controller
             ->get()
             ->map(function ($entry) {
                 return [
-                    'id'          => (string) $entry->getKey(),
-                    'type'        => 'status_change',
+                    'id' => (string) $entry->getKey(),
+                    'type' => 'status_change',
                     'status_from' => $entry->status_from,
-                    'status_to'   => $entry->status_to,
-                    'action_by'   => $entry->actionBy ? [
+                    'status_to' => $entry->status_to,
+                    'action_by' => $entry->actionBy ? [
                         'type' => class_basename($entry->action_by_type),
-                        'id'   => $entry->action_by_id,
+                        'id' => $entry->action_by_id,
                         'name' => $entry->actionBy->name ?? 'Unknown',
                     ] : null,
-                    'notes'       => $entry->notes,
+                    'notes' => $entry->notes,
                     // مفتاح زمني موحّد لكل الأحداث
                     'occurred_at' => $entry->created_at?->toISOString(),
                 ];
@@ -330,25 +355,25 @@ class TicketReportsController extends Controller
                 $pdf = $visit->getFirstMedia('report_pdf');
 
                 return [
-                    'id'          => (string) $visit->getKey(),
-                    'type'        => 'visit',
-                    'visit_no'    => $visit->visit_no,
-                    'source'      => $visit->source->value ?? (string) $visit->source,
-                    'engineer'    => [
-                        'id'   => $visit->engineer?->id,
+                    'id' => (string) $visit->getKey(),
+                    'type' => 'visit',
+                    'visit_no' => $visit->visit_no,
+                    'source' => $visit->source->value ?? (string) $visit->source,
+                    'engineer' => [
+                        'id' => $visit->engineer?->id,
                         'name' => $visit->engineer?->employee?->name ?? 'Unknown',
                     ],
-                    'started_at'  => $visit->started_at?->toISOString(),
-                    'ended_at'    => $visit->ended_at?->toISOString(),
-                    'is_final'    => (bool) $visit->is_final,
-                    'has_report'  => !is_null($visit->reportForm),
-                    'signature'   => $sig ? [
-                        'name'        => $sig->name,
-                        'rating'      => $sig->rating,
+                    'started_at' => $visit->started_at?->toISOString(),
+                    'ended_at' => $visit->ended_at?->toISOString(),
+                    'is_final' => (bool) $visit->is_final,
+                    'has_report' => ! is_null($visit->reportForm),
+                    'signature' => $sig ? [
+                        'name' => $sig->name,
+                        'rating' => $sig->rating,
                         'rating_note' => $sig->rating_note,
-                        'signed_at'   => $sig->signed_at?->toISOString(),
+                        'signed_at' => $sig->signed_at?->toISOString(),
                     ] : null,
-                    'pdf_url'     => $pdf?->getUrl(),
+                    'pdf_url' => $pdf?->getUrl(),
                     // موحّد للفرز الزمني
                     'occurred_at' => $visit->started_at?->toISOString() ?? $visit->created_at?->toISOString(),
                 ];
@@ -362,12 +387,12 @@ class TicketReportsController extends Controller
             ->get()
             ->map(function ($action) {
                 return [
-                    'id'          => (string) $action->getKey(),
-                    'type'        => 'action',
+                    'id' => (string) $action->getKey(),
+                    'type' => 'action',
                     'action_type' => $action->type,
-                    'reason'      => $action->reason,
-                    'created_by'  => [
-                        'id'   => $action->creator?->id,
+                    'reason' => $action->reason,
+                    'created_by' => [
+                        'id' => $action->creator?->id,
                         'name' => $action->creator?->name ?? 'Unknown',
                     ],
                     'occurred_at' => $action->created_at?->toISOString(),
@@ -380,7 +405,7 @@ class TicketReportsController extends Controller
             ->merge($statusEvents)
             ->merge($visitEvents)
             ->merge($actionEvents)
-            ->filter(fn ($e) => !empty($e['occurred_at'])) // ضمان وجود وقت
+            ->filter(fn ($e) => ! empty($e['occurred_at'])) // ضمان وجود وقت
             ->sortBy('occurred_at')
             ->values();
 
@@ -392,7 +417,6 @@ class TicketReportsController extends Controller
             data: ['timeline' => $events]
         );
     }
-
 
     /**
      * Archive or unarchive a ticket

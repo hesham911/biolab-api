@@ -37,7 +37,7 @@ class CustomerTicketReportsController extends Controller
                 $data['name'],
                 $request->file('signature'),
                 'client_app',
-                $data['rating'],
+                $data['rating'] ?? null,
                 $data['rating_note'] ?? null
             );
 
@@ -77,12 +77,10 @@ class CustomerTicketReportsController extends Controller
     {
         $media = $visit->getFirstMedia('report_pdf');
 
-        if (!$media) {
+        if (! $media) {
             abort(404, 'Report not found');
         }
 
         return response()->download($media->getPath(), $media->name);
     }
 }
-
-
