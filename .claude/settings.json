@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "additionalDirectories": [
+      "/Users/hanafawy/Herd/dashboard.biolab/src/views/pages/Reports"
+    ],
+    "allow": [
+      "Read(//Users/hanafawy/Herd/dashboard.biolab/**)",
+      "Bash(sed -i '' -e 's/^      exportingDetailsId,$/      exportingDetailsId,\\\\n      exportingManufacturerId,/' -e 's/^      downloadCustomerDetails,$/      downloadCustomerDetails,\\\\n      downloadManufacturerDetails,/' src/views/pages/Reports/OperationalReport.vue)"
+    ]
+  }
+}

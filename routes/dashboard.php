@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Products\ProductSerialController;
 use App\Http\Controllers\Api\V1\Dashboard\ReceivedByOption\ReceivedByOptionController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\CustomerMaintenanceOverviewController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\EquipmentHistoryController;
+use App\Http\Controllers\Api\V1\Dashboard\Reports\ManufacturerMaintenanceOverviewController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\OldReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\OperationalReportsController;
 use App\Http\Controllers\Api\V1\Dashboard\Reports\ReportsController;
@@ -335,6 +336,17 @@ Route::prefix('v1/dashboard')->group(function () {
                 Route::get('/customer-maintenance-overview/export', 'export');
                 Route::get('/customer-maintenance-overview/{organization}/details', 'details');
                 Route::get('/customer-maintenance-overview/{organization}/details/export', 'detailsExport');
+            });
+
+            // Manufacturer Maintenance Summary & Details. Summary row per
+            // manufacturer of the serviced device, with a per-manufacturer
+            // details export behind each row.
+            Route::controller(ManufacturerMaintenanceOverviewController::class)->group(function () {
+                // Report-safe filter options (usable with report-show alone).
+                Route::get('/filter-options/manufacturers', 'filterOptionsManufacturers');
+                Route::get('/manufacturer-maintenance-summary', 'index');
+                Route::get('/manufacturer-maintenance-summary/export', 'export');
+                Route::get('/manufacturer-maintenance-summary/{manufacturer}/details/export', 'detailsExport');
             });
 
             // Old Reports routes
