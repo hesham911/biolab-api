@@ -9,6 +9,7 @@ use App\Models\TicketVisit;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Intervention\Image\Laravel\Facades\Image;
 use misterspelik\LaravelPdf\Facades\Pdf;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -46,6 +47,67 @@ class PdfReportService
         return $tempJpg;
     }
 
+    /**
+     * The nine service-type checkboxes on the official quality form, keyed by
+     * their canonical slug, resolved purely from the selected received_by
+     * options (dashboard-managed — never derived from ticket type).
+     *
+     * An option matches a box via its `code` column when set, otherwise via a
+     * slug of its English label. Two dashboard labels map onto renamed boxes
+     * on the official form: "service" → repair and "Visit" → Visit for Qua.
+     *
+     * @param  array<int, int|string>  $selectedOptionIds
+     * @return array<string, bool>
+     */
+    private function resolveServiceTypes(array $selectedOptionIds): array
+    {
+        $boxes = array_fill_keys([
+            'warranty', 'full_service', 'on_call', 'repair', 'emergency_call',
+            'visit_for_qua', 'installation', 'ppm', 'workshop',
+        ], false);
+
+        if (empty($selectedOptionIds)) {
+            return $boxes;
+        }
+
+        $aliases = [
+            'service' => 'repair',
+            'visit' => 'visit_for_qua',
+        ];
+
+        $selected = ReceivedByOption::query()
+            ->whereIn('id', $selectedOptionIds)
+            ->get();
+
+        foreach ($selected as $option) {
+            $slug = $option->code
+                ?: Str::slug($option->getRawOriginal('options_en') ?? $option->label ?? '', '_');
+            $slug = $aliases[$slug] ?? $slug;
+
+            if (array_key_exists($slug, $boxes)) {
+                $boxes[$slug] = true;
+            }
+        }
+
+        return $boxes;
+    }
+
+    /**
+     * Customer-satisfaction checkbox flags from the customer signature rating:
+     * 5 = Excellent, 4 = Very good, 3 = Good, 1-2 = Not good, null = none.
+     *
+     * @return array<string, bool>
+     */
+    private function resolveSatisfaction(?int $rating): array
+    {
+        return [
+            'excellent' => $rating === 5,
+            'very_good' => $rating === 4,
+            'good' => $rating === 3,
+            'not_good' => $rating !== null && $rating <= 2,
+        ];
+    }
+
     public function generateTicketReport(Ticket $ticket, TicketVisit $visit): string
     {
         // Process signature images to make them compatible with mPDF
@@ -61,6 +123,10 @@ class PdfReportService
 
         // Get selected option IDs from report form
         $selectedOptionIds = $visit->reportForm?->received_by ?? [];
+
+        // Service-type checkbox flags for the quality template, driven purely
+        // by the selected received_by options (dashboard-managed).
+        $serviceTypes = $this->resolveServiceTypes($selectedOptionIds);
 
         // Get manufacturer logo path and name
         $manufacturerLogoPath = null;
@@ -172,6 +238,10 @@ class PdfReportService
             'engineerData' => $engineerData,
             'reportCreatedAt' => $reportCreatedAt,
             'isoText' => '', // ISO text - can be added from config or database if needed
+            'serviceReportNo' => $reportCreatedAt->format('Ymd').'-'.$ticket->id,
+            'installationDate' => $ticket->productSerial?->operating_date?->format('d/m/Y'),
+            'serviceTypes' => $serviceTypes,
+            'satisfaction' => $this->resolveSatisfaction($customerSig?->rating),
         ];
 
         // Register Arabic fonts for mPDF using instanceConfigurator
@@ -179,10 +249,10 @@ class PdfReportService
         $cairoBold = public_path('fonts/cairo/Cairo/static/Cairo-Bold.ttf');
         $cairoBlack = public_path('fonts/cairo/Cairo/static/Cairo-Black.ttf');
 
-        $config = [
-            'mode' => 'utf-8',
-            'format' => 'A4',
-        ];
+        $template = config('reports.ticket_template', 'reports.ticket-report');
+        $pageConfig = config("reports.templates.{$template}", ['format' => 'A4']);
+
+        $config = array_merge(['mode' => 'utf-8'], $pageConfig);
 
         if (file_exists($cairoRegular)) {
             $config['instanceConfigurator'] = function ($mpdf) use ($cairoRegular, $cairoBold, $cairoBlack) {
@@ -200,7 +270,7 @@ class PdfReportService
             };
         }
 
-        $pdf = Pdf::loadView('reports.ticket-report', $data, [], $config);
+        $pdf = Pdf::loadView($template, $data, [], $config);
 
         $filename = "ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf";
         $tempPath = "tmp/{$filename}";
