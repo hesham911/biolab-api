@@ -34,7 +34,9 @@ class PdfReportService
             return null;
         }
 
-        $tempJpg = storage_path('app/public/tmp/'.$filenamePrefix.'.jpg');
+        // Unique per generation attempt so concurrent renders of the same
+        // visit can never read or overwrite each other's temp image.
+        $tempJpg = storage_path('app/public/tmp/'.$filenamePrefix.'_'.Str::random(16).'.jpg');
 
         // Intervention writes to the absolute path, so ensure that exact
         // directory exists rather than the Storage-disk equivalent.
@@ -108,11 +110,63 @@ class PdfReportService
         ];
     }
 
+    /**
+     * The pending-signature notice for a visit, or null when both the engineer
+     * and the customer have signed. Derived from the stored signature roles.
+     */
+    public function pendingSignatureNotice(TicketVisit $visit): ?string
+    {
+        $pending = array_map(
+            fn (\App\Enum\SignatureRoleEnum $role): string => $role->value,
+            $visit->getPendingSignatureRoles()
+        );
+
+        if (empty($pending)) {
+            return null;
+        }
+
+        $key = count($pending) === 2
+            ? 'both'
+            : $pending[0];
+
+        return __('tickets.report.pending_signatures.'.$key);
+    }
+
     public function generateTicketReport(Ticket $ticket, TicketVisit $visit): string
     {
         // Process signature images to make them compatible with mPDF
         $customerSigData = $this->prepareSignatureImage($visit->getInstrumentUserSignature(), 'cust_sig_'.$visit->id);
         $engineerSigData = $this->prepareSignatureImage($visit->getEngineerSignature(), 'eng_sig_'.$visit->id);
+
+        // Temp signature images are cleaned up once mPDF has embedded them.
+        $tempImages = array_filter([$customerSigData, $engineerSigData]);
+
+        try {
+            return $this->renderTicketReport(
+                $ticket,
+                $visit,
+                $customerSigData,
+                $engineerSigData
+            );
+        } finally {
+            foreach ($tempImages as $tempImage) {
+                if (is_string($tempImage) && file_exists($tempImage)) {
+                    @unlink($tempImage);
+                }
+            }
+        }
+    }
+
+    /**
+     * Render the ticket report to a validated temporary PDF file and return its
+     * absolute path. The caller owns the returned file and must remove it.
+     */
+    private function renderTicketReport(
+        Ticket $ticket,
+        TicketVisit $visit,
+        ?string $customerSigData,
+        ?string $engineerSigData
+    ): string {
 
         // Get all ReceivedByOption for the report
         $allReceivedByOptions = ReceivedByOption::query()
@@ -242,6 +296,7 @@ class PdfReportService
             'installationDate' => $ticket->productSerial?->operating_date?->format('d/m/Y'),
             'serviceTypes' => $serviceTypes,
             'satisfaction' => $this->resolveSatisfaction($customerSig?->rating),
+            'pendingSignatureNotice' => $this->pendingSignatureNotice($visit),
         ];
 
         // Register Arabic fonts for mPDF using instanceConfigurator
@@ -272,7 +327,9 @@ class PdfReportService
 
         $pdf = Pdf::loadView($template, $data, [], $config);
 
-        $filename = "ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf";
+        // Unique per attempt: two concurrent generations for the same visit must
+        // never share a temp path.
+        $filename = "ticket_{$ticket->id}_visit_{$visit->visit_no}_".Str::random(16).'.pdf';
         $tempPath = "tmp/{$filename}";
 
         // Ensure tmp directory exists
@@ -284,11 +341,39 @@ class PdfReportService
         $written = Storage::disk('public')->put($tempPath, $pdf->output());
         $absolutePath = storage_path("app/public/{$tempPath}");
 
-        if (! $written || ! file_exists($absolutePath)) {
+        self::assertValidPdf($absolutePath, (bool) $written);
+
+        return $absolutePath;
+    }
+
+    /**
+     * Guard that a freshly rendered PDF is present, readable, non-empty and
+     * actually a PDF, so a corrupt render can never replace a good stored file.
+     *
+     * Static so the failure-safe replacement flow validates the real file even
+     * when the service itself is swapped for a test double.
+     */
+    public static function assertValidPdf(string $absolutePath, bool $written = true): void
+    {
+        if (! $written || ! file_exists($absolutePath) || ! is_readable($absolutePath)) {
             throw new \RuntimeException('Failed to generate ticket PDF report');
         }
 
-        return $absolutePath;
+        if (filesize($absolutePath) === 0) {
+            throw new \RuntimeException('Generated ticket PDF report is empty');
+        }
+
+        $handle = fopen($absolutePath, 'rb');
+        if ($handle === false) {
+            throw new \RuntimeException('Generated ticket PDF report is not readable');
+        }
+
+        $header = fread($handle, 5);
+        fclose($handle);
+
+        if ($header !== '%PDF-') {
+            throw new \RuntimeException('Generated ticket PDF report is not a valid PDF');
+        }
     }
 
     public function generateEquipmentHistoryReport(int $productSerialId): string

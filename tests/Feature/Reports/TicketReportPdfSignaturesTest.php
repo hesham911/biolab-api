@@ -143,6 +143,12 @@ class TicketReportPdfSignaturesTest extends TestCase
 
         View::creator('reports.ticket-report', function ($view) use (&$captured) {
             $captured = $view->getData();
+
+            // Temp signature images are cleaned up once the render finishes, so
+            // record their existence here, while the render is still in flight.
+            foreach (['customerSigImage', 'engineerSigImage'] as $key) {
+                $captured[$key.'Existed'] = ! empty($captured[$key]) && file_exists($captured[$key]);
+            }
         });
 
         $this->track(app(PdfReportService::class)->generateTicketReport($this->ticket, $this->visit));
@@ -173,7 +179,7 @@ class TicketReportPdfSignaturesTest extends TestCase
         $data = $this->captureViewData();
 
         $this->assertNotNull($data['customerSigImage']);
-        $this->assertFileExists($data['customerSigImage']);
+        $this->assertTrue($data['customerSigImageExisted']);
         $this->assertNull($data['engineerSigImage']);
         $this->assertSame('Lab Senior', $data['customerData']['name']);
     }
@@ -185,7 +191,7 @@ class TicketReportPdfSignaturesTest extends TestCase
         $data = $this->captureViewData();
 
         $this->assertNotNull($data['engineerSigImage']);
-        $this->assertFileExists($data['engineerSigImage']);
+        $this->assertTrue($data['engineerSigImageExisted']);
         $this->assertNull($data['customerSigImage']);
         $this->assertSame('Eng. Ahmed', $data['engineerData']['name']);
     }
@@ -200,8 +206,8 @@ class TicketReportPdfSignaturesTest extends TestCase
         $this->assertNotNull($data['customerSigImage']);
         $this->assertNotNull($data['engineerSigImage']);
         $this->assertNotSame($data['customerSigImage'], $data['engineerSigImage']);
-        $this->assertFileExists($data['customerSigImage']);
-        $this->assertFileExists($data['engineerSigImage']);
+        $this->assertTrue($data['customerSigImageExisted']);
+        $this->assertTrue($data['engineerSigImageExisted']);
     }
 
     public function test_missing_signature_file_on_disk_does_not_break_generation(): void

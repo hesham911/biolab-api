@@ -319,7 +319,12 @@ class TicketsController extends Controller
     {
         $this->authorize('view', $ticket);
 
-        $media = $visit->getFirstMedia('report_pdf');
+        // Self-healing: regenerate on demand if the stored PDF is stale (an
+        // earlier post-commit regeneration may have failed). Idempotent and
+        // advisory-lock protected; a failure leaves the previous PDF in place.
+        app(\App\Services\V1\TicketReportService::class)->ensureReportPdfCurrent($visit);
+
+        $media = $visit->fresh()->getFirstMedia('report_pdf');
 
         if (! $media) {
             abort(404, 'Report PDF not found for this visit');

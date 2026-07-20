@@ -82,8 +82,12 @@ class PeriodicTicketService
                 'received_by' => $additionalData['received_by'] ?? [],
             ]);
 
-            // Generate PDF report
-            app(PdfReportService::class)->generateTicketReport($ticket, $visit);
+            // Generate PDF report. The rendered file is a caller-owned temp
+            // file and this flow does not store it, so release it immediately.
+            $generatedPdfPath = app(PdfReportService::class)->generateTicketReport($ticket, $visit);
+            if (file_exists($generatedPdfPath)) {
+                @unlink($generatedPdfPath);
+            }
 
             // Load relations including customer for notification
             $ticket->load([

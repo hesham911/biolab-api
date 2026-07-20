@@ -213,30 +213,34 @@ class TicketStateService
         $actor = null
     ): Ticket {
         return DB::transaction(function () use ($ticket, $visit, $report, $actor) {
+            // Refresh visit to ensure we have the latest state before deciding
+            $visit->refresh();
+
+            // Both the engineer and the customer must have signed before the
+            // ticket may leave need_signature. A partially signed visit stays
+            // put: no status change, no ended_at, no completed_at.
+            if (! $visit->hasAllSignatures()) {
+                return $ticket->fresh();
+            }
+
             // Determine next status based on job completion
             $nextStatus = $report->job_completed
                 ? TicketStatusEnum::COMPLETE
                 : TicketStatusEnum::INCOMPLETE;
-
-            // Set completed timestamp if applicable
-            if ($nextStatus === TicketStatusEnum::COMPLETE) {
-                $ticket->completed_at = now();
-                $ticket->save();
-            }
 
             // Finish ticket visit - mark as final only if completed
             $isFinal = $nextStatus === TicketStatusEnum::COMPLETE
                 && ! $report->revisit_required
                 && ! $report->awaiting_spares;
 
-            // Refresh visit to ensure we have the latest state before updating
-            $visit->refresh();
-
             $visit->update([
                 'ended_at' => now(),
                 'is_final' => $isFinal,
             ]);
 
+            // completed_at is set by transition()/setStatusTimestamp() for the
+            // COMPLETE status, so it lands exactly when the second signature
+            // completes the ticket.
             return $this->transition($ticket, $nextStatus, $actor);
         });
     }

@@ -217,17 +217,20 @@ class EngineerSignatureTest extends TestCase
         $this->assertNull($visit->getEngineerSignature()->rating);
     }
 
-    public function test_combined_request_requires_all_four_fields(): void
+    public function test_combined_request_accepts_a_single_complete_pair(): void
     {
         $this->actingAsEngineer();
 
-        // Only the customer half supplied: must not fall back to legacy mode.
+        // Only the customer pair supplied: a complete pair is accepted as a
+        // combined submission (it must not fall back to legacy mode), recording
+        // the customer signature and no engineer signature.
         $this->postJson($this->engineerAppUrl(), [
             'customer_name' => 'Lab Senior',
             'customer_signature' => $this->signatureFile(),
-        ])->assertStatus(422)->assertJsonValidationErrors(['engineer_name', 'engineer_signature']);
+        ])->assertStatus(200);
 
-        $this->assertSame(0, $this->visit->signatures()->count());
+        $this->assertTrue($this->visit->fresh()->hasSignatureFor(SignatureRoleEnum::CUSTOMER));
+        $this->assertFalse($this->visit->fresh()->hasSignatureFor(SignatureRoleEnum::ENGINEER));
     }
 
     public function test_combined_request_rejects_invalid_engineer_mime(): void

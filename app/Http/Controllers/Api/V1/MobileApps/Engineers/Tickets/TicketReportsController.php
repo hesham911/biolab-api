@@ -17,6 +17,7 @@ use App\Trait\ApiResponse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 
 class TicketReportsController extends Controller
@@ -111,6 +112,30 @@ class TicketReportsController extends Controller
      */
     public function addSignature(AddSignatureRequest $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
+        // Record-level authorization: only the assigned engineer may sign this
+        // ticket. The authenticated engineer may submit the engineer signature,
+        // the customer signature captured on their device, or both together.
+        if (! Gate::forUser($request->user())->allows('submitSignatureAsEngineer', $ticket)) {
+            return $this->apiResponse(
+                'error',
+                __('tickets.authorization.engineer_not_assigned'),
+                [__('tickets.authorization.engineer_not_assigned')],
+                null,
+                403
+            );
+        }
+
+        // The route visit must belong to the route ticket.
+        if ($visit->ticket_id !== $ticket->id) {
+            return $this->apiResponse(
+                'error',
+                __('tickets.validation.visit_ticket_mismatch'),
+                [__('tickets.validation.visit_ticket_mismatch')],
+                null,
+                422
+            );
+        }
+
         $data = $request->validated();
 
         try {
@@ -123,7 +148,7 @@ class TicketReportsController extends Controller
 
                 return $this->apiResponse(
                     'success',
-                    'Signatures added successfully',
+                    $this->reportService->pdfRegenerationWarning() ?? 'Signatures added successfully',
                     null,
                     [
                         'signatures' => $signatures,
@@ -144,7 +169,7 @@ class TicketReportsController extends Controller
 
             return $this->apiResponse(
                 'success',
-                'Signature added successfully',
+                $this->reportService->pdfRegenerationWarning() ?? 'Signature added successfully',
                 null,
                 [
                     'signature' => $signature,
@@ -195,7 +220,14 @@ class TicketReportsController extends Controller
     {
         // $this->authorize('view', $visit);
 
-        $media = $visit->getFirstMedia('report_pdf');
+        // Self-healing: if an earlier post-commit regeneration failed, the
+        // stored PDF may predate the latest signature. Regenerate on demand
+        // (idempotent, advisory-lock protected). A failure here leaves the
+        // previous PDF in place and staleness still reported, so we never hide a
+        // repeated failure and never hard-fail the download.
+        $this->reportService->ensureReportPdfCurrent($visit);
+
+        $media = $visit->fresh()->getFirstMedia('report_pdf');
 
         if (! $media) {
             abort(404, 'Report not found');

@@ -10,12 +10,14 @@ use App\Models\Ticket;
 use App\Models\TicketVisit;
 use App\Services\V1\TicketReportService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class CustomerTicketReportsController extends Controller
 {
-    use ApiResponse;
+    use ApiResponse, AuthorizesRequests;
 
     public function __construct(
         private TicketReportService $reportService
@@ -28,6 +30,29 @@ class CustomerTicketReportsController extends Controller
      */
     public function addSignature(AddCustomerSignatureRequest $request, Ticket $ticket, TicketVisit $visit): JsonResponse
     {
+        // Record-level authorization: the customer may only sign a ticket that
+        // belongs to their own customer account.
+        if (! Gate::forUser($request->user())->allows('submitSignatureAsCustomer', $ticket)) {
+            return $this->apiResponse(
+                'error',
+                __('tickets.authorization.customer_not_owner'),
+                [__('tickets.authorization.customer_not_owner')],
+                null,
+                403
+            );
+        }
+
+        // The route visit must belong to the route ticket.
+        if ($visit->ticket_id !== $ticket->id) {
+            return $this->apiResponse(
+                'error',
+                __('tickets.validation.visit_ticket_mismatch'),
+                [__('tickets.validation.visit_ticket_mismatch')],
+                null,
+                422
+            );
+        }
+
         $data = $request->validated();
 
         try {
@@ -43,7 +68,7 @@ class CustomerTicketReportsController extends Controller
 
             return $this->apiResponse(
                 'success',
-                'Signature added successfully',
+                $this->reportService->pdfRegenerationWarning() ?? 'Signature added successfully',
                 null,
                 [
                     'signature' => $signature,
@@ -75,7 +100,12 @@ class CustomerTicketReportsController extends Controller
      */
     public function downloadReport(Request $request, Ticket $ticket, TicketVisit $visit): \Symfony\Component\HttpFoundation\BinaryFileResponse
     {
-        $media = $visit->getFirstMedia('report_pdf');
+        // Self-healing: regenerate on demand if the stored PDF is stale (an
+        // earlier post-commit regeneration may have failed). Idempotent and
+        // advisory-lock protected; a failure leaves the previous PDF in place.
+        $this->reportService->ensureReportPdfCurrent($visit);
+
+        $media = $visit->fresh()->getFirstMedia('report_pdf');
 
         if (! $media) {
             abort(404, 'Report not found');

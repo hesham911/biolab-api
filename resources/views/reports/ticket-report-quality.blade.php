@@ -302,6 +302,8 @@
     </tr>
 </table>
 
+@include('reports.partials.pending-signature-notice')
+
 {{-- ======================= FOOTER (every page) ======================= --}}
 <htmlpagefooter name="qualityFooter">
     <table class="footer-table">

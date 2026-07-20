@@ -42,7 +42,7 @@ class TicketVisit extends Model implements HasMedia
         $this->addMediaCollection('signatures')
             ->useDisk('public')
             ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/gif']);
-            
+
         $this->addMediaCollection('report_pdf')
             ->useDisk('public')
             ->acceptsMimeTypes(['application/pdf']);
@@ -92,9 +92,99 @@ class TicketVisit extends Model implements HasMedia
             ->first();
     }
 
+    public function hasSignatureFor(SignatureRoleEnum $role): bool
+    {
+        return $this->signatures()->where('signed_by_role', $role)->exists();
+    }
+
+    /**
+     * A visit is fully signed only when both required roles are on record.
+     *
+     * Each role is verified independently rather than counting rows, so
+     * duplicate or malformed data can never satisfy the rule.
+     */
     public function hasAllSignatures(): bool
     {
-        return $this->signatures()->count() >= 1;
+        return $this->hasSignatureFor(SignatureRoleEnum::ENGINEER)
+            && $this->hasSignatureFor(SignatureRoleEnum::CUSTOMER);
+    }
+
+    /**
+     * The signature roles still missing from this visit, in report order.
+     *
+     * @return array<int, SignatureRoleEnum>
+     */
+    public function getPendingSignatureRoles(): array
+    {
+        return array_values(array_filter(
+            [SignatureRoleEnum::ENGINEER, SignatureRoleEnum::CUSTOMER],
+            fn (SignatureRoleEnum $role): bool => ! $this->hasSignatureFor($role)
+        ));
+    }
+
+    /**
+     * A deterministic SHA-256 fingerprint of the data that drives the rendered
+     * report, computed from fresh committed values.
+     *
+     * Unlike a timestamp comparison (which can collide at second precision), the
+     * fingerprint changes exactly when the rendered content should: a signature
+     * is added or replaced, the report form is edited, or the report template is
+     * switched. The normalized payload (fixed key order) is:
+     *
+     *  - report_form_id / report_form_updated_at
+     *  - engineer_signature_id / engineer_signature_signed_at (when present)
+     *  - customer_signature_id / customer_signature_signed_at (when present)
+     *  - template (the configured report Blade view)
+     */
+    public function reportFingerprint(): string
+    {
+        $reportForm = $this->reportForm;
+        $engineerSignature = $this->getEngineerSignature();
+        $customerSignature = $this->getInstrumentUserSignature();
+
+        $payload = [
+            'report_form_id' => $reportForm?->id,
+            'report_form_updated_at' => optional($reportForm?->updated_at)->toIso8601String(),
+            'engineer_signature_id' => $engineerSignature?->id,
+            'engineer_signature_signed_at' => optional($engineerSignature?->signed_at)->toIso8601String(),
+            'customer_signature_id' => $customerSignature?->id,
+            'customer_signature_signed_at' => optional($customerSignature?->signed_at)->toIso8601String(),
+            'template' => config('reports.ticket_template', 'reports.ticket-report'),
+        ];
+
+        return hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    }
+
+    /**
+     * Whether the stored report PDF is out of date with respect to the current
+     * committed report data, decided by a deterministic content fingerprint
+     * rather than timestamps (which can collide at second precision).
+     *
+     *  - No stored PDF                              → stale.
+     *  - Stored PDF without a report_fingerprint    → stale (legacy: regenerate
+     *    once, then it carries a fingerprint and becomes current).
+     *  - Stored fingerprint != current fingerprint  → stale.
+     *  - Fingerprints match                         → current.
+     *
+     * No cache and no extra schema: the fingerprint lives in the media row's
+     * custom properties. This is the durable signal that a post-commit
+     * regeneration is still required after an earlier failure.
+     */
+    public function reportPdfIsStale(): bool
+    {
+        $pdf = $this->getFirstMedia('report_pdf');
+
+        if (! $pdf) {
+            return true;
+        }
+
+        $storedFingerprint = $pdf->getCustomProperty('report_fingerprint');
+
+        if (! is_string($storedFingerprint) || $storedFingerprint === '') {
+            return true;
+        }
+
+        return ! hash_equals($storedFingerprint, $this->reportFingerprint());
     }
 
     public function getDurationInMinutes(): ?int
@@ -102,6 +192,7 @@ class TicketVisit extends Model implements HasMedia
         if ($this->started_at && $this->ended_at) {
             return $this->started_at->diffInMinutes($this->ended_at);
         }
+
         return null;
     }
 

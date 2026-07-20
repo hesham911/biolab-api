@@ -4,7 +4,6 @@ namespace App\Policies;
 
 use App\Models\Ticket;
 use App\Models\User;
-use Illuminate\Auth\Access\Response;
 
 class TicketPolicy
 {
@@ -54,7 +53,7 @@ class TicketPolicy
             if ($userBranchIds->isEmpty()) {
                 return true;
             }
-            
+
             // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
@@ -62,18 +61,67 @@ class TicketPolicy
         // Employee (engineer) can view assigned tickets
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $ticket->assigned_engineer_id === $engineer->id;
         }
 
         // Employee (customer) can view their own tickets
         if ($this->isEmployee($user) && $user->isCustomer()) {
             $customer = $user->employable;
-            if (!$customer) return false;
+            if (! $customer) {
+                return false;
+            }
+
             return $ticket->customer_id === $customer->id;
         }
 
         return false;
+    }
+
+    /**
+     * Determine whether the user can submit signatures through the engineer
+     * application for this ticket.
+     *
+     * Only the engineer currently assigned to the ticket may do so. This covers
+     * the engineer's own signature, the customer signature captured on the
+     * engineer's device, and the combined submission of both.
+     */
+    public function submitSignatureAsEngineer($user, Ticket $ticket): bool
+    {
+        if (! $this->isEmployee($user) || ! $user->isEngineer()) {
+            return false;
+        }
+
+        $engineer = $user->employable;
+        if (! $engineer) {
+            return false;
+        }
+
+        return $ticket->assigned_engineer_id === $engineer->id;
+    }
+
+    /**
+     * Determine whether the user can submit a customer signature through the
+     * customer application for this ticket.
+     *
+     * Only the customer the ticket belongs to may do so, which keeps signing
+     * scoped to the owning customer/organization.
+     */
+    public function submitSignatureAsCustomer($user, Ticket $ticket): bool
+    {
+        if (! $this->isEmployee($user) || ! $user->isCustomer()) {
+            return false;
+        }
+
+        $customer = $user->employable;
+        if (! $customer) {
+            return false;
+        }
+
+        return $ticket->customer_id === $customer->id;
     }
 
     /**
@@ -98,7 +146,7 @@ class TicketPolicy
             if ($userBranchIds->isEmpty()) {
                 return true;
             }
-            
+
             // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
@@ -118,7 +166,7 @@ class TicketPolicy
             if ($userBranchIds->isEmpty()) {
                 return true;
             }
-            
+
             // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
@@ -138,13 +186,14 @@ class TicketPolicy
             if ($userBranchIds->isEmpty()) {
                 return true;
             }
-            
+
             // If ticket is not assigned yet, check if customer belongs to user's branches
-            if (!$ticket->assigned_branch_id) {
+            if (! $ticket->assigned_branch_id) {
                 $customerBranchIds = $ticket->customer->branches()->pluck('branch_id');
+
                 return $userBranchIds->intersect($customerBranchIds)->isNotEmpty();
             }
-            
+
             // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
@@ -164,7 +213,7 @@ class TicketPolicy
             if ($userBranchIds->isEmpty()) {
                 return true;
             }
-            
+
             // Otherwise, check if ticket belongs to user's branches
             return $userBranchIds->contains($ticket->assigned_branch_id);
         }
@@ -180,7 +229,10 @@ class TicketPolicy
         // Only Employee (engineer) can accept tickets
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $ticket->assigned_engineer_id === $engineer->id;
         }
 
@@ -195,13 +247,15 @@ class TicketPolicy
         // Only Employee (engineer) can reject tickets
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $ticket->assigned_engineer_id === $engineer->id;
         }
 
         return false;
     }
-
 
     /**
      * Determine whether the user can submit a report for the visit.
@@ -211,7 +265,10 @@ class TicketPolicy
         // Only Employee (engineer) can submit reports
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $visit->engineer_id === $engineer->id;
         }
 
@@ -226,14 +283,20 @@ class TicketPolicy
         // Employee (engineer) can add signatures for their visits
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $visit->engineer_id === $engineer->id;
         }
 
         // Employee (customer) can add signatures for their tickets
         if ($this->isEmployee($user) && $user->isCustomer()) {
             $customer = $user->employable;
-            if (!$customer) return false;
+            if (! $customer) {
+                return false;
+            }
+
             return $visit->ticket->customer_id === $customer->id;
         }
 
@@ -248,7 +311,10 @@ class TicketPolicy
         // Only Employee (engineer) can finish visits
         if ($this->isEmployee($user) && $user->isEngineer()) {
             $engineer = $user->employable;
-            if (!$engineer) return false;
+            if (! $engineer) {
+                return false;
+            }
+
             return $visit->engineer_id === $engineer->id;
         }
 

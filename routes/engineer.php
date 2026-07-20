@@ -30,6 +30,10 @@ Route::prefix('v1/engineers')->group(function () {
 
             // Visit management
             Route::post('/{ticket}/visits', [TicketReportsController::class, 'createRevisit']); // Create revisit
+
+            // The ticket/visit relationship is verified explicitly in the
+            // controller (returns a localized 422 on mismatch) rather than via
+            // scoped bindings, so the two mechanisms cannot diverge.
             Route::post('/{ticket}/visits/{visit}/report', [TicketReportsController::class, 'submitReportForm']);
             Route::post('/{ticket}/visits/{visit}/signature', [TicketReportsController::class, 'addSignature']); // Customer or engineer, via signed_by_role
             Route::post('/{ticket}/visits/{visit}/mark-revisit', [TicketReportsController::class, 'markRevisit']);

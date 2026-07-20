@@ -15,7 +15,9 @@ Route::prefix('v1/customers')->group(function () {
             Route::post('/', [TicketsController::class, 'store']); // Create client ticket
             Route::get('/{ticket}', [TicketsController::class, 'show']); // View own ticket
 
-            // Visit report and signatures (customer)
+            // Visit report and signatures (customer). The ticket/visit
+            // relationship is verified explicitly in the controller (localized
+            // 422 on mismatch) rather than via scoped bindings.
             Route::post('/{ticket}/visits/{visit}/signature', [CustomerTicketReportsController::class, 'addSignature']);
             Route::get('/{ticket}/visits/{visit}/report', [CustomerTicketReportsController::class, 'getReportForm']);
             Route::get('/{ticket}/visits/{visit}/download', [CustomerTicketReportsController::class, 'downloadReport']);

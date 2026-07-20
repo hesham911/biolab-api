@@ -55,11 +55,15 @@ class AddSignatureRequest extends FormRequest
         $signatureFile = 'file|mimes:jpeg,png,jpg,gif|max:5120'; // 5MB max
 
         if ($this->isCombined()) {
+            // Each signer is a name + file pair. Either half of a pair may be
+            // omitted (that role simply isn't signing), but supplying one half
+            // requires the other. "At least one complete pair" is enforced in
+            // withValidator() below.
             return [
-                'customer_name' => 'required|string|max:255',
-                'customer_signature' => 'required|'.$signatureFile,
-                'engineer_name' => 'required|string|max:255',
-                'engineer_signature' => 'required|'.$signatureFile,
+                'customer_name' => 'nullable|required_with:customer_signature|string|max:255',
+                'customer_signature' => 'nullable|required_with:customer_name|'.$signatureFile,
+                'engineer_name' => 'nullable|required_with:engineer_signature|string|max:255',
+                'engineer_signature' => 'nullable|required_with:engineer_name|'.$signatureFile,
                 'rating' => 'nullable|integer|min:1|max:5',
                 'rating_note' => 'nullable|string|max:1000',
                 // Legacy single-signature keys are ambiguous alongside the
@@ -83,6 +87,31 @@ class AddSignatureRequest extends FormRequest
     }
 
     /**
+     * Enforce, for the combined payload, that at least one complete signature
+     * pair (name + file) was supplied. The per-field required_with rules already
+     * reject a half-filled pair; this closes the "names/files for neither role"
+     * gap with a clear, field-anchored message.
+     */
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($validator): void {
+            if (! $this->isCombined()) {
+                return;
+            }
+
+            $hasEngineerPair = $this->filled('engineer_name') && $this->hasFile('engineer_signature');
+            $hasCustomerPair = $this->filled('customer_name') && $this->hasFile('customer_signature');
+
+            if (! $hasEngineerPair && ! $hasCustomerPair) {
+                $validator->errors()->add(
+                    'signature',
+                    __('tickets.validation.at_least_one_signature_pair')
+                );
+            }
+        });
+    }
+
+    /**
      * The role a legacy single signature is recorded under, defaulting to
      * CUSTOMER when the client does not specify one.
      */
@@ -100,7 +129,7 @@ class AddSignatureRequest extends FormRequest
      */
     public function combinedSignatures(): array
     {
-        return [
+        $signatures = [
             [
                 'role' => SignatureRoleEnum::CUSTOMER,
                 'name' => $this->input('customer_name'),
@@ -116,6 +145,13 @@ class AddSignatureRequest extends FormRequest
                 'rating_note' => null,
             ],
         ];
+
+        // The customer half is optional, so drop any role that arrived without
+        // an uploaded image rather than recording a signature with no file.
+        return array_values(array_filter(
+            $signatures,
+            fn (array $signature): bool => $signature['file'] !== null
+        ));
     }
 
     /**
@@ -134,11 +170,15 @@ class AddSignatureRequest extends FormRequest
             'signature.max' => 'Signature image must not exceed 5MB.',
             'signature.prohibited' => 'Use customer_signature and engineer_signature with the combined payload.',
             'customer_name.required' => 'Please provide the customer name for the signature.',
+            'customer_name.required_with' => __('tickets.validation.customer_name_required_with'),
             'customer_signature.required' => 'Please upload the customer signature image.',
+            'customer_signature.required_with' => __('tickets.validation.customer_signature_required_with'),
             'customer_signature.mimes' => 'Customer signature must be an image file (jpeg, png, jpg, gif).',
             'customer_signature.max' => 'Customer signature image must not exceed 5MB.',
             'engineer_name.required' => 'Please provide the engineer name for the signature.',
+            'engineer_name.required_with' => __('tickets.validation.engineer_name_required_with'),
             'engineer_signature.required' => 'Please upload the engineer signature image.',
+            'engineer_signature.required_with' => __('tickets.validation.engineer_signature_required_with'),
             'engineer_signature.mimes' => 'Engineer signature must be an image file (jpeg, png, jpg, gif).',
             'engineer_signature.max' => 'Engineer signature image must not exceed 5MB.',
             'signed_by_role.in' => 'Signed by role must be either customer or engineer.',

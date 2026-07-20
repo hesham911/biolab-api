@@ -525,6 +525,8 @@
             </td>
         </tr>
     </table>
+
+    @include('reports.partials.pending-signature-notice')
 </div>
 
 {{-- ======================= FOOTER (كل الصفحات) ======================= --}}
