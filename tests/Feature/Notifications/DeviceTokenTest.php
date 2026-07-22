@@ -69,5 +69,19 @@ class DeviceTokenTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonCount(2, 'data');
     }
-}
 
+    public function test_registering_a_token_owned_by_another_user_reassigns_it(): void
+    {
+        $otherUser = User::factory()->create();
+        $otherUser->registerDeviceToken('shared-device-token', 'web', 'Shared Browser');
+
+        $this->user->registerDeviceToken('shared-device-token', 'web', 'Shared Browser');
+
+        $this->assertDatabaseCount('device_tokens', 1);
+        $this->assertDatabaseHas('device_tokens', [
+            'token' => 'shared-device-token',
+            'tokenable_type' => User::class,
+            'tokenable_id' => $this->user->id,
+        ]);
+    }
+}

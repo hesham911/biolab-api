@@ -20,9 +20,11 @@ trait HasDeviceTokens
      */
     public function registerDeviceToken(string $token, string $platform = 'android', ?string $deviceName = null): DeviceToken
     {
-        return $this->deviceTokens()->updateOrCreate(
+        return DeviceToken::updateOrCreate(
             ['token' => $token],
             [
+                'tokenable_id' => $this->getKey(),
+                'tokenable_type' => $this->getMorphClass(),
                 'platform' => $platform,
                 'device_name' => $deviceName,
                 'last_used_at' => now(),

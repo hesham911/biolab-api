@@ -396,7 +396,7 @@ class ReportQueryService
                     ->whereNull('organizations.deleted_at')
                     ->whereIn('organizations.role', ['client', 'both']);
             })
-            ->groupBy('branches.id')
+            ->groupBy('branches.id', 'branches.name_en', 'branches.name_ar')
             ->select('branches.id', 'branches.name_en', 'branches.name_ar')
             ->selectRaw('COUNT(DISTINCT organizations.id) as customers_count')
             ->orderBy('branches.id');
