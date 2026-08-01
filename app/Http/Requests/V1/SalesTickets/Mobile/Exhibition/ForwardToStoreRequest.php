@@ -10,14 +10,19 @@ class ForwardToStoreRequest extends FormRequest
 {
     use ApiResponse;
 
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
         return [
-            'stocker_id' => ['nullable','sometimes','integer','exists:stockers,id'],
-            'status'    =>['required','string','in:to_store,on_hold'],
-            'note' => ['nullable','sometimes','string','max:2000'],
+            // Required when the order actually moves to the store: an order may
+            // never enter to_store without a stocker to receive it.
+            'stocker_id' => ['nullable', 'integer', 'exists:stockers,id', 'required_if:status,to_store'],
+            'status' => ['required', 'string', 'in:to_store,on_hold'],
+            'note' => ['nullable', 'sometimes', 'string', 'max:2000'],
         ];
     }
 
@@ -26,5 +31,3 @@ class ForwardToStoreRequest extends FormRequest
         return $this->validationApiResponse('validation fail', $validator->errors());
     }
 }
-
-

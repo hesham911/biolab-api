@@ -7,6 +7,7 @@ return [
         'exhibition' => 'Exhibition',
     ],
     'status' => [
+        'new' => 'New',
         'to_exhibition' => 'In exhibition',
         'to_store' => 'In Stock',
         'to_delivery' => 'Ready to Delivery',

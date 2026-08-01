@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Dashboard\Home;
 use App\Enum\SalesOrderStatusEnum;
 use App\Enum\TicketStatusEnum;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\V1\SalesTickets\SalesParticipantResource;
 use App\Models\Branch;
 use App\Models\Customer;
 use App\Models\Engineer;
@@ -228,13 +229,15 @@ class HomeController extends Controller
         // Recent Sales Tickets (Last 10)
         if ($user->hasPermissionTo('sales-ticket-show')) {
             $recentSalesTicketsQuery = SalesOrder::query()
-                ->with(['customer.employee'])
+                ->withParticipants()
                 ->orderByDesc('id')
                 ->limit(10);
 
             BranchScopeService::applyBranchScope($recentSalesTicketsQuery, $user, 'branch_id');
 
             $data['recent_sales_tickets'] = $recentSalesTicketsQuery->get()->map(function ($order) {
+                $currentAssignee = $order->resolveCurrentAssignee();
+
                 return [
                     'id' => $order->id,
                     'code' => $order->code,
@@ -244,6 +247,16 @@ class HomeController extends Controller
                         'name_ar' => $order->customer?->employee?->name,
                         'name_en' => $order->customer?->employee?->name,
                     ],
+                    // Widget-scoped: only the current assignee is added here.
+                    // The full participant list and timeline belong on the
+                    // Sales Ticket detail endpoint, not a dashboard widget.
+                    'current_stage' => $order->status->value,
+                    'current_assignee' => $currentAssignee ? [
+                        'id' => $currentAssignee['model']->getKey(),
+                        'name' => SalesParticipantResource::resolveName($currentAssignee['model']),
+                        'type' => $currentAssignee['type'],
+                        'role' => $currentAssignee['role'],
+                    ] : null,
                     'requested_at' => $order->requested_at?->toISOString() ?? $order->created_at?->toISOString(),
                 ];
             });

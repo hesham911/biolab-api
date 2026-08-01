@@ -31,7 +31,9 @@ class SalesTicketsController extends Controller
             'per_page',
             'search',
         ]);
-        $q = SalesOrder::query()->with(['items.product', 'items.productSerial'])
+        $q = SalesOrder::query()
+            ->withParticipants()
+            ->with(['items.product', 'items.productSerial'])
             ->where('stocker_id', $request->user()?->employable?->id)
             ->whereIn('status', ['to_store', 'to_delivery', 'on_hold'])->filter($filters);
         $orders = $q->latest()->paginate(15);
@@ -41,6 +43,8 @@ class SalesTicketsController extends Controller
 
     public function assignSerials(SalesOrder $order, AssignSerialsRequest $request, SalesOrderWorkflowService $service): JsonResponse
     {
+        $this->authorize('update', $order);
+
         $data = $request->validated();
 
         $order->load('items');
@@ -83,13 +87,15 @@ class SalesTicketsController extends Controller
             'success',
             __('app.responses.update'),
             null,
-            new SalesOrderResource($order->load(['items.product', 'items.productSerial'])),
+            new SalesOrderResource($order->loadParticipants()->load(['items.product', 'items.productSerial'])),
             200
         );
     }
 
     public function forwardToDelivery(SalesOrder $order, ForwardToDeliveryRequest $request, SalesOrderWorkflowService $service): JsonResponse
     {
+        $this->authorize('update', $order);
+
         $order = $service->assignDelivery($order, $request->delivery_id, $request->input('note'));
 
         return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);

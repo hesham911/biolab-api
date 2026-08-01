@@ -30,7 +30,7 @@ class SalesOrderWorkflowService
             // Fire created event
             event(new SalesOrderCreated($order));
 
-            return $order->load(['items.product', 'items.productSerial', 'customer', 'branch', 'delivery', 'seller', 'exhibition', 'stocker']);
+            return $this->refreshed($order);
         });
     }
 
@@ -64,7 +64,7 @@ class SalesOrderWorkflowService
             // Fire created event
             event(new SalesOrderCreated($order));
 
-            return $order->load(['items.product', 'items.productSerial']);
+            return $this->refreshed($order);
         });
     }
 
@@ -74,15 +74,27 @@ class SalesOrderWorkflowService
         return DB::transaction(function () use ($order, $stockerId, $note, $status) {
             $from = $order->status->value;
             $order->status = $status ?? SalesOrderStatusEnum::TO_STORE;
-            $order->stocker_id = $stockerId ?? null;
-            $order->store_assigned_at = now();
+
+            // Never erase an existing assignment: an omitted stocker_id means
+            // "unchanged", not "unassign". Entering TO_STORE without a stocker
+            // would make the order invisible to every stocker app.
+            if ($stockerId !== null) {
+                $order->stocker_id = $stockerId;
+            }
+
+            // Only stamp the store hand-off when the order actually moves to
+            // the store; holding an order is not a store assignment.
+            if ($order->status === SalesOrderStatusEnum::TO_STORE) {
+                $order->store_assigned_at = now();
+            }
+
             $order->save();
             $this->log($order, $from, $order->status->value, 'exhibition', $order->exhibition_id, $note);
 
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
     }
 
@@ -99,7 +111,7 @@ class SalesOrderWorkflowService
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
     }
 
@@ -121,7 +133,7 @@ class SalesOrderWorkflowService
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
     }
 
@@ -143,7 +155,7 @@ class SalesOrderWorkflowService
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
     }
 
@@ -159,7 +171,7 @@ class SalesOrderWorkflowService
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
     }
 
@@ -181,8 +193,19 @@ class SalesOrderWorkflowService
             // Fire status changed event
             event(new SalesOrderStatusChanged($order, $from, $order->status->value));
 
-            return $order;
+            return $this->refreshed($order);
         });
+    }
+
+    /**
+     * Reload the order and every participant relation after a transition so
+     * the API never serializes a stale in-memory model.
+     */
+    protected function refreshed(SalesOrder $order): SalesOrder
+    {
+        $order->refresh();
+
+        return $order->loadParticipants()->load(['items.product', 'items.productSerial']);
     }
 
     // Helpers
@@ -204,8 +227,12 @@ class SalesOrderWorkflowService
             'priority' => $payload['priority'] ?? 'normal',
             'notes' => $payload['notes'] ?? null,
             'requested_at' => now(),
-            'created_by_id' => $payload['created_by_id'] ?? null,
         ]);
+
+        // Set explicitly - `created_by_id` is intentionally not mass-assignable
+        // so it can only ever come from the authenticated dashboard user.
+        $order->created_by_id = $payload['created_by_id'] ?? null;
+
         $order->status = SalesOrderStatusEnum::NEW;
         $order->save();
 

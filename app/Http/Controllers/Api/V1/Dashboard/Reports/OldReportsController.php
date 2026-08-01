@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Dashboard\Reports;
 
 use App\Enum\SalesOrderStatusEnum;
+use App\Http\Resources\V1\SalesTickets\SalesParticipantResource;
 use App\Models\Organization;
 use App\Models\ReceivedByOption;
 use App\Models\SalesOrder;
@@ -476,17 +477,13 @@ class OldReportsController
             'date_to',
         ]);
 
-        $query = SalesOrder::with([
-            'customer.employee',
-            'customer.organization',
-            'branch',
-            'seller.employee',
-            'exhibition.employee',
-            'stocker.employee',
-            'delivery.employee',
-            'items.product',
-            'items.productSerial',
-        ]);
+        $query = SalesOrder::query()
+            ->withParticipants()
+            ->with([
+                'customer.organization',
+                'items.product',
+                'items.productSerial',
+            ]);
 
         if (! empty($filters['branch_id'])) {
             $query->where('branch_id', $filters['branch_id']);
@@ -559,6 +556,8 @@ class OldReportsController
     private function transformOrder(SalesOrder $order): array
     {
         return [
+            // Flat name strings are consumed directly by the dashboard report
+            // tables (SalesOrdersReport.vue) - do not change these to objects.
             'seller' => $order->seller?->employee?->name ?? null,
             'customer_organization' => $order->customer?->organization_name ?? null,
             'branch' => $order->branch?->name ?? null,
@@ -567,6 +566,34 @@ class OldReportsController
             'delivery' => $order->delivery?->employee?->name ?? null,
             'status' => $order->status?->value ?? $order->status,
             'created_at' => $order->created_at?->toISOString(),
+            // Normalized participant data added under a separate key so the
+            // existing string fields keep their contract.
+            'creator' => $this->participantPayload($order->resolveCreator()),
+            'current_assignee' => $this->participantPayload($order->resolveCurrentAssignee()),
+            'participants' => array_map(
+                fn (array $descriptor) => $this->participantPayload($descriptor),
+                $order->resolveParticipants()
+            ),
+        ];
+    }
+
+    /**
+     * @param  array{model: \Illuminate\Database\Eloquent\Model, type: string, role: string, stage: ?string, participated_at: mixed}|null  $descriptor
+     * @return array<string, mixed>|null
+     */
+    private function participantPayload(?array $descriptor): ?array
+    {
+        if (! $descriptor) {
+            return null;
+        }
+
+        return [
+            'id' => $descriptor['model']->getKey(),
+            'name' => SalesParticipantResource::resolveName($descriptor['model']),
+            'type' => $descriptor['type'],
+            'role' => $descriptor['role'],
+            'stage' => $descriptor['stage'] ?? null,
+            'participated_at' => optional($descriptor['participated_at'] ?? null)?->toIso8601String(),
         ];
     }
 

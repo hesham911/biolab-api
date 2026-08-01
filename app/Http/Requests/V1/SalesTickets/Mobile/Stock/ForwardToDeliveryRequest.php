@@ -10,13 +10,18 @@ class ForwardToDeliveryRequest extends FormRequest
 {
     use ApiResponse;
 
-    public function authorize(): bool { return true; }
+    public function authorize(): bool
+    {
+        return true;
+    }
 
     public function rules(): array
     {
         return [
-            'delivery_id' => ['nullable','sometimes','integer','exists:deliveries,id'],
-            'note' => ['nullable','string','max:2000'],
+            // Required: forwarding to delivery without a delivery agent left the
+            // order unassigned and raised a TypeError in the workflow service.
+            'delivery_id' => ['required', 'integer', 'exists:deliveries,id'],
+            'note' => ['nullable', 'string', 'max:2000'],
         ];
     }
 
@@ -25,5 +30,3 @@ class ForwardToDeliveryRequest extends FormRequest
         return $this->validationApiResponse('validation fail', $validator->errors());
     }
 }
-
-

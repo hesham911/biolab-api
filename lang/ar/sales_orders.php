@@ -7,6 +7,7 @@ return [
         'exhibition' => 'معرض',
     ],
     'status' => [
+        'new' => 'جديد',
         'to_exhibition' => 'في المعرض',
         'to_store' => 'في المخزن',
         'to_delivery' => 'جاهز للتوصيل',

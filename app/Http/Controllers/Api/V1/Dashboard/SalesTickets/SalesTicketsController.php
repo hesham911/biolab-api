@@ -31,7 +31,9 @@ class SalesTicketsController extends Controller
             );
         }
 
-        $q = SalesOrder::query()->with(['customer', 'branch', 'seller', 'exhibition', 'stocker', 'delivery', 'items.product', 'items.productSerial']);
+        $q = SalesOrder::query()
+            ->withParticipants()
+            ->with(['items.product', 'items.productSerial']);
 
         BranchScopeService::applyBranchScope($q, $request->user(), 'branch_id');
 
@@ -67,7 +69,11 @@ class SalesTicketsController extends Controller
             );
         }
 
-        $order->load(['customer', 'branch', 'seller', 'exhibition', 'stocker', 'delivery', 'items.product', 'items.productSerial', 'events']);
+        // Branch scoping must apply to route-model-bound records too, otherwise
+        // a branch admin can read any branch's order by guessing its id.
+        $this->authorize('view', $order);
+
+        $order->loadParticipants(withTimeline: true)->load(['items.product', 'items.productSerial']);
 
         return $this->apiResponse('success', __('app.responses.show'), null, new SalesOrderResource($order), 200);
     }
@@ -84,7 +90,13 @@ class SalesTicketsController extends Controller
             );
         }
 
-        $order = $service->createFromDashboard($request->validated());
+        $payload = $request->validated();
+
+        // The creator is always the authenticated dashboard user; it is never
+        // accepted from request input.
+        $payload['created_by_id'] = $request->user()->id;
+
+        $order = $service->createFromDashboard($payload);
 
         return $this->apiResponse('success', __('app.responses.create'), null, new SalesOrderResource($order), 201);
     }
@@ -101,9 +113,13 @@ class SalesTicketsController extends Controller
             );
         }
 
+        $this->authorize('update', $order);
+
+        // The service returns a refreshed order with every participant relation
+        // loaded; fresh('delivery') used to drop all the others.
         $order = $service->assignDelivery($order, $request->delivery_id, $request->input('note'));
 
-        return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order->fresh('delivery')), 200);
+        return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);
     }
 
     public function destroy(Request $request, SalesOrder $order): JsonResponse
@@ -117,6 +133,8 @@ class SalesTicketsController extends Controller
                 403
             );
         }
+
+        $this->authorize('delete', $order);
 
         if (! $this->deletionService->canDelete($order)) {
             $errors = $this->deletionService->getDeletionErrors($order);

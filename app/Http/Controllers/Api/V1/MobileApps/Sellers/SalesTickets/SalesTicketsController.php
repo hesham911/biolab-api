@@ -30,7 +30,9 @@ class SalesTicketsController extends Controller
             'per_page',
             'search',
         ]);
-        $q = SalesOrder::query()->with(['items.product', 'items.productSerial'])
+        $q = SalesOrder::query()
+            ->withParticipants()
+            ->with(['items.product', 'items.productSerial'])
             ->where('seller_id', $request->user()?->employable?->id)->filter($filters);
 
         $orders = $q->latest()->paginate(15);
@@ -40,7 +42,9 @@ class SalesTicketsController extends Controller
 
     public function show(SalesOrder $order): JsonResponse
     {
-        $order->load(['items.product', 'items.productSerial']);
+        $this->authorize('view', $order);
+
+        $order->loadParticipants(withTimeline: true)->load(['items.product', 'items.productSerial']);
 
         return $this->apiResponse('success', __('app.responses.show'), null, new SalesOrderResource($order), 200);
     }

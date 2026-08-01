@@ -3,6 +3,7 @@
 namespace App\Notifications\V1\Sales;
 
 use App\Events\NotificationSent;
+use App\Http\Resources\V1\SalesTickets\SalesParticipantResource;
 use App\Models\SalesOrder;
 use App\Notifications\Channels\FcmChannel;
 use App\Notifications\Channels\WhatsAppChannel;
@@ -101,6 +102,12 @@ class SalesOrderEventNotification extends Notification
             $notificationData['branch_name'] = $this->salesOrder->branch?->name ?? null;
         }
 
+        // Current stage + assignee only. No `action_by` is emitted: the actor
+        // recorded on sales_order_events is the receiving entity on several
+        // workflow paths, so publishing it would misattribute the action.
+        $notificationData['current_stage'] = $this->salesOrder->status?->value;
+        $notificationData['current_assignee'] = $this->resolveCurrentAssigneePayload();
+
         // For status_changed events, persist structured old/new status values
         if ($this->eventType === 'status_changed') {
             $notificationData['old_status'] = $this->extraData['old_status'] ?? null;
@@ -157,6 +164,27 @@ class SalesOrderEventNotification extends Notification
     /**
      * Get notification title and body based on event type
      */
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function resolveCurrentAssigneePayload(): ?array
+    {
+        $this->salesOrder->loadMissing(['exhibition.employee', 'stocker.employee', 'delivery.employee', 'customer.employee', 'seller.employee', 'latestEvent']);
+
+        $assignee = $this->salesOrder->resolveCurrentAssignee();
+
+        if (! $assignee) {
+            return null;
+        }
+
+        return [
+            'id' => $assignee['model']->getKey(),
+            'name' => SalesParticipantResource::resolveName($assignee['model']),
+            'type' => $assignee['type'],
+            'role' => $assignee['role'],
+        ];
+    }
+
     protected function getNotificationData(): array
     {
         $orderCode = $this->salesOrder->code;

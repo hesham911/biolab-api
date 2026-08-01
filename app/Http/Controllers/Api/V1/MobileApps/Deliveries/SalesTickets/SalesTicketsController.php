@@ -25,7 +25,9 @@ class SalesTicketsController extends Controller
             'per_page',
             'search',
         ]);
-        $q = SalesOrder::query()->with(['items.product', 'items.productSerial'])
+        $q = SalesOrder::query()
+            ->withParticipants()
+            ->with(['items.product', 'items.productSerial'])
             ->where('delivery_id', $request->user()?->employable?->id)
             ->filter($filters);
         $orders = $q->latest()->paginate(15);
@@ -35,6 +37,8 @@ class SalesTicketsController extends Controller
 
     public function start(SalesOrder $order, StartDeliveryRequest $request, SalesOrderWorkflowService $service): JsonResponse
     {
+        $this->authorize('update', $order);
+
         $order = $service->startDelivery($order, $request->input('note'));
 
         return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);
@@ -42,6 +46,8 @@ class SalesTicketsController extends Controller
 
     public function complete(SalesOrder $order, CompleteDeliveryRequest $request, SalesOrderWorkflowService $service): JsonResponse
     {
+        $this->authorize('update', $order);
+
         $order = $service->completeDelivery($order, $request->input('note'));
 
         return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);
