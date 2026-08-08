@@ -68,6 +68,7 @@ class SendSalesOrderStatusChangedNotification
 
                         // Trigger realtime broadcast (Pusher) without creating a new DB row
                         $notification->toArray($user);
+
                         continue;
                     }
 
@@ -179,6 +180,23 @@ class SendSalesOrderStatusChangedNotification
                     }
                     break;
 
+                case 'delivery_failed':
+                    // Notify the stocker: reassignment / retry is driven from
+                    // the stock side. The customer is deliberately not told a
+                    // delivery attempt failed.
+                    if ($salesOrder->stocker) {
+                        try {
+                            $salesOrder->stocker->notify(new SalesOrderEventNotification($salesOrder, 'delivery_failed'));
+                        } catch (\Throwable $e) {
+                            Log::error('SendSalesOrderStatusChangedNotification: failed to notify stocker (delivery_failed)', [
+                                'sales_order_id' => $salesOrder->id ?? null,
+                                'stocker_id' => $salesOrder->stocker_id ?? null,
+                                'error' => $e->getMessage(),
+                            ]);
+                        }
+                    }
+                    break;
+
                 case 'on_hold':
                     // Notify seller and exhibition
                     if ($salesOrder->seller) {
@@ -241,4 +259,3 @@ class SendSalesOrderStatusChangedNotification
         }
     }
 }
-

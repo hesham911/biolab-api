@@ -47,6 +47,7 @@ class TicketResource extends JsonResource
                 return [
                     'id' => $this->productSerial->id,
                     'serial_number' => $this->productSerial->serial_number,
+                    'display_label' => $this->productSerial->display_label,
                     'product' => [
                         'id' => $this->productSerial->product->id ?? null,
                         'name' => $this->productSerial->product->name ?? null,

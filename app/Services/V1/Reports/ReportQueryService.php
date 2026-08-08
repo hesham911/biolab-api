@@ -456,7 +456,7 @@ class ReportQueryService
                 'organization' => $this->organizationName($ticket->customer),
             ] : null,
             'device' => $ticket?->productSerial?->product?->name,
-            'serial_no' => $ticket?->productSerial?->serial_number,
+            'serial_no' => $ticket?->productSerial?->serial_number ?: 'N/A',
             'product_serial_id' => $ticket?->product_serial_id,
             'engineer' => $visit->engineer ? [
                 'id' => $visit->engineer->id,
@@ -499,7 +499,7 @@ class ReportQueryService
                 'organization' => $this->organizationName($ticket->customer),
             ] : null,
             'device' => $ticket?->productSerial?->product?->name,
-            'serial_no' => $ticket?->productSerial?->serial_number,
+            'serial_no' => $ticket?->productSerial?->serial_number ?: 'N/A',
             'engineer' => $visit?->engineer ? [
                 'id' => $visit->engineer->id,
                 'name' => $visit->engineer->employee?->name,
@@ -550,7 +550,7 @@ class ReportQueryService
                 'name' => $serial->organization->name_en ?? $serial->organization->name_ar,
             ] : null,
             'device' => $serial->product?->name,
-            'serial_no' => $serial->serial_number,
+            'serial_no' => $serial->serial_number ?: 'N/A',
             'model' => $serial->product?->model,
             'manufacturer' => $serial->product?->manufacturer?->name_en
                 ?? $serial->product?->manufacturer?->name_ar,

@@ -104,6 +104,7 @@ class HomeController extends Controller
                 return [
                     'id' => $item->id,
                     'serial_number' => $item->serial_number,
+                    'display_label' => $item->serial_number ?: '#'.$item->id,
                     'product_name_ar' => $item->name_ar,
                     'product_name_en' => $item->name_en,
                     'model' => $item->model,

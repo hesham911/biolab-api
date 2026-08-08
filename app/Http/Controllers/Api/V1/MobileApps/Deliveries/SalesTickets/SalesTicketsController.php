@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\MobileApps\Deliveries\SalesTickets;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\V1\SalesTickets\Mobile\Delivery\CompleteDeliveryRequest;
+use App\Http\Requests\V1\SalesTickets\Mobile\Delivery\FailDeliveryRequest;
 use App\Http\Requests\V1\SalesTickets\Mobile\Delivery\StartDeliveryRequest;
 use App\Http\Resources\V1\SalesTickets\SalesOrderResource;
 use App\Models\SalesOrder;
@@ -49,6 +50,19 @@ class SalesTicketsController extends Controller
         $this->authorize('update', $order);
 
         $order = $service->completeDelivery($order, $request->input('note'));
+
+        return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);
+    }
+
+    /**
+     * Record an unsuccessful delivery attempt. Inventory and the delivery
+     * assignment are intentionally left untouched - see failDelivery().
+     */
+    public function fail(SalesOrder $order, FailDeliveryRequest $request, SalesOrderWorkflowService $service): JsonResponse
+    {
+        $this->authorize('update', $order);
+
+        $order = $service->failDelivery($order, $request->failureReason(), $request->input('note'));
 
         return $this->apiResponse('success', __('app.responses.update'), null, new SalesOrderResource($order), 200);
     }

@@ -37,8 +37,10 @@ class UpdateProductSerialRequest extends FormRequest
             //            'product_id' => [
             //                'sometimes', 'integer', 'exists:products,id',
             //            ],
+            // Optional: clearing the serial number is a valid operation, the
+            // unit stays identified by `product_serials.id`.
             'serial_number' => [
-                'sometimes', 'string', 'max:255',
+                'sometimes', 'nullable', 'string', 'max:255',
                 $uniqueSerial,
             ],
             'warranty_start_at' => [
@@ -69,7 +71,15 @@ class UpdateProductSerialRequest extends FormRequest
 
         if ($this->has('serial_number')) {
             $serial = $this->input('serial_number');
-            $data['serial_number'] = is_string($serial) ? trim($serial) : $serial;
+
+            if (is_string($serial)) {
+                $serial = trim($serial);
+                // Never persist ''. A blank serial is NULL, which the unique
+                // index tolerates any number of times.
+                $serial = $serial === '' ? null : $serial;
+            }
+
+            $data['serial_number'] = $serial;
         }
 
         if ($this->has('warranty_start_at')) {

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\V1\SalesTickets;
 
+use App\Enum\SalesOrderStatusEnum;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -36,7 +37,11 @@ class SalesOrderResource extends JsonResource
                 'delivery_assigned_at' => optional($this->delivery_assigned_at)?->toDateTimeString(),
                 'out_for_delivery_at' => optional($this->out_for_delivery_at)?->toDateTimeString(),
                 'delivered_at' => optional($this->delivered_at)?->toDateTimeString(),
+                'delivery_failed_at' => optional($this->delivery_failed_at)?->toDateTimeString(),
             ],
+            'delivery_failure_reason' => $this->delivery_failure_reason?->value,
+            'delivery_failure_reason_label' => $this->delivery_failure_reason?->label(),
+            'delivery_duration' => $this->deliveryDuration(),
             'customer' => $this->whenLoaded('customer', function () {
                 return [
                     'id' => $this->customer->id,
@@ -106,5 +111,52 @@ class SalesOrderResource extends JsonResource
                     });
             }),
         ];
+    }
+
+    /**
+     * Delivery duration for the current attempt, derived exclusively from the
+     * server-side stage timestamps. Client-supplied timings are never used.
+     *
+     * `seconds` stays null while the delivery is still running (the client
+     * ticks from `started_at`) and also for legacy delivered rows that never
+     * recorded `out_for_delivery_at` - null means "unknown", never zero.
+     *
+     * @return array{started_at: ?string, ended_at: ?string, seconds: ?int, formatted: ?string, is_running: bool}
+     */
+    protected function deliveryDuration(): array
+    {
+        $startedAt = $this->out_for_delivery_at;
+        $endedAt = $startedAt && $this->delivered_at ? $this->delivered_at : null;
+        $isRunning = $this->status === SalesOrderStatusEnum::OUT_FOR_DELIVERY && $startedAt !== null;
+
+        $seconds = $endedAt ? max(0, $startedAt->diffInSeconds($endedAt, absolute: true)) : null;
+
+        return [
+            'started_at' => $startedAt?->toIso8601String(),
+            'ended_at' => $endedAt?->toIso8601String(),
+            'seconds' => $seconds !== null ? (int) $seconds : null,
+            'formatted' => $seconds !== null ? $this->formatDuration((int) $seconds) : null,
+            'is_running' => $isRunning,
+        ];
+    }
+
+    protected function formatDuration(int $seconds): string
+    {
+        if ($seconds < 60) {
+            return $seconds.' sec';
+        }
+
+        $minutes = intdiv($seconds, 60);
+
+        if ($minutes < 60) {
+            return $minutes.' min';
+        }
+
+        $hours = intdiv($minutes, 60);
+        $remainingMinutes = $minutes % 60;
+
+        return $remainingMinutes > 0
+            ? $hours.' h '.$remainingMinutes.' min'
+            : $hours.' h';
     }
 }

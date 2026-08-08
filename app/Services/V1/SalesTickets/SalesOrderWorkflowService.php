@@ -2,6 +2,7 @@
 
 namespace App\Services\V1\SalesTickets;
 
+use App\Enum\DeliveryFailureReasonEnum;
 use App\Enum\ProductSerialsStatusEnum;
 use App\Enum\SalesOrderStatusEnum;
 use App\Events\SalesOrderCreated;
@@ -101,10 +102,20 @@ class SalesOrderWorkflowService
     public function assignDelivery(SalesOrder $order, int $deliveryId, ?string $note = null, $status = null): SalesOrder
     {
         return DB::transaction(function () use ($order, $deliveryId, $note, $status) {
+            $order = $this->lockOrder($order);
             $from = $order->status->value;
             $order->status = $status ?? SalesOrderStatusEnum::TO_DELIVERY;
             $order->delivery_id = $deliveryId;
             $order->delivery_assigned_at = now();
+
+            // Reassigning (or re-dispatching) a failed order opens a new
+            // attempt: the row-level failure snapshot describes the current
+            // attempt only. The failed attempt itself stays in the event log.
+            if ($from === SalesOrderStatusEnum::DELIVERY_FAILED->value) {
+                $order->delivery_failure_reason = null;
+                $order->delivery_failed_at = null;
+            }
+
             $order->save();
             $this->log($order, $from, $order->status->value, 'stocker', $order->stocker_id, $note);
 
@@ -118,9 +129,22 @@ class SalesOrderWorkflowService
     public function startDelivery(SalesOrder $order, ?string $note = null): SalesOrder
     {
         return DB::transaction(function () use ($order, $note) {
+            $order = $this->lockOrder($order);
+            $this->guardTransition(
+                $order,
+                [SalesOrderStatusEnum::TO_DELIVERY, SalesOrderStatusEnum::DELIVERY_FAILED],
+                'sales_orders.responses.invalid_start_delivery'
+            );
+
             $from = $order->status->value;
             $order->status = SalesOrderStatusEnum::OUT_FOR_DELIVERY;
             $order->out_for_delivery_at = now();
+
+            // Retrying after a failure starts a fresh attempt; the previous
+            // failure remains recorded on sales_order_events.
+            $order->delivery_failure_reason = null;
+            $order->delivery_failed_at = null;
+
             $order->save();
             // serials -> SHIPPED
             foreach ($order->items as $item) {
@@ -140,6 +164,13 @@ class SalesOrderWorkflowService
     public function completeDelivery(SalesOrder $order, ?string $note = null): SalesOrder
     {
         return DB::transaction(function () use ($order, $note) {
+            $order = $this->lockOrder($order);
+            $this->guardTransition(
+                $order,
+                [SalesOrderStatusEnum::OUT_FOR_DELIVERY],
+                'sales_orders.responses.invalid_complete_delivery'
+            );
+
             $from = $order->status->value;
             $order->status = SalesOrderStatusEnum::DELIVERED;
             $order->delivered_at = now();
@@ -150,6 +181,38 @@ class SalesOrderWorkflowService
                     $this->setSerialStatus($item->product_serial_id, ProductSerialsStatusEnum::DELIVERED);
                 }
             }
+            $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
+
+            // Fire status changed event
+            event(new SalesOrderStatusChanged($order, $from, $order->status->value));
+
+            return $this->refreshed($order);
+        });
+    }
+
+    /**
+     * Record an unsuccessful delivery attempt.
+     *
+     * Inventory is deliberately untouched: the units are still physically with
+     * the delivery employee, so their serials stay SHIPPED and `delivery_id`
+     * stays put until a retry or a reassignment happens.
+     */
+    public function failDelivery(SalesOrder $order, DeliveryFailureReasonEnum $reason, ?string $note = null): SalesOrder
+    {
+        return DB::transaction(function () use ($order, $reason, $note) {
+            $order = $this->lockOrder($order);
+            $this->guardTransition(
+                $order,
+                [SalesOrderStatusEnum::OUT_FOR_DELIVERY],
+                'sales_orders.responses.invalid_fail_delivery'
+            );
+
+            $from = $order->status->value;
+            $order->status = SalesOrderStatusEnum::DELIVERY_FAILED;
+            $order->delivery_failure_reason = $reason;
+            $order->delivery_failed_at = now();
+            $order->save();
+
             $this->log($order, $from, $order->status->value, 'delivery', $order->delivery_id, $note);
 
             // Fire status changed event
@@ -195,6 +258,35 @@ class SalesOrderWorkflowService
 
             return $this->refreshed($order);
         });
+    }
+
+    /**
+     * Re-read the order row inside the surrounding transaction with a write
+     * lock, so two concurrent delivery actions cannot both observe the same
+     * pre-transition status and duplicate a transition.
+     */
+    protected function lockOrder(SalesOrder $order): SalesOrder
+    {
+        return SalesOrder::query()->lockForUpdate()->findOrFail($order->getKey());
+    }
+
+    /**
+     * Reject a transition that is not legal from the order's current status.
+     * Uses the project's standard validation response shape (422).
+     *
+     * @param  list<SalesOrderStatusEnum>  $allowedFrom
+     */
+    protected function guardTransition(SalesOrder $order, array $allowedFrom, string $messageKey): void
+    {
+        if (in_array($order->status, $allowedFrom, true)) {
+            return;
+        }
+
+        $this->validationApiResponse(
+            'invalid status transition',
+            ['status' => [__($messageKey)]],
+            422
+        );
     }
 
     /**

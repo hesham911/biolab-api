@@ -155,6 +155,7 @@ class OrganizationController extends Controller
                     $equipmentOrders[$serialId] = [
                         'product_serial_id' => $serialId,
                         'serial_number' => $item->productSerial->serial_number ?? null,
+                        'display_label' => $item->productSerial?->display_label,
                         'product_name' => $item->productSerial->product->name ?? null,
                         'orders_by_status' => [],
                         'total_orders' => 0,
@@ -245,6 +246,7 @@ class OrganizationController extends Controller
             return [
                 'id' => $serial->id,
                 'serial_number' => $serial->serial_number,
+                'display_label' => $serial->display_label,
                 'product_name' => $serial->product->name ?? null,
                 'product_name_ar' => $serial->product->name_ar ?? null,
                 'product_name_en' => $serial->product->name_en ?? null,

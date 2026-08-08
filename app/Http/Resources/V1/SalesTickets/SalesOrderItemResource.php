@@ -24,12 +24,13 @@ class SalesOrderItemResource extends JsonResource
             'serial' => [
                 'id' => $this->productSerial?->id,
                 'serial_number' => $this->productSerial?->serial_number,
+                // Additive: units registered without a printed serial still
+                // need a printable identity.
+                'display_label' => $this->productSerial?->display_label,
                 'status' => $this->productSerial?->status,
-                'status_label' => $this->productSerial?->status ? trans('products_serials.status.' . $this->productSerial->status) : null,
+                'status_label' => $this->productSerial?->status ? trans('products_serials.status.'.$this->productSerial->status) : null,
             ],
             'notes' => $this->notes,
         ];
     }
 }
-
-

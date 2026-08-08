@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Dashboard\SalesTickets;
 
+use App\Enum\SalesOrderStatusEnum;
 use App\Http\Controllers\Controller;
 use App\Models\SalesOrder;
 use App\Services\V1\Dashboard\BranchScopeService;
@@ -37,6 +38,9 @@ class SalesTicketsReportsController extends Controller
             'in_progress' => (clone $q)->whereIn('status', ['new', 'to_exhibition', 'to_store', 'to_delivery'])->count(),
             'out_for_delivery' => (clone $q)->where('status', 'out_for_delivery')->count(),
             'delivered' => (clone $q)->where('status', 'delivered')->count(),
+            // A failed attempt is neither delivered nor in progress: it is its
+            // own bucket so it can never be counted as a success.
+            'delivery_failed' => (clone $q)->where('status', SalesOrderStatusEnum::DELIVERY_FAILED->value)->count(),
             'on_hold' => (clone $q)->where('status', 'on_hold')->count(),
             'cancelled' => (clone $q)->where('status', 'cancelled')->count(),
         ];
@@ -75,6 +79,7 @@ class SalesTicketsReportsController extends Controller
                 'delivery_assigned_at' => optional($o->delivery_assigned_at)?->toDateTimeString(),
                 'out_for_delivery_at' => optional($o->out_for_delivery_at)?->toDateTimeString(),
                 'delivered_at' => optional($o->delivered_at)?->toDateTimeString(),
+                'delivery_failed_at' => optional($o->delivery_failed_at)?->toDateTimeString(),
             ];
         });
 
@@ -91,10 +96,19 @@ class SalesTicketsReportsController extends Controller
         BranchScopeService::applyBranchScope($q, $request->user(), 'branch_id');
 
         // Kept unpaginated to preserve the existing response contract.
-        $rows = $q->get(['code', 'requested_at', 'delivered_at'])->map(function ($o) {
+        // `minutes` remains the total order cycle time (requested -> delivered);
+        // `delivery_minutes` is additive and covers the delivery leg only.
+        $rows = $q->get(['code', 'requested_at', 'out_for_delivery_at', 'delivered_at'])->map(function ($o) {
             $minutes = $o->requested_at && $o->delivered_at ? $o->requested_at->diffInMinutes($o->delivered_at) : null;
+            $deliveryMinutes = $o->out_for_delivery_at && $o->delivered_at
+                ? $o->out_for_delivery_at->diffInMinutes($o->delivered_at)
+                : null;
 
-            return ['code' => $o->code, 'minutes' => $minutes];
+            return [
+                'code' => $o->code,
+                'minutes' => $minutes,
+                'delivery_minutes' => $deliveryMinutes !== null ? (int) $deliveryMinutes : null,
+            ];
         });
 
         return $this->apiResponse('success', __('app.responses.index'), null, $rows, 200);

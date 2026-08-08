@@ -10,8 +10,7 @@ enum SalesOrderStatusEnum: string
     case TO_DELIVERY = 'to_delivery';
     case OUT_FOR_DELIVERY = 'out_for_delivery';
     case DELIVERED = 'delivered';
+    case DELIVERY_FAILED = 'delivery_failed';
     case ON_HOLD = 'on_hold';
     case CANCELLED = 'cancelled';
 }
-
-

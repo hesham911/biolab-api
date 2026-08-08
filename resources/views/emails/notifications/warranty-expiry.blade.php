@@ -38,7 +38,7 @@
                                     </p>
                                     @endif
                                     <p style="margin:0 0 8px 0;">
-                                        <strong>رقم السيريال:</strong> {{ $serial->serial_number }}
+                                        <strong>رقم السيريال:</strong> {{ $serial->display_label }}
                                     </p>
                                     <p style="margin:0 0 8px 0;">
                                         <strong>تاريخ انتهاء الضمان:</strong> {{ $serial->warranty_end_at?->format('Y-m-d') }}

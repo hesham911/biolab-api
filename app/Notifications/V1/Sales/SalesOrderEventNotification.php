@@ -220,6 +220,12 @@ class SalesOrderEventNotification extends Notification
                 'body' => "تم توصيل طلب البيع {$orderCode} بنجاح",
                 'route' => "/sales-orders/{$this->salesOrder->id}",
             ],
+            'delivery_failed' => [
+                'title' => 'تعذر توصيل الطلب',
+                'body' => "تعذر توصيل طلب البيع {$orderCode}".
+                    ($this->salesOrder->delivery_failure_reason ? ' - '.$this->salesOrder->delivery_failure_reason->label() : ''),
+                'route' => "/sales-orders/{$this->salesOrder->id}",
+            ],
             'on_hold' => [
                 'title' => 'تم توقف الطلب',
                 'body' => "تم إيقاف طلب البيع {$orderCode} مؤقتاً",
@@ -232,7 +238,7 @@ class SalesOrderEventNotification extends Notification
             ],
             'status_changed' => [
                 'title' => 'تغيير حالة طلب البيع',
-                'body' => "تم تغيير حالة الطلب {$orderCode} إلى ".($this->extraData['new_status'] ?? 'حالة جديدة'),
+                'body' => "تم تغيير حالة الطلب {$orderCode} إلى ".$this->statusLabel($this->extraData['new_status'] ?? null),
                 'route' => "/sales-orders/{$this->salesOrder->id}",
             ],
             default => [
@@ -241,6 +247,21 @@ class SalesOrderEventNotification extends Notification
                 'route' => "/sales-orders/{$this->salesOrder->id}",
             ],
         };
+    }
+
+    /**
+     * Human-readable status name. Falls back to the raw code so an unknown or
+     * newly added status can never render an empty notification body.
+     */
+    protected function statusLabel(?string $status): string
+    {
+        if (! $status) {
+            return 'حالة جديدة';
+        }
+
+        $key = 'sales_orders.status.'.$status;
+
+        return trans()->has($key) ? trans($key) : $status;
     }
 
     protected function hasEmail(object $notifiable): bool

@@ -87,7 +87,16 @@ class WarrantyExpiryReminderNotification extends Notification
     {
         $data = $this->getNotificationData();
 
-        return "*{$data['title']}*\n\n{$data['body']}\n\nرقم السيريال: {$this->serial->serial_number}";
+        return "*{$data['title']}*\n\n{$data['body']}\n\nرقم السيريال: {$this->serialLabel()}";
+    }
+
+    /**
+     * Units may legitimately have no printed serial number; a customer-facing
+     * message must never render a blank one.
+     */
+    protected function serialLabel(): string
+    {
+        return $this->serial->display_label;
     }
 
     protected function getNotificationData(): array
@@ -98,12 +107,12 @@ class WarrantyExpiryReminderNotification extends Notification
         return match ($this->daysRemaining) {
             1 => [
                 'title' => 'ضمان الجهاز ينتهي غداً',
-                'body' => "ضمان {$productName} (س/ن: {$this->serial->serial_number}) سينتهي غداً {$expiryDate}. تواصل معنا لتجديد الضمان.",
+                'body' => "ضمان {$productName} (س/ن: {$this->serialLabel()}) سينتهي غداً {$expiryDate}. تواصل معنا لتجديد الضمان.",
                 'route' => "/serials/{$this->serial->id}",
             ],
             default => [
                 'title' => "ضمان الجهاز ينتهي خلال {$this->daysRemaining} يوم",
-                'body' => "ضمان {$productName} (س/ن: {$this->serial->serial_number}) سينتهي بتاريخ {$expiryDate}. تواصل معنا لتجديد الضمان.",
+                'body' => "ضمان {$productName} (س/ن: {$this->serialLabel()}) سينتهي بتاريخ {$expiryDate}. تواصل معنا لتجديد الضمان.",
                 'route' => "/serials/{$this->serial->id}",
             ],
         };

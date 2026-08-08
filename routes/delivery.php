@@ -9,6 +9,7 @@ Route::prefix('v1/deliveries')->middleware(['auth:sanctum', 'ensure_active', 'ab
         Route::get('/', 'index');
         Route::post('{order}/start', 'start');
         Route::post('{order}/complete', 'complete');
+        Route::post('{order}/fail', 'fail');
     });
 
     // Branch selection endpoints

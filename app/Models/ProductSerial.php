@@ -23,6 +23,14 @@ class ProductSerial extends Model
         'operating_date',
     ];
 
+    /**
+     * `display_label` is additive: `serial_number` keeps its original meaning
+     * and may now be null, while every picker/list still has a printable name.
+     *
+     * @var list<string>
+     */
+    protected $appends = ['display_label'];
+
     protected $casts = [
         'warranty_start_at' => 'datetime',
         'warranty_end_at' => 'datetime',
@@ -32,6 +40,24 @@ class ProductSerial extends Model
         'deleted_at' => 'datetime',
         'is_blocked' => 'boolean',
     ];
+
+    /**
+     * Printable identity of the unit. Units registered without a printed
+     * serial fall back to `#<id>` - a presentation label only, never a
+     * fabricated serial number and never persisted.
+     */
+    public function getDisplayLabelAttribute(): string
+    {
+        $serial = $this->attributes['serial_number'] ?? null;
+
+        if (is_string($serial) && trim($serial) !== '') {
+            return $serial;
+        }
+
+        $id = $this->attributes['id'] ?? null;
+
+        return $id ? '#'.$id : 'N/A';
+    }
 
     public function product(): BelongsTo
     {

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enum\DeliveryFailureReasonEnum;
 use App\Enum\SalesOrderStatusEnum;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -56,6 +57,8 @@ class SalesOrder extends Model
         'delivery_assigned_at',
         'out_for_delivery_at',
         'delivered_at',
+        'delivery_failure_reason',
+        'delivery_failed_at',
         'updated_by_id',
     ];
 
@@ -67,6 +70,8 @@ class SalesOrder extends Model
         'delivery_assigned_at' => 'datetime',
         'out_for_delivery_at' => 'datetime',
         'delivered_at' => 'datetime',
+        'delivery_failed_at' => 'datetime',
+        'delivery_failure_reason' => DeliveryFailureReasonEnum::class,
     ];
 
     // Relations
@@ -204,6 +209,9 @@ class SalesOrder extends Model
             SalesOrderStatusEnum::TO_DELIVERY => $this->buildAssignee($this->delivery_id, $this->delivery, 'delivery', 'current_assignee', $stage, $this->delivery_assigned_at),
             SalesOrderStatusEnum::OUT_FOR_DELIVERY => $this->buildAssignee($this->delivery_id, $this->delivery, 'delivery', 'current_assignee', $stage, $this->out_for_delivery_at),
             SalesOrderStatusEnum::DELIVERED => $this->buildAssignee($this->customer_id, $this->customer, 'customer', 'final_receiver', $stage, $this->delivered_at),
+            // A failed attempt does not hand the order back: the goods are
+            // still physically with the delivery employee until reassignment.
+            SalesOrderStatusEnum::DELIVERY_FAILED => $this->buildAssignee($this->delivery_id, $this->delivery, 'delivery', 'current_assignee', $stage, $this->delivery_failed_at),
             SalesOrderStatusEnum::ON_HOLD => $this->resolveHoldAssignee(),
             default => null,
         };

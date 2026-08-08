@@ -16,7 +16,7 @@ class EngineerVisitReportResource extends JsonResource
     public function toArray(Request $request): array
     {
         $ticket = $this->ticket;
-        
+
         return [
             'visit_id' => $this->id,
             'visit_no' => $this->visit_no,
@@ -24,33 +24,34 @@ class EngineerVisitReportResource extends JsonResource
             'ticket_type' => $ticket->type->value,
             'ticket_status' => $ticket->status->value,
             'is_final' => $this->is_final,
-            
+
             // Customer information
             'customer' => [
                 'id' => $ticket->customer->id,
                 'name' => $ticket->customer->employee->name ?? null,
             ],
-            
+
             // Product/Equipment information
             'product' => [
                 'id' => $ticket->productSerial->product->id ?? null,
                 'name' => $ticket->productSerial->product->name ?? null,
                 'model' => $ticket->productSerial->product->model ?? null,
                 'serial_number' => $ticket->productSerial->serial_number ?? null,
+                'display_label' => $ticket->productSerial?->display_label,
             ],
-            
+
             // Branch information
             'branch' => $this->when($ticket->assignedBranch, [
                 'id' => $ticket->assignedBranch->id ?? null,
                 'name' => $ticket->assignedBranch->name_en ?? $ticket->assignedBranch->name_ar ?? null,
             ]),
-            
+
             // Visit timing
             'scheduled_for' => $this->scheduled_for?->toISOString(),
             'started_at' => $this->started_at?->toISOString(),
             'ended_at' => $this->ended_at?->toISOString(),
             'duration_minutes' => $this->getDurationInMinutes(),
-            
+
             // Signature status
             'has_engineer_signature' => (bool) $this->signatures()
                 ->where('signed_by_role', SignatureRoleEnum::ENGINEER)
@@ -58,7 +59,7 @@ class EngineerVisitReportResource extends JsonResource
             'has_client_signature' => (bool) $this->signatures()
                 ->where('signed_by_role', SignatureRoleEnum::CUSTOMER)
                 ->exists(),
-            
+
             // Report form completion status and extended data
             'report_form_complete' => $this->reportForm ? $this->reportForm->isComplete() : false,
             'report_form' => $this->when($this->reportForm, function () {
@@ -77,15 +78,14 @@ class EngineerVisitReportResource extends JsonResource
                     'customer_feedback' => $this->reportForm->customer_feedback,
                 ];
             }),
-            
+
             // PDF download URL
             'download_url' => $this->getFirstMedia('report_pdf')?->getUrl(),
             'pdf_available' => (bool) $this->getFirstMedia('report_pdf'),
-            
+
             // Timestamps
             'created_at' => $this->created_at->toISOString(),
             'updated_at' => $this->updated_at->toISOString(),
         ];
     }
 }
-
