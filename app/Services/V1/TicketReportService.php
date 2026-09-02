@@ -14,10 +14,12 @@ use App\Models\TicketReportForm;
 use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
 use App\Notifications\V1\Tickets\TicketEventNotification;
+use App\Services\V1\Reports\ReportPdfNaming;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
 
 class TicketReportService
@@ -419,11 +421,18 @@ class TicketReportService
         // rendering from the same freshly-loaded snapshot.
         $fingerprint = $visit->reportFingerprint();
 
-        $previousMedia = $visit->getMedia('report_pdf')->all();
+        $previousMedia = $visit->getMedia(ReportPdfNaming::COLLECTION)->all();
 
         // Ids present immediately before the attach. Anything not in this set
         // afterwards was created by THIS attempt (guaranteed by the lock).
         $idsBeforeAttach = array_map(fn ($media) => $media->id, $previousMedia);
+
+        // Version selection happens HERE — after the lock, from this request's
+        // own snapshot — so two regenerations of the same visit can never pick
+        // the same version, and the replacement is written to a file name the
+        // outgoing media has never occupied.
+        $version = ReportPdfNaming::nextVersion($visit, $previousMedia);
+        $fileName = ReportPdfNaming::fileNameFor($visit, $version);
 
         $pdfPath = null;
         $newMedia = null;
@@ -433,24 +442,32 @@ class TicketReportService
             $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
             PdfReportService::assertValidPdf($pdfPath);
 
-            // 2. Attach the new PDF, capturing the exact Media created by this
-            //    request. The fingerprint of the rendered snapshot is stored in
-            //    the media's custom properties so staleness is decided by
-            //    content, not timestamps. preservingOriginal() keeps the temp
-            //    file ours to delete deterministically in the finally block.
+            // 2. Attach the new PDF under its versioned file name, capturing the
+            //    exact Media created by this request. The fingerprint of the
+            //    rendered snapshot is stored alongside the version so staleness
+            //    is decided by content, not timestamps, and the file name is
+            //    always derivable from the stored version. preservingOriginal()
+            //    keeps the temp file ours to delete in the finally block.
             $newMedia = $visit->addMedia($pdfPath)
                 ->preservingOriginal()
-                ->withCustomProperties(['report_fingerprint' => $fingerprint])
-                ->usingName("Ticket {$ticket->id} Visit {$visit->visit_no} Report")
-                ->usingFileName("ticket_{$ticket->id}_visit_{$visit->visit_no}.pdf")
-                ->toMediaCollection('report_pdf');
+                ->withCustomProperties(ReportPdfNaming::customProperties($fingerprint, $version))
+                ->usingName(ReportPdfNaming::mediaNameFor($visit))
+                ->usingFileName($fileName)
+                ->toMediaCollection(ReportPdfNaming::COLLECTION);
 
-            // 3. Only now retire the PDFs captured in this request's snapshot.
+            // 3. Prove the replacement is actually there and readable BEFORE
+            //    anything is retired: row committed, file present on the disk,
+            //    non-empty, and still a real PDF. A throw here is caught below
+            //    and rolls back only this attempt, leaving the previous report
+            //    downloadable.
+            $this->assertStoredPdfIsIntact($newMedia);
+
+            // 4. Only now retire the PDFs captured in this request's snapshot.
             //    Media created by a previous successful request are exactly the
             //    ones we replace here, deliberately and while holding the lock.
-            foreach ($previousMedia as $old) {
-                $old->delete();
-            }
+            //    Their file names differ from the replacement's, so Spatie's
+            //    basename-matching file remover cannot reach the new file.
+            $this->retirePreviousMedia($previousMedia, $newMedia);
         } catch (\Throwable $e) {
             // Delete ONLY the media this attempt created, never a pre-existing
             // PDF. On a clean throw $newMedia is null; toMediaCollection() may
@@ -468,6 +485,91 @@ class TicketReportService
         }
 
         $visit->unsetRelation('media');
+    }
+
+    /**
+     * Guard that a freshly attached report media is genuinely usable: the row
+     * is committed, and the physical file exists, is non-empty and is still a
+     * PDF.
+     *
+     * Read through the media's own disk rather than an absolute path so this
+     * holds for any filesystem driver, and check the file that is actually
+     * stored rather than the temp file that was rendered — the whole class of
+     * bug this guards against is a stored row whose file is not there.
+     */
+    private function assertStoredPdfIsIntact(Media $media): void
+    {
+        if (! $media->exists || ! $media->newQuery()->whereKey($media->getKey())->exists()) {
+            throw new \RuntimeException('Stored report PDF media row was not persisted');
+        }
+
+        $disk = Storage::disk($media->disk);
+        $path = $media->getPathRelativeToRoot();
+
+        if (! $disk->exists($path)) {
+            throw new \RuntimeException("Stored report PDF is missing at {$path}");
+        }
+
+        if ((int) $disk->size($path) === 0) {
+            throw new \RuntimeException("Stored report PDF is empty at {$path}");
+        }
+
+        $stream = $disk->readStream($path);
+
+        if ($stream === false || $stream === null) {
+            throw new \RuntimeException("Stored report PDF is not readable at {$path}");
+        }
+
+        $header = fread($stream, 5);
+        fclose($stream);
+
+        if ($header !== '%PDF-') {
+            throw new \RuntimeException("Stored report PDF is not a valid PDF at {$path}");
+        }
+    }
+
+    /**
+     * Retire the previous report media once the replacement is proven good, so
+     * exactly one report PDF — and one physical file — remains per visit. The
+     * version suffix exists for collision safety, not to keep history.
+     *
+     * Nothing in here may throw: the caller's catch block rolls back the media
+     * this attempt created, and by this point that media is the visit's only
+     * valid report. A previous file that survives deletion is reported and left
+     * alone rather than escalated into losing the working report.
+     *
+     * @param  array<int, Media>  $previousMedia
+     */
+    private function retirePreviousMedia(array $previousMedia, Media $newMedia): void
+    {
+        $newPath = $newMedia->getPathRelativeToRoot();
+
+        foreach ($previousMedia as $old) {
+            // Belt and braces against the original defect: every report shares
+            // one flat directory, and Spatie removes files from it by basename,
+            // so deleting a media that resolves to the replacement's own path
+            // would delete the replacement. Versioned names make this
+            // unreachable; if it ever happens, keep the file and say so.
+            if ($old->getPathRelativeToRoot() === $newPath) {
+                report(new \RuntimeException(
+                    "Refused to retire report media {$old->getKey()}: it resolves to the replacement's path {$newPath}"
+                ));
+
+                continue;
+            }
+
+            try {
+                $old->delete();
+
+                if (Storage::disk($old->disk)->exists($old->getPathRelativeToRoot())) {
+                    report(new \RuntimeException(
+                        "Retired report media {$old->getKey()} but its file remains at {$old->getPathRelativeToRoot()}"
+                    ));
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
     }
 
     /**

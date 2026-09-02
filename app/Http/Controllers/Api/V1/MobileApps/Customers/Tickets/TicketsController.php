@@ -11,6 +11,7 @@ use App\Http\Resources\V1\TicketResource;
 use App\Models\Product;
 use App\Models\ProductSerial;
 use App\Models\Ticket;
+use App\Services\V1\Media\TicketAttachmentNaming;
 use App\Services\V1\TicketAssignmentService;
 use App\Trait\ApiResponse;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
@@ -92,10 +93,15 @@ class TicketsController extends Controller
             'order_type' => $data['order_type'] ?? 'normal',
         ]);
 
-        // Handle attachments
+        // Handle attachments. PDF attachments share the flat reports/ directory
+        // with report PDFs, where Spatie removes files by basename, so each
+        // upload is stored under a unique file name while keeping the client's
+        // original name for display.
         if ($request->hasFile('attachments')) {
             foreach ($request->file('attachments') as $file) {
                 $ticket->addMedia($file)
+                    ->usingName(TicketAttachmentNaming::displayName($file))
+                    ->usingFileName(TicketAttachmentNaming::uniqueFileName($file))
                     ->toMediaCollection('attachments');
             }
         }

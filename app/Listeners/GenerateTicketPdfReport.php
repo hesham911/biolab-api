@@ -3,34 +3,28 @@
 namespace App\Listeners;
 
 use App\Events\TicketCompleted;
-use App\Services\V1\PdfReportService;
+use App\Services\V1\TicketReportService;
 use Illuminate\Queue\InteractsWithQueue;
 
+/**
+ * Not registered in EventServiceProvider and event discovery is disabled, so
+ * this listener is currently unreachable.
+ *
+ * It is kept — and routed through TicketReportService — so that registering it
+ * cannot reintroduce the report PDF collision. It previously attached a report
+ * under a fixed file name derived from the visit id, which collides with the
+ * shared flat reports/ directory used by every report PDF.
+ */
 class GenerateTicketPdfReport
 {
     use InteractsWithQueue;
 
     public function __construct(
-        private PdfReportService $pdfService
-    ) {
-        //
-    }
+        private TicketReportService $reportService
+    ) {}
 
-    /**
-     * Handle the event.
-     */
     public function handle(TicketCompleted $event): void
     {
-        $ticket = $event->ticket;
-        $visit = $event->visit;
-
-        // Generate PDF report
-        $pdfPath = $this->pdfService->generateTicketReport($ticket, $visit);
-
-        // Store PDF in media collection
-        $visit->addMedia($pdfPath)
-            ->usingName("Ticket {$ticket->id} Report")
-            ->usingFileName("ticket_{$ticket->id}_visit_{$visit->id}.pdf")
-            ->toMediaCollection('report_pdf');
+        $this->reportService->regenerateReportPdf($event->visit);
     }
 }
