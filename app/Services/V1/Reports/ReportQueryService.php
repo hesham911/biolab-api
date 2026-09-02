@@ -13,6 +13,7 @@ use App\Models\ProductSerial;
 use App\Models\ReceivedByOption;
 use App\Models\TicketReportForm;
 use App\Models\TicketVisit;
+use App\Support\BusinessTime;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -276,12 +277,15 @@ class ReportQueryService
      */
     public function laborHoursQuery(array $filters = []): array
     {
-        $from = ! empty($filters['from_date'])
-            ? Carbon::parse($filters['from_date'])->startOfDay()
-            : Carbon::now()->startOfMonth();
-        $to = ! empty($filters['to_date'])
-            ? Carbon::parse($filters['to_date'])->endOfDay()
-            : Carbon::now()->endOfMonth();
+        // The requested range is a Yemen calendar range; started_at/ended_at are
+        // absolute UTC instants, so the Yemen day/month boundaries are resolved
+        // to UTC before they are compared against the columns.
+        $from = Carbon::instance(! empty($filters['from_date'])
+            ? BusinessTime::startOfDay($filters['from_date'])
+            : BusinessTime::startOfMonth());
+        $to = Carbon::instance(! empty($filters['to_date'])
+            ? BusinessTime::endOfDay($filters['to_date'])
+            : BusinessTime::endOfMonth());
 
         $query = TicketVisit::query()
             ->join('tickets', 'tickets.id', '=', 'ticket_visits.ticket_id')
@@ -527,8 +531,8 @@ class ReportQueryService
         $minutes = (int) $aggregate->total_minutes;
 
         return [
-            'from_date' => $from->toDateString(),
-            'to_date' => $to->toDateString(),
+            'from_date' => BusinessTime::display($from)->toDateString(),
+            'to_date' => BusinessTime::display($to)->toDateString(),
             'branch' => $branch ? ['id' => $branch->id, 'name' => $branch->name] : null,
             'engineer' => $engineer ? ['id' => $engineer->id, 'name' => $engineer->employee?->name] : null,
             'total_minutes' => $minutes,

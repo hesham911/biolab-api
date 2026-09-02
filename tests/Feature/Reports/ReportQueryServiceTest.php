@@ -186,8 +186,13 @@ class ReportQueryServiceTest extends TestCase
 
     public function test_labor_hours_cross_midnight_counts_only_overlapping_minutes(): void
     {
+        // Timestamps are stored in UTC while the requested day is a Yemen
+        // (UTC+3) calendar day, so Yemen 2026-07-02 spans
+        // 2026-07-01 21:00 UTC .. 2026-07-02 20:59:59 UTC. This visit runs
+        // Yemen 23:30 on 1 July .. 01:30 on 2 July, so only the 90 minutes
+        // after Yemen midnight fall inside the requested day.
         $ticket = $this->makeTicket($this->customer, $this->serial, $this->branch);
-        $this->makeVisit($ticket, $this->engineer, '2026-07-01 23:30:00', '2026-07-02 01:30:00');
+        $this->makeVisit($ticket, $this->engineer, '2026-07-01 20:30:00', '2026-07-01 22:30:00');
 
         ['query' => $query] = $this->service->laborHoursQuery(['from_date' => '2026-07-02', 'to_date' => '2026-07-02']);
         $aggregates = $query->get();

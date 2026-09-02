@@ -9,8 +9,8 @@ use App\Models\ReceivedByOption;
 use App\Models\SalesOrder;
 use App\Models\Ticket;
 use App\Models\TicketVisit;
+use App\Support\BusinessTime;
 use App\Trait\ApiResponse;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Concerns\FromCollection;
@@ -176,8 +176,8 @@ class OldReportsController
         // Apply date filters - if no date filters provided, default to last month
         if (empty($filters['date_from']) && empty($filters['date_to'])) {
             // Default to last month
-            $dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
-            $dateTo = Carbon::now()->endOfMonth()->format('Y-m-d');
+            $dateFrom = BusinessTime::now()->startOfMonth()->toDateString();
+            $dateTo = BusinessTime::now()->endOfMonth()->toDateString();
         } else {
             $dateFrom = $filters['date_from'] ?? null;
             $dateTo = $filters['date_to'] ?? null;
@@ -187,12 +187,12 @@ class OldReportsController
             $query->where(function ($q) use ($dateFrom) {
                 $q->where(function ($subQ) use ($dateFrom) {
                     $subQ->where('is_final', true)
-                        ->whereDate('ended_at', '>=', $dateFrom);
+                        ->whereBusinessDateFrom('ended_at', $dateFrom);
                 })->orWhere(function ($subQ) use ($dateFrom) {
                     $subQ->where('is_final', false)
-                        ->whereDate('started_at', '>=', $dateFrom);
+                        ->whereBusinessDateFrom('started_at', $dateFrom);
                 })->orWhere(function ($subQ) use ($dateFrom) {
-                    $subQ->whereDate('created_at', '>=', $dateFrom);
+                    $subQ->whereBusinessDateFrom('created_at', $dateFrom);
                 });
             });
         }
@@ -201,12 +201,12 @@ class OldReportsController
             $query->where(function ($q) use ($dateTo) {
                 $q->where(function ($subQ) use ($dateTo) {
                     $subQ->where('is_final', true)
-                        ->whereDate('ended_at', '<=', $dateTo);
+                        ->whereBusinessDateTo('ended_at', $dateTo);
                 })->orWhere(function ($subQ) use ($dateTo) {
                     $subQ->where('is_final', false)
-                        ->whereDate('started_at', '<=', $dateTo);
+                        ->whereBusinessDateTo('started_at', $dateTo);
                 })->orWhere(function ($subQ) use ($dateTo) {
-                    $subQ->whereDate('created_at', '<=', $dateTo);
+                    $subQ->whereBusinessDateTo('created_at', $dateTo);
                 });
             });
         }
@@ -432,9 +432,9 @@ class OldReportsController
                     $transformed['alarm_code'] ?? '',
                     $transformed['alarm_description'] ?? '',
                     $transformed['report_pdf']['url'] ?? '',
-                    $transformed['created_at'] ? Carbon::parse($transformed['created_at'])->format('Y-m-d H:i') : '',
-                    $transformed['started_at'] ? Carbon::parse($transformed['started_at'])->format('Y-m-d H:i') : '',
-                    $transformed['ended_at'] ? Carbon::parse($transformed['ended_at'])->format('Y-m-d H:i') : '',
+                    BusinessTime::display($transformed['created_at'] ?? null)?->format('Y-m-d H:i') ?? '',
+                    BusinessTime::display($transformed['started_at'] ?? null)?->format('Y-m-d H:i') ?? '',
+                    BusinessTime::display($transformed['ended_at'] ?? null)?->format('Y-m-d H:i') ?? '',
                 ];
             }
         };
@@ -533,18 +533,18 @@ class OldReportsController
 
         // Apply date filters - default to last month if none provided
         if (empty($filters['date_from']) && empty($filters['date_to'])) {
-            $dateFrom = Carbon::now()->startOfMonth()->format('Y-m-d');
-            $dateTo = Carbon::now()->endOfMonth()->format('Y-m-d');
+            $dateFrom = BusinessTime::now()->startOfMonth()->toDateString();
+            $dateTo = BusinessTime::now()->endOfMonth()->toDateString();
         } else {
             $dateFrom = $filters['date_from'] ?? null;
             $dateTo = $filters['date_to'] ?? null;
         }
 
         if (! empty($dateFrom)) {
-            $query->whereDate('created_at', '>=', $dateFrom);
+            $query->whereBusinessDateFrom('created_at', $dateFrom);
         }
         if (! empty($dateTo)) {
-            $query->whereDate('created_at', '<=', $dateTo);
+            $query->whereBusinessDateTo('created_at', $dateTo);
         }
 
         return $query;
@@ -720,7 +720,7 @@ class OldReportsController
                     $row['exhibition'] ?? '',
                     $row['delivery'] ?? '',
                     $row['status'] ?? '',
-                    isset($row['created_at']) ? Carbon::parse($row['created_at'])->format('Y-m-d H:i') : '',
+                    BusinessTime::display($row['created_at'] ?? null)?->format('Y-m-d H:i') ?? '',
                 ];
             }
         };

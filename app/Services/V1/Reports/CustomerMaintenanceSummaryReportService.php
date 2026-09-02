@@ -3,6 +3,7 @@
 namespace App\Services\V1\Reports;
 
 use App\Models\Organization;
+use App\Support\BusinessTime;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -187,7 +188,7 @@ class CustomerMaintenanceSummaryReportService
             ->whereNotNull('product_serials.warranty_end_at');
 
         if ($activeOnly) {
-            $query->whereRaw('DATE(product_serials.warranty_end_at) >= ?', [Carbon::now()->toDateString()]);
+            $query->whereRaw('DATE(product_serials.warranty_end_at) >= ?', [BusinessTime::today()]);
         }
 
         return $query;

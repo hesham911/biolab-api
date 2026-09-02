@@ -3,11 +3,8 @@
 namespace App\Services\V1;
 
 use App\Enum\TicketStatusEnum;
-use App\Models\Branch;
 use App\Models\Engineer;
 use App\Models\Ticket;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class MetricsService
 {
@@ -25,11 +22,11 @@ class MetricsService
         }
 
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         $tickets = $query->get();
@@ -60,11 +57,11 @@ class MetricsService
 
         // Apply filters
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         $tickets = $query->get();
@@ -86,11 +83,11 @@ class MetricsService
 
         // Apply filters
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         $tickets = $query->get();
@@ -135,11 +132,11 @@ class MetricsService
 
         // Apply filters
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         $tickets = $query->get();
@@ -197,6 +194,7 @@ class MetricsService
         }
 
         $completed = $tickets->where('status', TicketStatusEnum::COMPLETE)->count();
+
         return round(($completed / $tickets->count()) * 100, 2);
     }
 
@@ -207,6 +205,7 @@ class MetricsService
         }
 
         $rejected = $tickets->where('status', TicketStatusEnum::REJECT)->count();
+
         return round(($rejected / $tickets->count()) * 100, 2);
     }
 

@@ -47,10 +47,10 @@ class SalesTicketsController extends Controller
             $q->where('code', 'like', '%'.$request->string('code').'%');
         }
         if ($request->filled('from')) {
-            $q->whereDate('created_at', '>=', $request->date('from'));
+            $q->whereBusinessDateFrom('created_at', $request->date('from'));
         }
         if ($request->filled('to')) {
-            $q->whereDate('created_at', '<=', $request->date('to'));
+            $q->whereBusinessDateTo('created_at', $request->date('to'));
         }
         $orders = $q->orderByDesc('id')->paginate(15);
 

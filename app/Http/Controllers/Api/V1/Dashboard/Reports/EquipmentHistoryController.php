@@ -8,11 +8,11 @@ use App\Models\ProductSerial;
 use App\Services\V1\MetricsService;
 use App\Services\V1\PdfReportService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class EquipmentHistoryController extends Controller
 {
@@ -37,11 +37,11 @@ class EquipmentHistoryController extends Controller
             'assignedEngineer.employee',
             'assignedBranch',
             'visits.reportForm',
-            'clientRequestDetails'
+            'clientRequestDetails',
         ])
-        ->where('product_serial_id', $serialId)
-        ->orderBy('created_at', 'desc')
-        ->paginate($request->query('per_page', 15));
+            ->where('product_serial_id', $serialId)
+            ->orderBy('created_at', 'desc')
+            ->paginate($request->query('per_page', 15));
 
         return TicketResource::collection($tickets);
     }
@@ -62,7 +62,7 @@ class EquipmentHistoryController extends Controller
             data: $metrics
         );
     }
-    
+
     public function downloadReport(Request $request, int $serialId): BinaryFileResponse
     {
         $this->authorize('view', ProductSerial::findOrFail($serialId));
@@ -83,30 +83,30 @@ class EquipmentHistoryController extends Controller
         $equipmentRequiringAttention = ProductSerial::whereHas('tickets', function ($query) {
             $query->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
         })
-        ->with(['product', 'organization', 'equipmentHistory'])
-        ->get()
-        ->filter(function ($equipment) {
-            $lastMaintenance = $equipment->equipmentHistory?->last_completed_at;
-            if (!$lastMaintenance) {
-                return true; // Never maintained
-            }
-            
-            return $lastMaintenance->diffInDays(now()) > 30;
-        })
-        ->map(function ($equipment) {
-            return [
-                'id' => $equipment->id,
-                'serial_number' => $equipment->serial_number,
-                'product_name' => $equipment->product->name ?? 'Unknown',
-                'organization_name' => $equipment->organization->name ?? 'Unknown',
-                'last_maintenance' => $equipment->equipmentHistory?->last_completed_at,
-                'days_since_maintenance' => $equipment->equipmentHistory?->last_completed_at 
-                    ? $equipment->equipmentHistory->last_completed_at->diffInDays(now()) 
-                    : null,
-                'total_visits' => $equipment->equipmentHistory?->total_visits ?? 0,
-            ];
-        })
-        ->values();
+            ->with(['product', 'organization', 'equipmentHistory'])
+            ->get()
+            ->filter(function ($equipment) {
+                $lastMaintenance = $equipment->equipmentHistory?->last_completed_at;
+                if (! $lastMaintenance) {
+                    return true; // Never maintained
+                }
+
+                return $lastMaintenance->diffInDays(now()) > 30;
+            })
+            ->map(function ($equipment) {
+                return [
+                    'id' => $equipment->id,
+                    'serial_number' => $equipment->serial_number,
+                    'product_name' => $equipment->product->name ?? 'Unknown',
+                    'organization_name' => $equipment->organization->name ?? 'Unknown',
+                    'last_maintenance' => $equipment->equipmentHistory?->last_completed_at,
+                    'days_since_maintenance' => $equipment->equipmentHistory?->last_completed_at
+                        ? $equipment->equipmentHistory->last_completed_at->diffInDays(now())
+                        : null,
+                    'total_visits' => $equipment->equipmentHistory?->total_visits ?? 0,
+                ];
+            })
+            ->values();
 
         return $this->apiResponse(
             statusMessage: 'success',
@@ -129,10 +129,10 @@ class EquipmentHistoryController extends Controller
         $trends = \App\Models\Ticket::with(['productSerial.product'])
             ->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('completed_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('completed_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('completed_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('completed_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -147,8 +147,8 @@ class EquipmentHistoryController extends Controller
                     'total_tickets' => $tickets->count(),
                     'equipment_count' => $tickets->pluck('product_serial_id')->unique()->count(),
                     'average_completion_time' => $tickets->avg(function ($ticket) {
-                        return $ticket->requested_at && $ticket->completed_at 
-                            ? $ticket->requested_at->diffInHours($ticket->completed_at) 
+                        return $ticket->requested_at && $ticket->completed_at
+                            ? $ticket->requested_at->diffInHours($ticket->completed_at)
                             : null;
                     }),
                 ];

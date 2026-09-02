@@ -63,12 +63,31 @@ return [
     |--------------------------------------------------------------------------
     |
     | Here you may specify the default timezone for your application, which
-    | will be used by the PHP date and date-time functions. The timezone
-    | is set to "UTC" by default as it is suitable for most use cases.
+    | will be used by the PHP date and date-time functions. Every timestamp
+    | the application persists, compares or schedules is an absolute instant
+    | and is therefore kept in UTC. Yemen local time is a presentation and
+    | business-calendar concern only - see "display_timezone" below.
     |
     */
 
-    'timezone' => 'Asia/Aden',
+    'timezone' => env('APP_TIMEZONE', 'UTC'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Business / Display Timezone
+    |--------------------------------------------------------------------------
+    |
+    | The single business timezone this application operates in. It is used
+    | for business-calendar questions ("today" in Yemen, month boundaries,
+    | warranty dates) and for interpreting user-entered local date-times that
+    | arrive without an explicit UTC offset. It must never be used to decide
+    | how an absolute timestamp is stored.
+    |
+    | See App\Support\BusinessTime for the helpers that consume this value.
+    |
+    */
+
+    'display_timezone' => env('APP_DISPLAY_TIMEZONE', 'Asia/Aden'),
 
     /*
     |--------------------------------------------------------------------------

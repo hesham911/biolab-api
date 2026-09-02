@@ -4,8 +4,8 @@ namespace App\Services\V1;
 
 use App\Enum\TicketStatusEnum;
 use App\Events\TicketAssigned;
-use App\Events\TicketTransferred;
 use App\Events\TicketStatusChanged;
+use App\Events\TicketTransferred;
 use App\Models\Branch;
 use App\Models\Engineer;
 use App\Models\Ticket;
@@ -15,14 +15,14 @@ use Illuminate\Support\Facades\DB;
 
 class TicketAssignmentService
 {
-    public function assignTicket(Ticket $ticket,  int $engineerId, User $assignedBy): Ticket
+    public function assignTicket(Ticket $ticket, int $engineerId, User $assignedBy): Ticket
     {
-        return DB::transaction(function () use ($ticket,  $engineerId, $assignedBy) {
+        return DB::transaction(function () use ($ticket, $engineerId, $assignedBy) {
             // Validate that engineer belongs to the branch
             $engineer = Engineer::findOrFail($engineerId);
-//            if (!$engineer->branches()->where('branch_id', $branchId)->exists()) {
-//                throw new \InvalidArgumentException('Engineer does not belong to the specified branch');
-//            }
+            //            if (!$engineer->branches()->where('branch_id', $branchId)->exists()) {
+            //                throw new \InvalidArgumentException('Engineer does not belong to the specified branch');
+            //            }
 
             // Capture old status before assignment (for status_changed notifications)
             $oldStatus = $ticket->status?->value ?? null;
@@ -87,7 +87,7 @@ class TicketAssignmentService
             $query->where('branch_id', $branchId)
                 ->where('is_available', true); // Only available engineers in this branch
         })
-        ->where('is_active', true);
+            ->where('is_active', true);
 
         // Exclude engineers who previously rejected or transferred this ticket
         if ($ticket) {
@@ -107,6 +107,7 @@ class TicketAssignmentService
             ->map(function (Engineer $engineer) {
                 // Attach a flat 'name' for frontend selects
                 $engineer->setAttribute('name', $engineer->employee->name ?? null);
+
                 return $engineer;
             });
     }
@@ -116,8 +117,8 @@ class TicketAssignmentService
         return Branch::whereHas('customers', function ($query) use ($customerId) {
             $query->where('customer_id', $customerId);
         })
-        ->where('is_active', true)
-        ->get();
+            ->where('is_active', true)
+            ->get();
     }
 
     public function getTicketsForBranch(int $branchId, array $filters = []): \Illuminate\Contracts\Pagination\LengthAwarePaginator
@@ -126,9 +127,9 @@ class TicketAssignmentService
             'customer.employee',
             'productSerial.product',
             'assignedEngineer.employee',
-            'clientRequestDetails'
+            'clientRequestDetails',
         ])
-        ->where('assigned_branch_id', $branchId);
+            ->where('assigned_branch_id', $branchId);
 
         // Apply filters
         if (isset($filters['status'])) {
@@ -148,11 +149,11 @@ class TicketAssignmentService
         }
 
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         return $query->orderBy('created_at', 'desc')
@@ -165,9 +166,9 @@ class TicketAssignmentService
             'customer.employee',
             'productSerial.product',
             'assignedBranch',
-            'clientRequestDetails'
+            'clientRequestDetails',
         ])
-        ->where('assigned_engineer_id', $engineerId);
+            ->where('assigned_engineer_id', $engineerId);
 
         // Apply filters
         if (isset($filters['status'])) {

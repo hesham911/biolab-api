@@ -9,6 +9,7 @@ use App\Http\Requests\V1\Dashboard\Reports\OperationalReportRequest;
 use App\Models\Branch;
 use App\Models\Engineer;
 use App\Services\V1\Reports\ReportQueryService;
+use App\Support\BusinessTime;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -174,8 +175,8 @@ class OperationalReportsController
             statusMessage: 'success',
             message: 'تم استرجاع تقرير ساعات العمل بنجاح',
             data: [
-                'from_date' => $from->toDateString(),
-                'to_date' => $to->toDateString(),
+                'from_date' => BusinessTime::display($from)->toDateString(),
+                'to_date' => BusinessTime::display($to)->toDateString(),
                 'data' => $rows,
             ],
             status: 200
@@ -554,7 +555,7 @@ class OperationalReportsController
 
     private function dateCell(?string $isoDate): string
     {
-        return $isoDate ? \Carbon\Carbon::parse($isoDate)->format('Y-m-d H:i') : '';
+        return $isoDate ? BusinessTime::display($isoDate)->format('Y-m-d H:i') : '';
     }
 
     private function denyUnlessCan($request, string $permission): ?JsonResponse

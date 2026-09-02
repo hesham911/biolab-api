@@ -49,7 +49,7 @@ class SalesParticipantResource extends JsonResource
             'type' => $this->resource['type'],
             'role' => $this->resource['role'],
             'stage' => $this->resource['stage'] ?? null,
-            'participated_at' => optional($this->resource['participated_at'] ?? null)?->toIso8601String(),
+            'participated_at' => optional($this->resource['participated_at'] ?? null)?->toISOString(),
         ];
     }
 }

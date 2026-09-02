@@ -9,6 +9,7 @@ use App\Models\Branch;
 use App\Models\Organization;
 use App\Services\V1\Reports\CustomerMaintenanceHistoryReportService;
 use App\Services\V1\Reports\CustomerMaintenanceSummaryReportService;
+use App\Support\BusinessTime;
 use App\Trait\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -164,7 +165,7 @@ class CustomerMaintenanceOverviewController
             $cells,
             $organization->name_en ?? $organization->name_ar ?? CustomerMaintenanceHistoryReportService::NA,
             $this->reportPeriod($filters),
-            Carbon::now()->format('Y-m-d H:i'),
+            BusinessTime::now()->format('Y-m-d H:i'),
             str_starts_with(app()->getLocale(), 'ar'),
             $this->branchName($filters),
         );

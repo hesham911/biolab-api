@@ -306,10 +306,10 @@ class Ticket extends Model implements HasMedia
                 });
             })
             ->when($filters['date_from'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '>=', $date);
+                $query->whereBusinessDateFrom('created_at', $date);
             })
             ->when($filters['date_to'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '<=', $date);
+                $query->whereBusinessDateTo('created_at', $date);
             })
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($q) use ($search) {

@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\ProductSerial;
 use App\Notifications\V1\Serials\WarrantyExpiryReminderNotification;
+use App\Support\BusinessTime;
 use Illuminate\Console\Command;
 
 class SendWarrantyExpiryRemindersCommand extends Command
@@ -15,7 +16,9 @@ class SendWarrantyExpiryRemindersCommand extends Command
     public function handle(): int
     {
         foreach ([30, 1] as $days) {
-            $targetDate = now()->addDays($days)->toDateString();
+            // warranty_end_at is a Yemen business-calendar date, so "in N days"
+            // must be measured from today in Yemen, not from today in UTC.
+            $targetDate = BusinessTime::dateInDays($days);
 
             ProductSerial::query()
                 ->whereDate('warranty_end_at', $targetDate)

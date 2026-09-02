@@ -15,7 +15,6 @@ class EngineerTicketsController extends Controller
 {
     use ApiResponse;
 
-
     public function index(Request $request): JsonResponse|AnonymousResourceCollection
     {
         $user = $request->user();
@@ -72,7 +71,6 @@ class EngineerTicketsController extends Controller
         );
     }
 
-
     public function equipmentHistory(Request $request, Ticket $ticket): JsonResponse
     {
         //        $user = $request->user();
@@ -108,10 +106,10 @@ class EngineerTicketsController extends Controller
 
         // Apply date filters
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         // Apply sorting
@@ -137,7 +135,6 @@ class EngineerTicketsController extends Controller
             TicketResource::collection($history)
         );
     }
-
 
     public function show(Request $request, Ticket $ticket): JsonResponse
     {

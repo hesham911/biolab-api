@@ -34,7 +34,7 @@ class EngineerReportsController extends Controller
             'branch_id',
             'has_signatures',
             'final_only',
-            'per_page'
+            'per_page',
         ]);
 
         $finalOnly = filter_var($filters['final_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -47,12 +47,12 @@ class EngineerReportsController extends Controller
             'ticket.productSerial.product',
             'ticket.assignedBranch',
             'signatures',
-            'reportForm'
+            'reportForm',
         ])
-        ->where('engineer_id', $engineer->id)
-        ->whereHas('media', function ($q) {
-            $q->where('collection_name', 'report_pdf');
-        });
+            ->where('engineer_id', $engineer->id)
+            ->whereHas('media', function ($q) {
+                $q->where('collection_name', 'report_pdf');
+            });
 
         // Filter by final only
         if ($finalOnly) {
@@ -60,41 +60,41 @@ class EngineerReportsController extends Controller
         }
 
         // Filter by date range
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where(function ($subQ) use ($filters) {
                     // For final visits, use ended_at
                     $subQ->where('is_final', true)
-                        ->whereDate('ended_at', '>=', $filters['date_from']);
+                        ->whereBusinessDateFrom('ended_at', $filters['date_from']);
                 })->orWhere(function ($subQ) use ($filters) {
                     // For in-progress, use started_at
                     $subQ->where('is_final', false)
-                        ->whereDate('started_at', '>=', $filters['date_from']);
+                        ->whereBusinessDateFrom('started_at', $filters['date_from']);
                 });
             });
         }
 
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $query->where(function ($q) use ($filters) {
                 $q->where(function ($subQ) use ($filters) {
                     $subQ->where('is_final', true)
-                        ->whereDate('ended_at', '<=', $filters['date_to']);
+                        ->whereBusinessDateTo('ended_at', $filters['date_to']);
                 })->orWhere(function ($subQ) use ($filters) {
                     $subQ->where('is_final', false)
-                        ->whereDate('started_at', '<=', $filters['date_to']);
+                        ->whereBusinessDateTo('started_at', $filters['date_to']);
                 });
             });
         }
 
         // Filter by customer
-        if (!empty($filters['customer_id'])) {
+        if (! empty($filters['customer_id'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('customer_id', $filters['customer_id']);
             });
         }
 
         // Filter by branch
-        if (!empty($filters['branch_id'])) {
+        if (! empty($filters['branch_id'])) {
             $query->whereHas('ticket', function ($q) use ($filters) {
                 $q->where('assigned_branch_id', $filters['branch_id']);
             });
@@ -107,9 +107,9 @@ class EngineerReportsController extends Controller
                 $query->whereHas('signatures', function ($q) {
                     $q->where('signed_by_role', SignatureRoleEnum::ENGINEER);
                 })
-                ->whereHas('signatures', function ($q) {
-                    $q->where('signed_by_role', SignatureRoleEnum::CUSTOMER);
-                });
+                    ->whereHas('signatures', function ($q) {
+                        $q->where('signed_by_role', SignatureRoleEnum::CUSTOMER);
+                    });
             }
         }
 
@@ -125,7 +125,7 @@ class EngineerReportsController extends Controller
             EngineerVisitReportResource::collection($reports)
         );
     }
-    
+
     /**
      * List customers that the authenticated engineer has interacted with.
      */
@@ -144,8 +144,8 @@ class EngineerReportsController extends Controller
                 'branches',
                 'productSerials.product',
             ])
-            ->whereHas('tickets',function ($q){
-                $q->where('type',TicketTypeEnum::CLIENT_REQUEST);
+            ->whereHas('tickets', function ($q) {
+                $q->where('type', TicketTypeEnum::CLIENT_REQUEST);
             })
             ->whereHas('tickets.visits', function ($q) use ($engineer) {
                 $q->where('engineer_id', $engineer->id);
@@ -161,7 +161,7 @@ class EngineerReportsController extends Controller
         );
     }
 
-    public function customer(Request $request,Customer $customer)
+    public function customer(Request $request, Customer $customer)
     {
 
         return $customer->load([
@@ -169,10 +169,8 @@ class EngineerReportsController extends Controller
             'phones',
             'organization',
             'branches',
-            'productSerials'
+            'productSerials',
         ]);
-
-
 
     }
 
@@ -187,13 +185,13 @@ class EngineerReportsController extends Controller
         $perPage = (int) ($request->input('per_page', 15));
 
         $visits = TicketVisit::with([
-                'ticket.customer.employee',
-                'ticket.productSerial.product',
-                'ticket.assignedBranch',
-                'signatures',
-                'reportForm',
-                'media',
-            ])
+            'ticket.customer.employee',
+            'ticket.productSerial.product',
+            'ticket.assignedBranch',
+            'signatures',
+            'reportForm',
+            'media',
+        ])
             ->where('engineer_id', $engineer->id)
             ->whereHas('ticket', function ($q) use ($customer) {
                 $q->where('customer_id', $customer->id)
@@ -240,6 +238,4 @@ class EngineerReportsController extends Controller
             'pdfs' => $pdfs,
         ]);
     }
-    
 }
-

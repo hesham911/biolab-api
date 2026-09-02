@@ -324,7 +324,7 @@ class SalesOrder extends Model
                 $query->where('type', $type);
             })
             ->when($filters['date_from'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '>=', $date);
+                $query->whereBusinessDateFrom('created_at', $date);
             })
             ->when($filters['priority'] ?? null, function ($query, $priority) {
                 $query->where('priority', $priority);
@@ -333,7 +333,7 @@ class SalesOrder extends Model
                 $query->where('source', $source);
             })
             ->when($filters['date_to'] ?? null, function ($query, $date) {
-                $query->whereDate('created_at', '<=', $date);
+                $query->whereBusinessDateTo('created_at', $date);
             })
             ->when($filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($query) use ($search) {

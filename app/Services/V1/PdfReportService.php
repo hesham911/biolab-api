@@ -6,7 +6,7 @@ use App\Models\ReceivedByOption;
 use App\Models\Ticket;
 use App\Models\TicketReportSignature;
 use App\Models\TicketVisit;
-use Carbon\Carbon;
+use App\Support\BusinessTime;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -258,8 +258,8 @@ class PdfReportService
         $engineerData = [
             'name' => $engineerSig?->name ?? $ticket->assignedEngineer?->employee?->name ?? '-',
             'date' => $engineerSig?->created_at
-                ? $engineerSig->created_at->format('Y-m-d')
-                : Carbon::now()->format('Y-m-d'),
+                ? BusinessTime::display($engineerSig->created_at)->format('Y-m-d')
+                : BusinessTime::now()->format('Y-m-d'),
         ];
 
         // Get report creation date
@@ -487,10 +487,10 @@ class PdfReportService
 
         $query = \App\Models\Ticket::where('assigned_branch_id', $branchId);
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         return $query->exists();

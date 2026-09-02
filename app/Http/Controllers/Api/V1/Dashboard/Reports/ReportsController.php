@@ -8,10 +8,10 @@ use App\Models\TicketAction;
 use App\Services\V1\MetricsService;
 use App\Services\V1\PdfReportService;
 use App\Trait\ApiResponse;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
-use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class ReportsController extends Controller
 {
@@ -104,6 +104,7 @@ class ReportsController extends Controller
         $this->authorize('view', Branch::findOrFail($branchId));
 
         $filters = $request->only(['date_from', 'date_to']);
+
         // Stream directly to avoid filesystem issues
         return $this->pdfService->streamBranchMetricsReport($branchId, $filters);
     }
@@ -116,6 +117,7 @@ class ReportsController extends Controller
         $this->authorize('view', Branch::findOrFail($branchId));
         $filters = $request->only(['date_from', 'date_to']);
         $available = $this->pdfService->canGenerateBranchMetrics($branchId, $filters);
+
         return $this->apiResponse('success', null, null, ['available' => $available]);
     }
 
@@ -139,14 +141,14 @@ class ReportsController extends Controller
             'assignedEngineer.employee',
             'assignedBranch',
             'visits.reportForm',
-            'visits.signatures'
+            'visits.signatures',
         ])
-        ->where('status', \App\Enum\TicketStatusEnum::NEED_SIGNATURE)
-        ->when($filters['branch_id'], function ($query, $branchId) {
-            return $query->where('assigned_branch_id', $branchId);
-        })
-        ->orderBy('report_submitted_at', 'asc')
-        ->paginate($filters['per_page'] ?? 15);
+            ->where('status', \App\Enum\TicketStatusEnum::NEED_SIGNATURE)
+            ->when($filters['branch_id'], function ($query, $branchId) {
+                return $query->where('assigned_branch_id', $branchId);
+            })
+            ->orderBy('report_submitted_at', 'asc')
+            ->paginate($filters['per_page'] ?? 15);
 
         return $this->apiResponse(
             'success',
@@ -168,9 +170,9 @@ class ReportsController extends Controller
         $analysis = [
             'reject_reasons' => TicketAction::where('type', 'reject')
                 ->when($filters['date_from'], function ($query, $date) {
-                    return $query->whereDate('created_at', '>=', $date);
+                    return $query->whereBusinessDateFrom('created_at', $date);
                 })->when($filters['date_to'], function ($query, $date) {
-                    return $query->whereDate('created_at', '<=', $date);
+                    return $query->whereBusinessDateTo('created_at', $date);
                 })->whereHas('ticket', function ($query) use ($filters) {
                     $query->when($filters['branch_id'], function ($q, $branchId) {
                         return $q->where('assigned_branch_id', $branchId);
@@ -183,9 +185,9 @@ class ReportsController extends Controller
 
             'transfer_reasons' => TicketAction::where('type', 'transfer')
                 ->when($filters['date_from'], function ($query, $date) {
-                    return $query->whereDate('created_at', '>=', $date);
+                    return $query->whereBusinessDateFrom('created_at', $date);
                 })->when($filters['date_to'], function ($query, $date) {
-                    return $query->whereDate('created_at', '<=', $date);
+                    return $query->whereBusinessDateTo('created_at', $date);
                 })->whereHas('ticket', function ($query) use ($filters) {
                     $query->when($filters['branch_id'], function ($q, $branchId) {
                         return $q->where('assigned_branch_id', $branchId);
@@ -198,9 +200,9 @@ class ReportsController extends Controller
 
             'engineers_with_most_rejects' => TicketAction::where('type', 'reject')
                 ->when($filters['date_from'], function ($query, $date) {
-                    return $query->whereDate('created_at', '>=', $date);
+                    return $query->whereBusinessDateFrom('created_at', $date);
                 })->when($filters['date_to'], function ($query, $date) {
-                    return $query->whereDate('created_at', '<=', $date);
+                    return $query->whereBusinessDateTo('created_at', $date);
                 })->whereHas('ticket', function ($query) use ($filters) {
                     $query->when($filters['branch_id'], function ($q, $branchId) {
                         return $q->where('assigned_branch_id', $branchId);
@@ -241,18 +243,18 @@ class ReportsController extends Controller
         // Get maintenance statistics
         $stats = [
             'total_maintenance_requests' => \App\Models\Ticket::when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('created_at', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('created_at', $filters['date_to']);
             })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
             })->count(),
 
             'completed_maintenance' => \App\Models\Ticket::where('status', \App\Enum\TicketStatusEnum::COMPLETE)
                 ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                    return $query->whereDate('completed_at', '>=', $filters['date_from']);
+                    return $query->whereBusinessDateFrom('completed_at', $filters['date_from']);
                 })->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                    return $query->whereDate('completed_at', '<=', $filters['date_to']);
+                    return $query->whereBusinessDateTo('completed_at', $filters['date_to']);
                 })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                     return $query->where('assigned_branch_id', $filters['branch_id']);
                 })->count(),
@@ -276,17 +278,17 @@ class ReportsController extends Controller
                     return $query->where('assigned_branch_id', $filters['branch_id']);
                 })->count(),
 
-            'average_response_time_hours' => $this->metricsService->getTicketMetrics($filters)['response_time_minutes'] 
-                ? round($this->metricsService->getTicketMetrics($filters)['response_time_minutes'] / 60, 2) 
+            'average_response_time_hours' => $this->metricsService->getTicketMetrics($filters)['response_time_minutes']
+                ? round($this->metricsService->getTicketMetrics($filters)['response_time_minutes'] / 60, 2)
                 : null,
 
             'mttr_hours' => $this->metricsService->getTicketMetrics($filters)['mttr_hours'],
 
             'average_rating' => \App\Models\TicketReportSignature::whereHas('ticketVisit.ticket', function ($query) use ($filters) {
                 $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                    return $q->whereDate('completed_at', '>=', $filters['date_from']);
+                    return $q->whereBusinessDateFrom('completed_at', $filters['date_from']);
                 })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                    return $q->whereDate('completed_at', '<=', $filters['date_to']);
+                    return $q->whereBusinessDateTo('completed_at', $filters['date_to']);
                 })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
                     return $q->where('assigned_branch_id', $filters['branch_id']);
                 });
@@ -295,9 +297,9 @@ class ReportsController extends Controller
             'rating_distribution' => \App\Models\TicketReportSignature::selectRaw('rating, COUNT(*) as count')
                 ->whereHas('ticketVisit.ticket', function ($query) use ($filters) {
                     $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                        return $q->whereDate('completed_at', '>=', $filters['date_from']);
+                        return $q->whereBusinessDateFrom('completed_at', $filters['date_from']);
                     })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                        return $q->whereDate('completed_at', '<=', $filters['date_to']);
+                        return $q->whereBusinessDateTo('completed_at', $filters['date_to']);
                     })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
                         return $q->where('assigned_branch_id', $filters['branch_id']);
                     });
@@ -330,10 +332,10 @@ class ReportsController extends Controller
 
         // Apply filters
         if (isset($filters['date_from']) && $filters['date_from']) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
         if (isset($filters['date_to']) && $filters['date_to']) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
         if (isset($filters['branch_id']) && $filters['branch_id']) {
             $query->where('assigned_branch_id', $filters['branch_id']);
@@ -366,7 +368,7 @@ class ReportsController extends Controller
                 'complete' => $tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE)->count(),
                 'incomplete' => $tickets->where('status', \App\Enum\TicketStatusEnum::INCOMPLETE)->count(),
             ],
-            'complete_rate' => $tickets->count() > 0 
+            'complete_rate' => $tickets->count() > 0
                 ? round(($tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE)->count() / $tickets->count()) * 100, 2)
                 : 0,
             'avg_time_to_assign' => $this->calculateAvgTime($tickets, 'requested_at', 'assigned_at'),
@@ -412,17 +414,17 @@ class ReportsController extends Controller
 
         $query = \App\Models\Ticket::query()
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('created_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('created_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
             });
 
         // Group by interval and status
-        $format = match($interval) {
+        $format = match ($interval) {
             'week' => '%Y-%u', // ISO week
             'month' => '%Y-%m',
             default => '%Y-%m-%d'
@@ -449,13 +451,13 @@ class ReportsController extends Controller
                         ->where('status', $status)
                         ->first()
                         ?->count ?? 0;
-                })->values()->all()
+                })->values()->all(),
             ];
         })->values()->all();
 
         return $this->apiResponse('success', null, null, [
             'periods' => $periods->all(),
-            'series' => $series
+            'series' => $series,
         ]);
     }
 
@@ -470,20 +472,20 @@ class ReportsController extends Controller
 
         $query = \App\Models\Engineer::with(['employee', 'tickets' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+                return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
+                return $q->whereBusinessDateTo('created_at', $filters['date_to']);
             });
         }])
-        ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
-            return $query->whereHas('branches', function ($q) use ($filters) {
-                $q->where('branches.id', $filters['branch_id']);
+            ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
+                return $query->whereHas('branches', function ($q) use ($filters) {
+                    $q->where('branches.id', $filters['branch_id']);
+                });
             });
-        });
 
         $engineers = $query->get()->map(function ($engineer) {
             $completedTickets = $engineer->tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-            
+
             return [
                 'id' => $engineer->id,
                 'name' => $engineer->employee?->name ?? 'Unknown',
@@ -498,7 +500,7 @@ class ReportsController extends Controller
                     'avg_rating' => round($completedTickets->avg('rating') ?? 0, 2),
                     'rejected_count' => $engineer->tickets->where('status', \App\Enum\TicketStatusEnum::REJECT)->count(),
                     'transferred_count' => $engineer->tickets->where('status', \App\Enum\TicketStatusEnum::TRANSFER)->count(),
-                ]
+                ],
             ];
         })->sortByDesc(function ($engineer) {
             return $engineer['metrics']['completion_rate'];
@@ -518,45 +520,45 @@ class ReportsController extends Controller
 
         $branches = Branch::with(['tickets' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+                return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
+                return $q->whereBusinessDateTo('created_at', $filters['date_to']);
             });
         }, 'engineers'])
-        ->get()
-        ->map(function ($branch) {
-            $activeTickets = $branch->tickets->whereIn('status', [
-                \App\Enum\TicketStatusEnum::REQUESTED,
-                \App\Enum\TicketStatusEnum::ASSIGN,
-                \App\Enum\TicketStatusEnum::ACCEPT,
-                \App\Enum\TicketStatusEnum::NEED_SIGNATURE
-            ]);
+            ->get()
+            ->map(function ($branch) {
+                $activeTickets = $branch->tickets->whereIn('status', [
+                    \App\Enum\TicketStatusEnum::REQUESTED,
+                    \App\Enum\TicketStatusEnum::ASSIGN,
+                    \App\Enum\TicketStatusEnum::ACCEPT,
+                    \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
+                ]);
 
-            $completedTickets = $branch->tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-            $availableEngineers = $branch->engineers->where('pivot.is_available', true)->count();
+                $completedTickets = $branch->tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
+                $availableEngineers = $branch->engineers->where('pivot.is_available', true)->count();
 
-            return [
-                'id' => $branch->id,
-                'name' => $branch->name ?? 'Unknown',
-                'metrics' => [
-                    'total_tickets' => $branch->tickets->count(),
-                    'active_tickets' => $activeTickets->count(),
-                    'completed_tickets' => $completedTickets->count(),
-                    'total_engineers' => $branch->engineers->count(),
-                    'available_engineers' => $availableEngineers,
-                    'tickets_per_engineer' => $availableEngineers > 0
-                        ? round($activeTickets->count() / $availableEngineers, 2)
-                        : 0,
-                    'completion_rate' => $branch->tickets->count() > 0
-                        ? round(($completedTickets->count() / $branch->tickets->count()) * 100, 2)
-                        : 0,
-                    'avg_time_to_assign' => $this->calculateAvgTime($branch->tickets, 'created_at', 'assigned_at'),
-                    'avg_time_to_complete' => $this->calculateAvgTime($completedTickets, 'created_at', 'completed_at'),
-                ]
-            ];
-        })->sortByDesc(function ($branch) {
-            return $branch['metrics']['active_tickets'];
-        })->values();
+                return [
+                    'id' => $branch->id,
+                    'name' => $branch->name ?? 'Unknown',
+                    'metrics' => [
+                        'total_tickets' => $branch->tickets->count(),
+                        'active_tickets' => $activeTickets->count(),
+                        'completed_tickets' => $completedTickets->count(),
+                        'total_engineers' => $branch->engineers->count(),
+                        'available_engineers' => $availableEngineers,
+                        'tickets_per_engineer' => $availableEngineers > 0
+                            ? round($activeTickets->count() / $availableEngineers, 2)
+                            : 0,
+                        'completion_rate' => $branch->tickets->count() > 0
+                            ? round(($completedTickets->count() / $branch->tickets->count()) * 100, 2)
+                            : 0,
+                        'avg_time_to_assign' => $this->calculateAvgTime($branch->tickets, 'created_at', 'assigned_at'),
+                        'avg_time_to_complete' => $this->calculateAvgTime($completedTickets, 'created_at', 'completed_at'),
+                    ],
+                ];
+            })->sortByDesc(function ($branch) {
+                return $branch['metrics']['active_tickets'];
+            })->values();
 
         return $this->apiResponse('success', null, null, $branches);
     }
@@ -572,20 +574,20 @@ class ReportsController extends Controller
 
         $query = \App\Models\Customer::with(['employee', 'tickets' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+                return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
+                return $q->whereBusinessDateTo('created_at', $filters['date_to']);
             })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
                 return $q->where('assigned_branch_id', $filters['branch_id']);
             });
         }, 'productSerials.product'])
-        ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($query) use ($filters) {
-            return $query->where('id', $filters['customer_id']);
-        });
+            ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($query) use ($filters) {
+                return $query->where('id', $filters['customer_id']);
+            });
 
         $customers = $query->get()->map(function ($customer) {
             $completedTickets = $customer->tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-            
+
             return [
                 'id' => $customer->id,
                 'name' => $customer->employee?->name ?? 'Unknown',
@@ -596,10 +598,10 @@ class ReportsController extends Controller
                         \App\Enum\TicketStatusEnum::REQUESTED,
                         \App\Enum\TicketStatusEnum::ASSIGN,
                         \App\Enum\TicketStatusEnum::ACCEPT,
-                        \App\Enum\TicketStatusEnum::NEED_SIGNATURE
+                        \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
                     ])->count(),
                     'equipment_count' => $customer->productSerials->count(),
-                    'avg_monthly_tickets' => $customer->tickets->count() > 0 
+                    'avg_monthly_tickets' => $customer->tickets->count() > 0
                         ? round($customer->tickets->count() / max(1, $customer->tickets->max('created_at')?->diffInMonths($customer->tickets->min('created_at')) ?? 1), 2)
                         : 0,
                     'avg_rating_given' => round($completedTickets->avg('rating') ?? 0, 2),
@@ -610,17 +612,18 @@ class ReportsController extends Controller
                             $serial = $firstTicket
                                 ? $customer->productSerials->firstWhere('id', $firstTicket->product_serial_id)
                                 : null;
+
                             return [
                                 'serial_number' => $serial?->serial_number ?? 'Unknown',
                                 'product_name' => $serial?->product?->name ?? 'Unknown',
-                                'ticket_count' => $tickets->count()
+                                'ticket_count' => $tickets->count(),
                             ];
                         })
                         ->sortByDesc('ticket_count')
                         ->take(5)
                         ->values()
-                        ->all()
-                ]
+                        ->all(),
+                ],
             ];
         })->sortByDesc(function ($customer) {
             return $customer['metrics']['total_tickets'];
@@ -640,23 +643,23 @@ class ReportsController extends Controller
 
         $query = \App\Models\ProductSerial::with(['product', 'tickets' => function ($query) use ($filters) {
             $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+                return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
             })->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
+                return $q->whereBusinessDateTo('created_at', $filters['date_to']);
             })->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
                 return $q->where('assigned_branch_id', $filters['branch_id']);
             });
         }, 'tickets.visits', 'tickets.reportSignatures'])
-        ->when(isset($filters['product_id']) && $filters['product_id'], function ($query) use ($filters) {
-            return $query->where('product_id', $filters['product_id']);
-        })
-        ->when(isset($filters['serial_number']) && $filters['serial_number'], function ($query) use ($filters) {
-            return $query->where('serial_number', 'like', '%' . $filters['serial_number'] . '%');
-        });
+            ->when(isset($filters['product_id']) && $filters['product_id'], function ($query) use ($filters) {
+                return $query->where('product_id', $filters['product_id']);
+            })
+            ->when(isset($filters['serial_number']) && $filters['serial_number'], function ($query) use ($filters) {
+                return $query->where('serial_number', 'like', '%'.$filters['serial_number'].'%');
+            });
 
         $equipment = $query->get()->map(function ($serial) {
             $completedTickets = $serial->tickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-            
+
             return [
                 'id' => $serial->id,
                 'serial_number' => $serial->serial_number,
@@ -668,7 +671,7 @@ class ReportsController extends Controller
                         \App\Enum\TicketStatusEnum::REQUESTED,
                         \App\Enum\TicketStatusEnum::ASSIGN,
                         \App\Enum\TicketStatusEnum::ACCEPT,
-                        \App\Enum\TicketStatusEnum::NEED_SIGNATURE
+                        \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
                     ])->count(),
                     'avg_monthly_tickets' => $serial->tickets->count() > 0
                         ? round($serial->tickets->count() / max(1, $serial->tickets->max('created_at')?->diffInMonths($serial->tickets->min('created_at')) ?? 1), 2)
@@ -698,10 +701,10 @@ class ReportsController extends Controller
                                 'type' => $ticket->type,
                                 'priority' => $ticket->priority,
                                 'visits_count' => $ticket->visits->count(),
-                                'rating' => round($ticket->reportSignatures->avg('rating') ?? 0, 2)
+                                'rating' => round($ticket->reportSignatures->avg('rating') ?? 0, 2),
                             ];
-                        })->values()->all()
-                ]
+                        })->values()->all(),
+                ],
             ];
         })->sortByDesc(function ($equipment) {
             return $equipment['metrics']['total_tickets'];
@@ -721,10 +724,10 @@ class ReportsController extends Controller
 
         $query = \App\Models\Ticket::query()
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('created_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('created_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -756,7 +759,7 @@ class ReportsController extends Controller
             $completedPriorityTickets = $completedTickets->where('priority', $priority);
 
             $assignmentCompliance = $priorityTickets->filter(function ($ticket) use ($slaThresholds, $priorityValue) {
-                return $ticket->assigned_at && 
+                return $ticket->assigned_at &&
                     $ticket->created_at?->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$priorityValue];
             })->count();
 
@@ -804,7 +807,7 @@ class ReportsController extends Controller
             'overall_compliance' => [
                 'assignment' => $tickets->count() > 0
                     ? round(($tickets->filter(function ($ticket) use ($slaThresholds) {
-                        return $ticket->assigned_at && 
+                        return $ticket->assigned_at &&
                             $ticket->created_at?->diffInHours($ticket->assigned_at) <= $slaThresholds['assignment'][$ticket->priority->value];
                     })->count() / $tickets->count()) * 100, 2)
                     : 0,
@@ -841,10 +844,10 @@ class ReportsController extends Controller
         $query = \App\Models\Ticket::with(['assignedEngineer.employee', 'assignedBranch'])
             ->where('priority', \App\Enum\TicketPriorityEnum::URGENT)
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('created_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('created_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -867,7 +870,7 @@ class ReportsController extends Controller
                 \App\Enum\TicketStatusEnum::REQUESTED,
                 \App\Enum\TicketStatusEnum::ASSIGN,
                 \App\Enum\TicketStatusEnum::ACCEPT,
-                \App\Enum\TicketStatusEnum::NEED_SIGNATURE
+                \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
             ])->count(),
         ];
 
@@ -878,7 +881,7 @@ class ReportsController extends Controller
             ->map(function ($engineerTickets) {
                 $engineer = $engineerTickets->first()->assignedEngineer;
                 $engineerCompleted = $engineerTickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-                
+
                 return [
                     'engineer_id' => $engineer->id,
                     'name' => $engineer->employee?->name ?? 'Unknown',
@@ -890,7 +893,7 @@ class ReportsController extends Controller
                         'avg_completion_time' => $this->calculateAvgTime($engineerCompleted, 'accepted_at', 'completed_at'),
                         'rejected' => $engineerTickets->where('status', \App\Enum\TicketStatusEnum::REJECT)->count(),
                         'transferred' => $engineerTickets->where('status', \App\Enum\TicketStatusEnum::TRANSFER)->count(),
-                    ]
+                    ],
                 ];
             })->values()->sortByDesc(function ($engineer) {
                 return $engineer['metrics']['completion_rate'];
@@ -903,7 +906,7 @@ class ReportsController extends Controller
             ->map(function ($branchTickets) {
                 $branch = $branchTickets->first()->assignedBranch;
                 $branchCompleted = $branchTickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-                
+
                 return [
                     'branch_id' => $branch->id,
                     'name' => $branch->name ?? 'Unknown',
@@ -917,9 +920,9 @@ class ReportsController extends Controller
                             \App\Enum\TicketStatusEnum::REQUESTED,
                             \App\Enum\TicketStatusEnum::ASSIGN,
                             \App\Enum\TicketStatusEnum::ACCEPT,
-                            \App\Enum\TicketStatusEnum::NEED_SIGNATURE
+                            \App\Enum\TicketStatusEnum::NEED_SIGNATURE,
                         ])->count(),
-                    ]
+                    ],
                 ];
             })->values()->sortByDesc(function ($branch) {
                 return $branch['metrics']['completion_rate'];
@@ -951,10 +954,10 @@ class ReportsController extends Controller
         // Get periodic tickets in the date range
         $ticketsQuery = \App\Models\Ticket::where('type', \App\Enum\TicketTypeEnum::PERIODIC)
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('created_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('created_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('created_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -983,7 +986,7 @@ class ReportsController extends Controller
             $customer = $customerSerials->first()->customer;
             $customerTickets = $tickets->whereIn('product_serial_id', $customerSerials->pluck('id'));
             $completedTickets = $customerTickets->where('status', \App\Enum\TicketStatusEnum::COMPLETE);
-            
+
             return [
                 'customer_id' => $customer->id,
                 'name' => $customer->employee?->name ?? 'Unknown',
@@ -1000,6 +1003,7 @@ class ReportsController extends Controller
                     'avg_completion_time' => $this->calculateAvgTime($completedTickets, 'created_at', 'completed_at'),
                     'equipment_list' => $customerSerials->map(function ($serial) use ($tickets) {
                         $serialTickets = $tickets->where('product_serial_id', $serial->id);
+
                         return [
                             'serial_number' => $serial->serial_number,
                             'product_name' => $serial->product?->name ?? 'Unknown',
@@ -1010,7 +1014,7 @@ class ReportsController extends Controller
                             }),
                         ];
                     })->values()->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($customer) {
             return $customer['metrics']['coverage_rate'];
@@ -1032,7 +1036,7 @@ class ReportsController extends Controller
         $filters = $request->only([
             'date_from', 'date_to', 'branch_id', 'engineer_id',
             'customer_id', 'product_id', 'serial_number', 'type',
-            'status', 'priority', 'per_page'
+            'status', 'priority', 'per_page',
         ]);
 
         $query = \App\Models\TicketVisit::with([
@@ -1041,52 +1045,53 @@ class ReportsController extends Controller
             'ticket.assignedEngineer.employee',
             'ticket.assignedBranch',
             'reportForm',
-            'signatures'
+            'signatures',
         ])
-        ->whereHas('ticket', function ($query) use ($filters) {
-            $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+            ->whereHas('ticket', function ($query) use ($filters) {
+                $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
+                    return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
+                })
+                    ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
+                        return $q->whereBusinessDateTo('created_at', $filters['date_to']);
+                    })
+                    ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_branch_id', $filters['branch_id']);
+                    })
+                    ->when(isset($filters['engineer_id']) && $filters['engineer_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_engineer_id', $filters['engineer_id']);
+                    })
+                    ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
+                        return $q->where('customer_id', $filters['customer_id']);
+                    })
+                    ->when(isset($filters['product_id']) && $filters['product_id'], function ($q) use ($filters) {
+                        return $q->whereHas('productSerial', function ($sq) use ($filters) {
+                            return $sq->where('product_id', $filters['product_id']);
+                        });
+                    })
+                    ->when(isset($filters['serial_number']) && $filters['serial_number'], function ($q) use ($filters) {
+                        return $q->whereHas('productSerial', function ($sq) use ($filters) {
+                            return $sq->where('serial_number', 'like', '%'.$filters['serial_number'].'%');
+                        });
+                    })
+                    ->when(isset($filters['type']) && $filters['type'], function ($q) use ($filters) {
+                        return $q->where('type', $filters['type']);
+                    })
+                    ->when(isset($filters['status']) && $filters['status'], function ($q) use ($filters) {
+                        return $q->where('status', $filters['status']);
+                    })
+                    ->when(isset($filters['priority']) && $filters['priority'], function ($q) use ($filters) {
+                        return $q->where('priority', $filters['priority']);
+                    });
             })
-            ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
-            })
-            ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
-                return $q->where('assigned_branch_id', $filters['branch_id']);
-            })
-            ->when(isset($filters['engineer_id']) && $filters['engineer_id'], function ($q) use ($filters) {
-                return $q->where('assigned_engineer_id', $filters['engineer_id']);
-            })
-            ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
-                return $q->where('customer_id', $filters['customer_id']);
-            })
-            ->when(isset($filters['product_id']) && $filters['product_id'], function ($q) use ($filters) {
-                return $q->whereHas('productSerial', function ($sq) use ($filters) {
-                    return $sq->where('product_id', $filters['product_id']);
-                });
-            })
-            ->when(isset($filters['serial_number']) && $filters['serial_number'], function ($q) use ($filters) {
-                return $q->whereHas('productSerial', function ($sq) use ($filters) {
-                    return $sq->where('serial_number', 'like', '%' . $filters['serial_number'] . '%');
-                });
-            })
-            ->when(isset($filters['type']) && $filters['type'], function ($q) use ($filters) {
-                return $q->where('type', $filters['type']);
-            })
-            ->when(isset($filters['status']) && $filters['status'], function ($q) use ($filters) {
-                return $q->where('status', $filters['status']);
-            })
-            ->when(isset($filters['priority']) && $filters['priority'], function ($q) use ($filters) {
-                return $q->where('priority', $filters['priority']);
-            });
-        })
-        ->whereHas('reportForm')
-        ->orderBy('created_at', 'desc');
+            ->whereHas('reportForm')
+            ->orderBy('created_at', 'desc');
 
         $visits = $query->paginate($filters['per_page'] ?? 15);
 
         // Transform the data
         $visits->getCollection()->transform(function ($visit) {
             $ticket = $visit->ticket;
+
             return [
                 'visit_id' => $visit->id,
                 'ticket_id' => $ticket->id,
@@ -1138,10 +1143,10 @@ class ReportsController extends Controller
         $query = \App\Models\Ticket::with(['visits.signatures', 'visits.reportForm'])
             ->where('status', \App\Enum\TicketStatusEnum::COMPLETE)
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('completed_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('completed_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('completed_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('completed_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -1246,34 +1251,35 @@ class ReportsController extends Controller
             'ticket.assignedBranch',
             'actionBy',
         ])
-        ->whereHas('ticket', function ($query) use ($filters) {
-            $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '>=', $filters['date_from']);
+            ->whereHas('ticket', function ($query) use ($filters) {
+                $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
+                    return $q->whereBusinessDateFrom('created_at', $filters['date_from']);
+                })
+                    ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
+                        return $q->whereBusinessDateTo('created_at', $filters['date_to']);
+                    })
+                    ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_branch_id', $filters['branch_id']);
+                    })
+                    ->when(isset($filters['engineer_id']) && $filters['engineer_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_engineer_id', $filters['engineer_id']);
+                    })
+                    ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
+                        return $q->where('customer_id', $filters['customer_id']);
+                    })
+                    ->when(isset($filters['type']) && $filters['type'], function ($q) use ($filters) {
+                        return $q->where('type', $filters['type']);
+                    })
+                    ->when(isset($filters['status']) && $filters['status'], function ($q) use ($filters) {
+                        return $q->where('status', $filters['status']);
+                    });
             })
-            ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('created_at', '<=', $filters['date_to']);
-            })
-            ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
-                return $q->where('assigned_branch_id', $filters['branch_id']);
-            })
-            ->when(isset($filters['engineer_id']) && $filters['engineer_id'], function ($q) use ($filters) {
-                return $q->where('assigned_engineer_id', $filters['engineer_id']);
-            })
-            ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
-                return $q->where('customer_id', $filters['customer_id']);
-            })
-            ->when(isset($filters['type']) && $filters['type'], function ($q) use ($filters) {
-                return $q->where('type', $filters['type']);
-            })
-            ->when(isset($filters['status']) && $filters['status'], function ($q) use ($filters) {
-                return $q->where('status', $filters['status']);
-            });
-        })
-        ->orderBy('created_at', 'desc');
+            ->orderBy('created_at', 'desc');
 
         // Get timeline entries
         $timeline = $query->get()->map(function ($entry) {
             $ticket = $entry->ticket;
+
             return [
                 'timeline_id' => $entry->id,
                 'ticket_id' => $ticket->id,
@@ -1333,7 +1339,7 @@ class ReportsController extends Controller
             foreach ($ticketTimeline as $entry) {
                 if ($lastTimestamp && $lastStatus) {
                     $minutes = $lastTimestamp->diffInMinutes($entry['timestamp']);
-                    if (!isset($dwellTimes[$lastStatus])) {
+                    if (! isset($dwellTimes[$lastStatus])) {
                         $dwellTimes[$lastStatus] = ['total_minutes' => 0, 'count' => 0];
                     }
                     $dwellTimes[$lastStatus]['total_minutes'] += $minutes;
@@ -1362,7 +1368,7 @@ class ReportsController extends Controller
                 $path[] = $entry['status_change']['to'];
             }
             $pathKey = implode(' → ', $path);
-            if (!isset($paths[$pathKey])) {
+            if (! isset($paths[$pathKey])) {
                 $paths[$pathKey] = 0;
             }
             $paths[$pathKey]++;
@@ -1386,10 +1392,10 @@ class ReportsController extends Controller
         $query = \App\Models\Ticket::with(['assignedEngineer.employee', 'assignedBranch', 'actions'])
             ->whereNotNull('assigned_engineer_id')
             ->when(isset($filters['date_from']) && $filters['date_from'], function ($query) use ($filters) {
-                return $query->whereDate('assigned_at', '>=', $filters['date_from']);
+                return $query->whereBusinessDateFrom('assigned_at', $filters['date_from']);
             })
             ->when(isset($filters['date_to']) && $filters['date_to'], function ($query) use ($filters) {
-                return $query->whereDate('assigned_at', '<=', $filters['date_to']);
+                return $query->whereBusinessDateTo('assigned_at', $filters['date_to']);
             })
             ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($query) use ($filters) {
                 return $query->where('assigned_branch_id', $filters['branch_id']);
@@ -1421,6 +1427,7 @@ class ReportsController extends Controller
         // Engineer metrics
         $engineerMetrics = $tickets->groupBy('assigned_engineer_id')->map(function ($engineerTickets) {
             $engineer = $engineerTickets->first()->assignedEngineer;
+
             return [
                 'engineer_id' => $engineer->id,
                 'name' => $engineer->employee?->name ?? 'Unknown',
@@ -1444,7 +1451,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($engineer) {
             return $engineer['metrics']['acceptance_rate'];
@@ -1453,6 +1460,7 @@ class ReportsController extends Controller
         // Branch metrics
         $branchMetrics = $tickets->groupBy('assigned_branch_id')->map(function ($branchTickets) {
             $branch = $branchTickets->first()->assignedBranch;
+
             return [
                 'branch_id' => $branch->id,
                 'name' => $branch->name ?? 'Unknown',
@@ -1476,7 +1484,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($branch) {
             return $branch['metrics']['acceptance_rate'];
@@ -1522,20 +1530,20 @@ class ReportsController extends Controller
             'ticketVisit.ticket.assignedEngineer.employee',
             'ticketVisit.ticket.assignedBranch',
         ])
-        ->whereHas('ticketVisit.ticket', function ($query) use ($filters) {
-            $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
-                return $q->whereDate('completed_at', '>=', $filters['date_from']);
-            })
-            ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
-                return $q->whereDate('completed_at', '<=', $filters['date_to']);
-            })
-            ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
-                return $q->where('assigned_branch_id', $filters['branch_id']);
-            })
-            ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
-                return $q->where('customer_id', $filters['customer_id']);
+            ->whereHas('ticketVisit.ticket', function ($query) use ($filters) {
+                $query->when(isset($filters['date_from']) && $filters['date_from'], function ($q) use ($filters) {
+                    return $q->whereBusinessDateFrom('completed_at', $filters['date_from']);
+                })
+                    ->when(isset($filters['date_to']) && $filters['date_to'], function ($q) use ($filters) {
+                        return $q->whereBusinessDateTo('completed_at', $filters['date_to']);
+                    })
+                    ->when(isset($filters['branch_id']) && $filters['branch_id'], function ($q) use ($filters) {
+                        return $q->where('assigned_branch_id', $filters['branch_id']);
+                    })
+                    ->when(isset($filters['customer_id']) && $filters['customer_id'], function ($q) use ($filters) {
+                        return $q->where('customer_id', $filters['customer_id']);
+                    });
             });
-        });
 
         $signatures = $query->get();
 
@@ -1559,6 +1567,7 @@ class ReportsController extends Controller
         // Customer satisfaction metrics
         $customerMetrics = $signatures->groupBy('ticketVisit.ticket.customer_id')->map(function ($customerSignatures) {
             $customer = $customerSignatures->first()->ticketVisit->ticket->customer;
+
             return [
                 'customer_id' => $customer->id,
                 'name' => $customer->employee?->name ?? 'Unknown',
@@ -1583,7 +1592,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($customer) {
             return $customer['metrics']['avg_rating'];
@@ -1592,6 +1601,7 @@ class ReportsController extends Controller
         // Engineer satisfaction metrics
         $engineerMetrics = $signatures->groupBy('ticketVisit.ticket.assigned_engineer_id')->map(function ($engineerSignatures) {
             $engineer = $engineerSignatures->first()->ticketVisit->ticket->assignedEngineer;
+
             return [
                 'engineer_id' => $engineer->id,
                 'name' => $engineer->employee?->name ?? 'Unknown',
@@ -1616,7 +1626,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($engineer) {
             return $engineer['metrics']['avg_rating'];
@@ -1625,6 +1635,7 @@ class ReportsController extends Controller
         // Branch satisfaction metrics
         $branchMetrics = $signatures->groupBy('ticketVisit.ticket.assigned_branch_id')->map(function ($branchSignatures) {
             $branch = $branchSignatures->first()->ticketVisit->ticket->assignedBranch;
+
             return [
                 'branch_id' => $branch->id,
                 'name' => $branch->name ?? 'Unknown',
@@ -1649,7 +1660,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($branch) {
             return $branch['metrics']['avg_rating'];
@@ -1658,6 +1669,7 @@ class ReportsController extends Controller
         // Equipment type satisfaction metrics
         $equipmentMetrics = $signatures->groupBy('ticketVisit.ticket.productSerial.product_id')->map(function ($productSignatures) {
             $product = $productSignatures->first()->ticketVisit->ticket->productSerial->product;
+
             return [
                 'product_id' => $product->id,
                 'name' => $product->name ?? 'Unknown',
@@ -1682,7 +1694,7 @@ class ReportsController extends Controller
                         ->sortDesc()
                         ->take(5)
                         ->all(),
-                ]
+                ],
             ];
         })->values()->sortByDesc(function ($product) {
             return $product['metrics']['avg_rating'];

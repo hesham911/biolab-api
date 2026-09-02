@@ -29,10 +29,10 @@ class SalesTicketsReportsController extends Controller
         $q = SalesOrder::query();
         BranchScopeService::applyBranchScope($q, $request->user(), 'branch_id');
         if ($from) {
-            $q->whereDate('created_at', '>=', $from);
+            $q->whereBusinessDateFrom('created_at', $from);
         }
         if ($to) {
-            $q->whereDate('created_at', '<=', $to);
+            $q->whereBusinessDateTo('created_at', $to);
         }
         $data = [
             'in_progress' => (clone $q)->whereIn('status', ['new', 'to_exhibition', 'to_store', 'to_delivery'])->count(),

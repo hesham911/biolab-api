@@ -31,13 +31,13 @@ class SalesOrderResource extends JsonResource
             'priority' => $this->priority,
             'notes' => $this->notes,
             'timestamps' => [
-                'requested_at' => optional($this->requested_at)?->toDateTimeString(),
-                'exhibition_assigned_at' => optional($this->exhibition_assigned_at)?->toDateTimeString(),
-                'store_assigned_at' => optional($this->store_assigned_at)?->toDateTimeString(),
-                'delivery_assigned_at' => optional($this->delivery_assigned_at)?->toDateTimeString(),
-                'out_for_delivery_at' => optional($this->out_for_delivery_at)?->toDateTimeString(),
-                'delivered_at' => optional($this->delivered_at)?->toDateTimeString(),
-                'delivery_failed_at' => optional($this->delivery_failed_at)?->toDateTimeString(),
+                'requested_at' => optional($this->requested_at)?->toISOString(),
+                'exhibition_assigned_at' => optional($this->exhibition_assigned_at)?->toISOString(),
+                'store_assigned_at' => optional($this->store_assigned_at)?->toISOString(),
+                'delivery_assigned_at' => optional($this->delivery_assigned_at)?->toISOString(),
+                'out_for_delivery_at' => optional($this->out_for_delivery_at)?->toISOString(),
+                'delivered_at' => optional($this->delivered_at)?->toISOString(),
+                'delivery_failed_at' => optional($this->delivery_failed_at)?->toISOString(),
             ],
             'delivery_failure_reason' => $this->delivery_failure_reason?->value,
             'delivery_failure_reason_label' => $this->delivery_failure_reason?->label(),
@@ -74,7 +74,7 @@ class SalesOrderResource extends JsonResource
                         'actor_type' => $e->actor_type,
                         'actor_id' => $e->actor_id,
                         'note' => $e->note,
-                        'occurred_at' => optional($e->occurred_at)?->toDateTimeString(),
+                        'occurred_at' => optional($e->occurred_at)?->toISOString(),
                     ];
                 });
             }),
@@ -105,7 +105,7 @@ class SalesOrderResource extends JsonResource
                                 'id' => $e->actor_id,
                             ] : null,
                             'notes' => $e->note,
-                            'created_at' => optional($e->occurred_at)?->toIso8601String(),
+                            'created_at' => optional($e->occurred_at)?->toISOString(),
                             'assignee_data_recorded' => false,
                         ];
                     });
@@ -132,8 +132,8 @@ class SalesOrderResource extends JsonResource
         $seconds = $endedAt ? max(0, $startedAt->diffInSeconds($endedAt, absolute: true)) : null;
 
         return [
-            'started_at' => $startedAt?->toIso8601String(),
-            'ended_at' => $endedAt?->toIso8601String(),
+            'started_at' => $startedAt?->toISOString(),
+            'ended_at' => $endedAt?->toISOString(),
             'seconds' => $seconds !== null ? (int) $seconds : null,
             'formatted' => $seconds !== null ? $this->formatDuration((int) $seconds) : null,
             'is_running' => $isRunning,

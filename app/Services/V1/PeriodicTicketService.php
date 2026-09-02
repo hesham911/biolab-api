@@ -13,6 +13,7 @@ use App\Models\ProductSerial;
 use App\Models\Ticket;
 use App\Models\TicketReportForm;
 use App\Models\TicketVisit;
+use App\Support\BusinessTime;
 use App\Trait\ApiResponse;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -197,11 +198,11 @@ class PeriodicTicketService
         }
 
         if (isset($filters['date_from'])) {
-            $query->whereDate('created_at', '>=', $filters['date_from']);
+            $query->whereBusinessDateFrom('created_at', $filters['date_from']);
         }
 
         if (isset($filters['date_to'])) {
-            $query->whereDate('created_at', '<=', $filters['date_to']);
+            $query->whereBusinessDateTo('created_at', $filters['date_to']);
         }
 
         return $query->orderBy('created_at', 'desc')
@@ -243,7 +244,12 @@ class PeriodicTicketService
                 $data['product_serial_id'],
                 [
                     'priority' => $data['priority'] ?? 'normal',
-                    'scheduled_for' => $data['scheduled_for'] ?? now(),
+                    // Engineers submit the appointment as Yemen wall-clock time.
+                    // Anything without an explicit offset is interpreted as
+                    // Asia/Aden and converted to the stored UTC instant.
+                    'scheduled_for' => isset($data['scheduled_for'])
+                        ? BusinessTime::parseLocal($data['scheduled_for'])
+                        : now(),
                     'notes' => $data['notes'] ?? null,
                 ]
             );
