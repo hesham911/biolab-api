@@ -200,10 +200,10 @@ Route::prefix('v1/dashboard')->group(function () {
 
         // Start Cities management routes
         Route::prefix('cities')->controller(CityController::class)->group(function () {
-            Route::get('/', 'index')->name('cities.index');
-            Route::get('/{city}', 'show')->name('cities.show');
-            Route::post('/', 'store')->name('cities.store');
-            Route::post('/{city}', 'update')->name('cities.update');
+            Route::get('/', 'index')->name('dashboard.cities.index');
+            Route::get('/{city}', 'show')->name('dashboard.cities.show');
+            Route::post('/', 'store')->name('dashboard.cities.store');
+            Route::post('/{city}', 'update')->name('dashboard.cities.update');
         });
 
         // Start Organizations routes
