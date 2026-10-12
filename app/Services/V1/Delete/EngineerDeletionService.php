@@ -7,7 +7,7 @@ use App\Models\Engineer;
 class EngineerDeletionService
 {
     public function __construct(
-        private readonly UserDeletionService $userDeletionService,
+        private readonly EmployeeDeletionService $employeeDeletionService,
     ) {}
 
     public function canDelete(Engineer $engineer): array
@@ -34,9 +34,9 @@ class EngineerDeletionService
             throw new \Exception(implode(' ', $errors));
         }
 
-        // Delete the associated user (employee) if exists
+        // Delete the associated employee login record if one exists
         if ($engineer->employee) {
-            $this->userDeletionService->delete($engineer->employee);
+            $this->employeeDeletionService->delete($engineer->employee);
         }
 
         // Soft delete the engineer

@@ -345,6 +345,8 @@ class TicketsController extends Controller
             );
         }
 
+        $this->authorize('delete', $ticket);
+
         if (! $this->deletionService->canDelete($ticket)) {
             $errors = $this->deletionService->getDeletionErrors($ticket);
 

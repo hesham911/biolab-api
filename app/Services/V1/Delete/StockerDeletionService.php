@@ -7,7 +7,7 @@ use App\Models\Stocker;
 class StockerDeletionService
 {
     public function __construct(
-        private readonly UserDeletionService $userDeletionService,
+        private readonly EmployeeDeletionService $employeeDeletionService,
     ) {}
 
     public function canDelete(Stocker $stocker): array
@@ -29,9 +29,9 @@ class StockerDeletionService
             throw new \Exception(implode(' ', $errors));
         }
 
-        // Delete the associated user (employee) if exists
+        // Delete the associated employee login record if one exists
         if ($stocker->employee) {
-            $this->userDeletionService->delete($stocker->employee);
+            $this->employeeDeletionService->delete($stocker->employee);
         }
 
         // Soft delete the stocker

@@ -12,6 +12,14 @@ class OrganizationDeletionService
     {
         $errors = [];
 
+        // Equipment is checked before the customers, and regardless of whether
+        // the organization has any: `product_serials.organization_id` survives
+        // a soft delete untouched, so deleting the organization would leave
+        // live equipment attached to a record the dashboard no longer lists.
+        if ($organization->productSerials()->exists()) {
+            $errors[] = 'المنظمة مرتبطة بمعدات';
+        }
+
         // Get all customer IDs for this organization
         $customerIds = $organization->customers()->pluck('id');
 

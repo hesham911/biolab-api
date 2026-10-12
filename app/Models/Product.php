@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Trait\HasActiveFlag;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -26,6 +27,40 @@ class Product extends Model implements HasMedia
     protected $appends = [
         'name',
     ];
+
+    /**
+     * Sort fields the dashboard `/products` index accepts. Anything else is
+     * coerced to the default, so this list is also the whitelist.
+     *
+     * @var list<string>
+     */
+    public const DASHBOARD_SORT_FIELDS = ['id', 'name_en', 'name_ar', 'model', 'created_at', 'updated_at'];
+
+    public const DASHBOARD_DEFAULT_SORT = 'id';
+
+    public const DASHBOARD_DEFAULT_DIRECTION = 'desc';
+
+    /**
+     * The ordering behind the dashboard `/products` page, so row position 1..N
+     * means the same thing to the controller and to any tooling that has to
+     * reason about what an operator actually sees.
+     *
+     * An unrecognised field or direction falls back to the default rather than
+     * reaching the database, which is what makes the sort parameters safe to
+     * accept from a request.
+     */
+    public function scopeDashboardOrdered(Builder $query, ?string $sortBy = null, ?string $sortDirection = null): Builder
+    {
+        $sortBy = in_array($sortBy, self::DASHBOARD_SORT_FIELDS, true)
+            ? $sortBy
+            : self::DASHBOARD_DEFAULT_SORT;
+
+        $sortDirection = in_array(strtolower((string) $sortDirection), ['asc', 'desc'], true)
+            ? strtolower((string) $sortDirection)
+            : self::DASHBOARD_DEFAULT_DIRECTION;
+
+        return $query->orderBy($sortBy, $sortDirection);
+    }
 
     public function serials(): HasMany
     {

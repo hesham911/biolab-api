@@ -974,6 +974,40 @@ class PermissionsSeeder extends Seeder
             ],
         ]);
 
+        // ===== المدن =====
+        Permission::query()->insert([
+            [
+                'name' => 'city-show',
+                'slug_en' => 'View Cities',
+                'slug_ar' => 'عرض المدن',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'cities',
+                'group_label_ar' => 'المدن',
+                'group_label_en' => 'Cities',
+            ],
+            [
+                'name' => 'city-create',
+                'slug_en' => 'Create City',
+                'slug_ar' => 'إنشاء مدينة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'cities',
+                'group_label_ar' => 'المدن',
+                'group_label_en' => 'Cities',
+            ],
+            [
+                'name' => 'city-update',
+                'slug_en' => 'Update City',
+                'slug_ar' => 'تعديل مدينة',
+                'guard_name' => 'api',
+                'type' => PermissionTypesEnum::ALL,
+                'group' => 'cities',
+                'group_label_ar' => 'المدن',
+                'group_label_en' => 'Cities',
+            ],
+        ]);
+
         // إنشاء دور Super Admin
         $superAdminRole = Role::query()->create([
             'name' => 'super-admin',

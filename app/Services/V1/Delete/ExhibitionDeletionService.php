@@ -7,7 +7,7 @@ use App\Models\Exhibition;
 class ExhibitionDeletionService
 {
     public function __construct(
-        private readonly UserDeletionService $userDeletionService,
+        private readonly EmployeeDeletionService $employeeDeletionService,
     ) {}
 
     public function canDelete(Exhibition $exhibition): array
@@ -29,9 +29,9 @@ class ExhibitionDeletionService
             throw new \Exception(implode(' ', $errors));
         }
 
-        // Delete the associated user (employee) if exists
+        // Delete the associated employee login record if one exists
         if ($exhibition->employee) {
-            $this->userDeletionService->delete($exhibition->employee);
+            $this->employeeDeletionService->delete($exhibition->employee);
         }
 
         // Soft delete the exhibition

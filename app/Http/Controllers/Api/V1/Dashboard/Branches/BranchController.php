@@ -8,6 +8,7 @@ use App\Http\Requests\V1\Branch\StoreBranchRequest;
 use App\Http\Requests\V1\Branch\UpdateBranchRequest;
 use App\Http\Resources\V1\Branches\BranchResource;
 use App\Models\Branch;
+use App\Models\City;
 use App\Models\Organization;
 use App\Services\V1\Delete\BranchDeletionService;
 use App\Services\V1\Media\UpdateImageService;
@@ -16,7 +17,6 @@ use App\Services\V1\Phone\PhoneService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Nnjeim\World\Models\City;
 
 class BranchController extends Controller
 {
@@ -208,6 +208,8 @@ class BranchController extends Controller
                 403
             );
         }
+
+        $this->authorize('delete', $branch);
 
         if (! $this->deletionService->canDelete($branch)) {
             $errors = $this->deletionService->getDeletionErrors($branch);

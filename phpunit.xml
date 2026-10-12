@@ -25,6 +25,10 @@
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="mysql"/>
         <env name="DB_DATABASE" value="bio_testing"/>
+        <!-- The legacy data migrations read the old schema. Without this the
+             local .env points mysql_legacy at the current database and every
+             RefreshDatabase test fails on the unknown `cstm_id` column. -->
+        <env name="LEGACY_DB_DATABASE" value="old-bio-lab"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

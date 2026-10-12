@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\Dashboard\Customer\CustomerController;
 use App\Http\Controllers\Api\V1\Dashboard\Deliveries\DeliveryController;
 use App\Http\Controllers\Api\V1\Dashboard\Engineers\EngineerController;
 use App\Http\Controllers\Api\V1\Dashboard\Exhibitions\ExhibitionController;
+use App\Http\Controllers\Api\V1\Dashboard\Geo\CityController;
 use App\Http\Controllers\Api\V1\Dashboard\Geo\GeoController;
 use App\Http\Controllers\Api\V1\Dashboard\Home\HomeController;
 use App\Http\Controllers\Api\V1\Dashboard\Manufacturers\ManufacturerController;
@@ -193,6 +194,16 @@ Route::prefix('v1/dashboard')->group(function () {
         // Start Geo routes
         Route::prefix('geo')->controller(GeoController::class)->group(function () {
             Route::get('cities', 'cities');
+            Route::get('countries', 'countries');
+            Route::get('states', 'states');
+        });
+
+        // Start Cities management routes
+        Route::prefix('cities')->controller(CityController::class)->group(function () {
+            Route::get('/', 'index')->name('cities.index');
+            Route::get('/{city}', 'show')->name('cities.show');
+            Route::post('/', 'store')->name('cities.store');
+            Route::post('/{city}', 'update')->name('cities.update');
         });
 
         // Start Organizations routes

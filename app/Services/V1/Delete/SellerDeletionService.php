@@ -7,7 +7,7 @@ use App\Models\Seller;
 class SellerDeletionService
 {
     public function __construct(
-        private readonly UserDeletionService $userDeletionService,
+        private readonly EmployeeDeletionService $employeeDeletionService,
     ) {}
 
     public function canDelete(Seller $seller): array
@@ -29,9 +29,9 @@ class SellerDeletionService
             throw new \Exception(implode(' ', $errors));
         }
 
-        // Delete the associated user (employee) if exists
+        // Delete the associated employee login record if one exists
         if ($seller->employee) {
-            $this->userDeletionService->delete($seller->employee);
+            $this->employeeDeletionService->delete($seller->employee);
         }
 
         // Soft delete the seller

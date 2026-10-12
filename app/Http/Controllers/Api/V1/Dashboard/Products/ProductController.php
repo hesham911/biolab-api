@@ -36,22 +36,10 @@ class ProductController extends Controller
         $query = Product::query()
             ->with(['media', 'manufacturer']);
 
-        // Sorting
-        $sortBy = $request->query('sort_by', 'id');
-        $sortDirection = $request->query('sort_direction', 'desc');
-
-        // Validate sort direction
-        if (! in_array(strtolower($sortDirection), ['asc', 'desc'])) {
-            $sortDirection = 'desc';
-        }
-
-        // Validate sort by field (security)
-        $allowedSortFields = ['id', 'name_en', 'name_ar', 'model', 'created_at', 'updated_at'];
-        if (! in_array($sortBy, $allowedSortFields)) {
-            $sortBy = 'id';
-        }
-
-        $query->orderBy($sortBy, $sortDirection);
+        $query->dashboardOrdered(
+            $request->query('sort_by'),
+            $request->query('sort_direction'),
+        );
 
         $query->when($request->has('search'), function ($q) use ($request) {
             $q->where('name_en', 'like', "%{$request->search}%")

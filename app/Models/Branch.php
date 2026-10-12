@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Nnjeim\World\Models\City;
 use Nnjeim\World\Models\Country;
 use Nnjeim\World\Models\State;
 use Spatie\Image\Enums\CropPosition;
@@ -59,7 +58,7 @@ class Branch extends Model implements HasMedia
 
     public function productSerials(): HasMany
     {
-        return $this->hasMany(ProductSerial::class, 'organization_id');
+        return $this->hasMany(ProductSerial::class, 'branch_id');
     }
 
     public function registerMediaConversions(?Media $media = null): void

@@ -7,7 +7,7 @@ use App\Models\Delivery;
 class DeliveryDeletionService
 {
     public function __construct(
-        private readonly UserDeletionService $userDeletionService,
+        private readonly EmployeeDeletionService $employeeDeletionService,
     ) {}
 
     public function canDelete(Delivery $delivery): array
@@ -29,9 +29,9 @@ class DeliveryDeletionService
             throw new \Exception(implode(' ', $errors));
         }
 
-        // Delete the associated user (employee) if exists
+        // Delete the associated employee login record if one exists
         if ($delivery->employee) {
-            $this->userDeletionService->delete($delivery->employee);
+            $this->employeeDeletionService->delete($delivery->employee);
         }
 
         // Soft delete the delivery

@@ -310,15 +310,21 @@ class ProductSerialController extends Controller
             );
         }
 
+        $this->authorize('delete', $productSerial);
+
         if (! $this->deletionService->canDelete($productSerial)) {
             $errors = $this->deletionService->getDeletionErrors($productSerial);
+
+            // History cannot be cleared by any dashboard action, so it is
+            // reported as a conflict rather than as a fixable validation error.
+            $status = $this->deletionService->hasHistoricalDependencies($productSerial) ? 409 : 422;
 
             return $this->apiResponse(
                 'error',
                 'لا يمكن حذف المعدة',
                 $errors,
                 null,
-                422
+                $status
             );
         }
 

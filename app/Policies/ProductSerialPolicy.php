@@ -25,11 +25,11 @@ class ProductSerialPolicy
     public function view(User $user, ProductSerial $productSerial): bool
     {
         // If user has no branches, they can view all product serials (super admin)
-        $userBranchIds = $user->branches()->pluck('id');
+        $userBranchIds = $user->branches()->pluck('branch_id');
         if ($userBranchIds->isEmpty()) {
             return true;
         }
-        
+
         // Otherwise, check if product serial belongs to user's branches
         return $userBranchIds->contains($productSerial->branch_id);
     }
@@ -49,11 +49,11 @@ class ProductSerialPolicy
     public function update(User $user, ProductSerial $productSerial): bool
     {
         // If user has no branches, they can update all product serials (super admin)
-        $userBranchIds = $user->branches()->pluck('id');
+        $userBranchIds = $user->branches()->pluck('branch_id');
         if ($userBranchIds->isEmpty()) {
             return true;
         }
-        
+
         // Otherwise, check if product serial belongs to user's branches
         return $userBranchIds->contains($productSerial->branch_id);
     }
@@ -64,11 +64,11 @@ class ProductSerialPolicy
     public function delete(User $user, ProductSerial $productSerial): bool
     {
         // If user has no branches, they can delete all product serials (super admin)
-        $userBranchIds = $user->branches()->pluck('id');
+        $userBranchIds = $user->branches()->pluck('branch_id');
         if ($userBranchIds->isEmpty()) {
             return true;
         }
-        
+
         // Otherwise, check if product serial belongs to user's branches
         return $userBranchIds->contains($productSerial->branch_id);
     }

@@ -337,6 +337,8 @@ class EngineerController extends Controller
             );
         }
 
+        $this->authorize('delete', $engineer);
+
         try {
             $this->deletionService->delete($engineer);
 

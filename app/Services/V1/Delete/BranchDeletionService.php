@@ -28,6 +28,13 @@ class BranchDeletionService
             return false;
         }
 
+        // Equipment is kept out of an invalid state: `product_serials.branch_id`
+        // is never nulled by a soft delete, so a deleted branch would leave
+        // live equipment pointing at a branch the dashboard no longer lists.
+        if ($branch->productSerials()->exists()) {
+            return false;
+        }
+
         return true;
     }
 
@@ -49,6 +56,10 @@ class BranchDeletionService
 
         if ($branch->salesOrders()->exists()) {
             $errors[] = 'الفرع له طلبات مبيعات';
+        }
+
+        if ($branch->productSerials()->exists()) {
+            $errors[] = 'الفرع مرتبط بمعدات';
         }
 
         return $errors;
